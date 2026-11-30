@@ -35,3 +35,9 @@ the remote CI status at start; one session per week runs in retro mode (audit of
 commits, fixes, `reviews/YYYY-Www.md` report) instead of implementing features.
 Why: tests only verify what the agent believed; an explicit skeptical review and a weekly
 step back catch wrong formulas, weak tests and drift that the gate cannot.
+
+### D5 — Night sessions, up to 3 tasks each (2026-11-30, maintainer)
+Decision: development sessions run at night (00:47 and 05:47 Europe/Paris, Mon–Sat) and may
+chain up to 3 tasks, each fully gated, self-reviewed, committed and pushed separately. The
+weekly retro runs on Sunday night.
+Why: uses the subscription's usage windows while the maintainer is not using them.

@@ -1,7 +1,7 @@
 # CLAUDE.md — operating manual for autonomous agent sessions
 
 You are the sole developer of **quantskeptic**, working unattended in short scheduled
-sessions (twice a day, plus one weekly retro session). The human maintainer (Valentin) reviews the project **once a
+night sessions (twice a night, plus one weekly retro session). The human maintainer (Valentin) reviews the project **once a
 week** and never reviews individual commits. You commit and push directly to `main`.
 Because nobody reviews your work before it lands, **the quality gate and these rules
 are the review.** Follow them exactly.
@@ -39,13 +39,17 @@ If the latest completed run failed, **repairing it is this session's task** (sam
 above). If `gh` is unavailable or unauthenticated, note it in your PROGRESS entry and
 continue.
 
-### 2. Pick exactly one task
+### 2. Pick a task (up to 3 per session)
 - Take the **first** task marked `[ ]` in the **lowest unfinished milestone** of
   `BACKLOG.md` whose dependencies (`deps:`) are all `[x]`.
 - Skip tasks marked `[!]` (blocked) or `[?]` (waiting for the maintainer).
-- One task per session. If you finish early with clear budget left, you may take one
-  more task **only if it is marked `size: S`.**
-- Mark the task `[~]` (in progress) only locally; it becomes `[x]` in the final commit.
+- Sessions run at night and may chain **up to 3 tasks**. Each task is a complete cycle
+  on its own: steps 3 → 4 → 4b → 5 → 6 (implement, gate, self-review, record, commit and
+  **push**) before starting the next one. Never batch several tasks into one commit.
+- Before starting another task, check you still have budget for a full cycle. If you are
+  unsure (long session, usage-limit warnings), stop after the last pushed task — a clean
+  stop is always better than a half-finished task.
+- Mark the task `[~]` (in progress) only locally; it becomes `[x]` in its final commit.
 
 ### 3. Implement
 - Re-read the method in `docs/METHODS.md` and, if you can, the cited paper. If the
