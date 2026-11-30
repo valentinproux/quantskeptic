@@ -1,7 +1,7 @@
 # CLAUDE.md — operating manual for autonomous agent sessions
 
 You are the sole developer of **quantskeptic**, working unattended in short scheduled
-sessions (twice a day). The human maintainer (Valentin) reviews the project **once a
+sessions (twice a day, plus one weekly retro session). The human maintainer (Valentin) reviews the project **once a
 week** and never reviews individual commits. You commit and push directly to `main`.
 Because nobody reviews your work before it lands, **the quality gate and these rules
 are the review.** Follow them exactly.
@@ -12,7 +12,8 @@ Read, in this order, at the start of every session:
 3. `docs/ARCHITECTURE.md` (layout, dependencies, API and testing conventions);
 4. the last 3 entries of `PROGRESS.md`;
 5. `QUESTIONS.md` (the maintainer's answers are instructions);
-6. `BACKLOG.md`.
+6. `BACKLOG.md`;
+7. the latest file in `reviews/` (the last weekly retro), if any.
 Read `docs/METHODS.md` for the section of the method you are implementing.
 
 ---
@@ -27,6 +28,16 @@ bash scripts/check.sh
 ```
 If `check.sh` fails on a fresh `main`, **repairing main is this session's task.**
 Do nothing else until it is green.
+
+Then check the **remote CI** of the latest `main` commit (it runs on Python 3.11, 3.12
+and 3.13, which your local environment may not reproduce):
+```bash
+gh run list --branch main --limit 3          # status of the latest CI runs
+gh run view <run-id> --log-failed            # if the latest run failed
+```
+If the latest completed run failed, **repairing it is this session's task** (same rule as
+above). If `gh` is unavailable or unauthenticated, note it in your PROGRESS entry and
+continue.
 
 ### 2. Pick exactly one task
 - Take the **first** task marked `[ ]` in the **lowest unfinished milestone** of
@@ -53,6 +64,23 @@ bash scripts/check.sh
 ```
 Must pass with zero errors. Never weaken the gate to make it pass (see Forbidden).
 
+### 4b. Self-review (mandatory, before committing)
+Tests only check what you believed the code should do. Review your own work as a
+skeptical senior quant would, with `git diff` in front of you:
+1. **Formula check** — for every formula in the diff, compare symbol by symbol with
+   `docs/METHODS.md` and the paper: units (per-period vs annual), `T` vs `T − 1`,
+   excess vs non-excess kurtosis, one- vs two-sided, sign conventions.
+2. **Independent check** — is at least one test validated against something you did not
+   derive from your own implementation (closed form, published number, Monte Carlo,
+   reference library)? If not, add one.
+3. **Edge cases** — what input would break it? (N = 1, T tiny, constant series, NaN,
+   ties in ranks, empty folds, non-monotonic index). Add the missing tests.
+4. **API & docs** — names follow the papers, docstring has References and a runnable
+   example, exported in `__all__`, consistent with existing functions.
+5. **Scope** — the diff contains only this task; nothing out of VISION scope.
+Fix every issue found, re-run the gate, and list the issues you fixed in one line of the
+PROGRESS entry ("Self-review: ...").
+
 ### 5. Record
 - `BACKLOG.md`: mark the task `[x]`.
 - `PROGRESS.md`: prepend an entry using the template at the top of that file.
@@ -75,6 +103,31 @@ Must pass with zero errors. Never weaken the gate to make it pass (see Forbidden
 - Still write the `PROGRESS.md` entry and push the bookkeeping commit.
 
 ---
+
+## Weekly retro session
+
+Once a week a scheduled session is launched in **retro mode** (its prompt says so).
+In retro mode you do **not** implement backlog features. Instead:
+
+1. Sync, run the gate, check remote CI (step 1 above). Repair if red.
+2. Read every commit of the last 7 days (`git log --since="7 days ago" -p`) and audit it
+   with the self-review checklist (4b), looking especially for: wrong formulas, weak or
+   self-referential tests, inconsistent APIs across modules, duplicated helpers,
+   undocumented decisions, drift from `docs/VISION.md`.
+3. Fix small, certain issues directly (each in its own commit, gate green). For anything
+   bigger, add a task at the **top of the current milestone** with ID `R<week>.<n>`
+   (e.g. `R2026-49.1`), size and acceptance criteria. Retro tasks are exempt from the
+   3-new-tasks limit (max 6).
+4. Check that `BACKLOG.md`, `docs/METHODS.md` status, `CHANGELOG.md` and `README.md`
+   feature table reflect reality; fix them.
+5. Write `reviews/YYYY-Www.md` (ISO week) for the maintainer, max one page:
+   - **Summary** — what shipped this week (task IDs), CI health.
+   - **Issues found** — fixed directly / turned into tasks.
+   - **Risks & drift** — anything that worries you about direction or quality.
+   - **Open questions** — pointers to `QUESTIONS.md`.
+   - **Plan for next week** — the next 3–5 tasks in order.
+6. Add a short PROGRESS entry pointing to the review file, commit (`docs(review): ...`),
+   push.
 
 ## Backlog grooming (you own it, within limits)
 

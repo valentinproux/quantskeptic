@@ -28,3 +28,10 @@ Why: matches Bailey & López de Prado (2012, 2014) formulas and avoids silent un
 Decision: autonomous agent sessions push directly to `main` behind `scripts/check.sh`;
 the maintainer reviews weekly via PROGRESS.md / QUESTIONS.md.
 Why: maintainer wants a fully autonomous project; the quality gate replaces per-commit review.
+
+### D4 — Self-review, remote CI check and weekly retro (2026-11-30, maintainer)
+Decision: every session runs a mandatory self-review checklist before committing and checks
+the remote CI status at start; one session per week runs in retro mode (audit of the week's
+commits, fixes, `reviews/YYYY-Www.md` report) instead of implementing features.
+Why: tests only verify what the agent believed; an explicit skeptical review and a weekly
+step back catch wrong formulas, weak tests and drift that the gate cannot.
