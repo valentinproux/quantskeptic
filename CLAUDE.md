@@ -90,6 +90,10 @@ PROGRESS entry ("Self-review: ...").
 ### 6. Commit and push
 - Conventional Commits, English, imperative: `feat(stats): add deflated Sharpe ratio`,
   `test(cv): ...`, `fix(...)`, `docs: ...`, `chore: ...`.
+- **No AI attribution in commits**: no `Co-Authored-By` trailer, no session links, no
+  mention of Claude or AI in commit messages. Commits are authored by the maintainer's
+  identity (`git config user.name "vqlentinn"`,
+  `git config user.email "vqlentinn@users.noreply.github.com"` — set them if missing).
 - Prefer one commit per task (code + tests + docs). Two or three are fine if they each
   pass the gate.
 - `git push origin main`. If rejected: `git pull --rebase origin main`, re-run
