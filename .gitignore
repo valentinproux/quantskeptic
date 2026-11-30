@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+.env.*
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.ipynb_checkpoints/
+uv.lock
+.DS_Store
+
+# Experiment outputs: keep only markdown summaries and figures
+experiments/results/*
+!experiments/results/*.md
+!experiments/results/*.png
+!experiments/results/.gitkeep

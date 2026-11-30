@@ -1,0 +1,139 @@
+# Methods reference
+
+The mathematical specification of every method implemented in quantskeptic.
+**Code must match this file.** When an agent implements a method, it checks the
+formula here against the original paper, fixes this file if it finds an error
+(and logs it in `DECISIONS.md`), and marks the status column.
+
+Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
+`γ3` sample skewness, `γ4` sample **non-excess** kurtosis (= 3 for a Gaussian),
+`Φ` standard normal CDF, `z_α = Φ⁻¹(1 − α)`.
+
+| # | Method | Module | Status |
+|---|--------|--------|--------|
+| 1 | Sharpe ratio, annualization | `stats/sharpe.py` | done (M0) |
+| 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | todo |
+| 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | todo |
+| 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
+| 5 | Minimum Track Record Length | `stats/sharpe.py` | todo |
+| 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | todo |
+| 7 | Deflated Sharpe Ratio | `stats/deflated.py` | todo |
+| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
+| 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | todo |
+| 10 | Purged K-fold with embargo | `cv/purged.py` | todo |
+| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | todo |
+| 12 | Walk-forward splits | `cv/walk_forward.py` | todo |
+
+---
+
+## 1. Sharpe ratio
+
+`SR̂ = mean(r) / std(r, ddof=1)` on excess returns `r`.
+IID annualization: `SR_ann = SR̂ · sqrt(q)` with `q = periods_per_year`.
+
+## 2. Autocorrelation-adjusted annualization
+
+Lo, A. W. (2002). *The Statistics of Sharpe Ratios.* Financial Analysts Journal 58(4).
+
+`SR(q) = η(q) · SR̂` with
+`η(q) = q / sqrt( q + 2 Σ_{k=1}^{q−1} (q − k) ρ_k )`,
+where `ρ_k` is the lag-k autocorrelation of returns. With all `ρ_k = 0` this reduces to `sqrt(q)`.
+Expose `max_lag` so users can truncate the sum (default: `q − 1`).
+
+## 3. Standard error of the Sharpe ratio
+
+Mertens (2002), Opdyke (2007); form used by Bailey & López de Prado (2012):
+
+`σ(SR̂) = sqrt( (1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) / (T − 1) )`.
+
+Gaussian special case (γ3 = 0, γ4 = 3): `sqrt((1 + SR̂²/2) / (T − 1))`.
+
+## 4. Probabilistic Sharpe Ratio (PSR)
+
+Bailey, D. H. & López de Prado, M. (2012). *The Sharpe Ratio Efficient Frontier.*
+Journal of Risk 15(2).
+
+`PSR(SR*) = Φ( (SR̂ − SR*) · sqrt(T − 1) / sqrt(1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) )`
+
+Probability that the true Sharpe exceeds the benchmark `SR*` (per-period units).
+
+## 5. Minimum Track Record Length (MinTRL)
+
+Same reference.
+`MinTRL = 1 + (1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) · ( z_α / (SR̂ − SR*) )²`
+Defined only for `SR̂ > SR*`; otherwise raise `ValueError` (or return `inf`; decide and
+record in DECISIONS.md).
+
+## 6. Expected maximum Sharpe ratio over N independent trials
+
+Bailey, D. H. & López de Prado, M. (2014). *The Deflated Sharpe Ratio.*
+Journal of Portfolio Management 40(5).
+
+`SR₀ = sqrt(V[SR_n]) · ( (1 − γ) · Φ⁻¹(1 − 1/N) + γ · Φ⁻¹(1 − 1/(N·e)) )`
+
+`γ ≈ 0.5772156649` (Euler–Mascheroni), `V[SR_n]` variance of the Sharpe ratios across
+trials, `N` number of (effectively independent) trials. Validate by Monte Carlo:
+the mean of the max of N standard normals ≈ formula with V = 1.
+
+## 7. Deflated Sharpe Ratio (DSR)
+
+Same reference. `DSR = PSR(SR*)` evaluated with `SR* = SR₀` from (6), using the
+selected strategy's `SR̂, γ3, γ4, T`.
+Calibration test: on pure-noise strategies, picking the best of N and computing DSR
+should give `P(DSR > 0.95) ≈ 5 %` (Monte Carlo, loose tolerance).
+
+## 8. Probability of Backtest Overfitting (CSCV)
+
+Bailey, D. H., Borwein, J., López de Prado, M. & Zhu, Q. J. (2017).
+*The Probability of Backtest Overfitting.* Journal of Computational Finance 20(4).
+
+Input: performance matrix `M` of shape `(T, N)` (T periods × N strategy configurations).
+1. Split rows into `S` (even) contiguous blocks of equal size (drop remainder rows from the start; document it).
+2. For every combination `J` of `S/2` blocks: train set = rows of `J`, test set = the complement.
+3. Compute a performance statistic (default: Sharpe ratio) per column on train and test.
+4. `n* = argmax` train performance. `ω̄ = rank_test(n*) / (N + 1)` with ranks 1..N ascending.
+5. Logit `λ = ln( ω̄ / (1 − ω̄) )`.
+6. `PBO = (1/|C|) Σ 1{λ ≤ 0}` over all `C(S, S/2)` combinations.
+
+Also return: the λ distribution, train/test performance of `n*` per split (for the
+performance-degradation regression), and the probability of loss
+`P(test perf of n* < 0)`. Return a frozen dataclass `PBOResult`.
+Sanity tests: pure noise ⇒ PBO ≈ 0.5; one strategy with strong true edge ⇒ PBO ≈ 0.
+
+## 9. Multiple-testing corrections and Sharpe haircut
+
+- Bonferroni, Holm (step-down), Benjamini–Hochberg–Yekutieli (BHY,
+  `c(m) = Σ_{i=1}^{m} 1/i`) adjusted p-values. Validate against
+  `scipy.stats.false_discovery_control` where it applies (BH, BY) and hand-computed
+  values for Holm/Bonferroni.
+- Harvey, C. R. & Liu, Y. (2015). *Backtesting.* Journal of Portfolio Management 42(1).
+  Haircut Sharpe: annualized SR → t-stat `t = SR_ann · sqrt(years)` → two-sided p-value →
+  adjusted p-value given `m` tests and method → adjusted t → haircut SR. Report
+  `haircut = 1 − SR_adj / SR`.
+
+## 10. Purged K-fold with embargo
+
+López de Prado, M. (2018). *Advances in Financial Machine Learning.* Wiley, ch. 7.
+
+Each observation `i` has a label span `[t0_i, t1_i]` (`t1` = time when the label is
+known; for non-overlapping labels `t1 = t0`). Folds are contiguous in time (no shuffling).
+For each test fold with span `[T0, T1]`:
+- **Purging:** drop from training any `i` whose span overlaps `[T0, T1]`.
+- **Embargo:** additionally drop training observations with `t0_i` in
+  `(T1, T1 + h]`, where `h = embargo` (fraction of `T` → number of observations, ceil).
+Inputs: `t1: pd.Series` indexed by `t0` (pandas DatetimeIndex or integer index).
+Without `t1`, assume `t1 = t0` (degenerates to plain contiguous K-fold + embargo).
+
+## 11. Combinatorial Purged Cross-Validation (CPCV)
+
+Same reference, ch. 12. Split `T` observations into `N` contiguous groups; each split
+uses `k` groups as test → `C(N, k)` splits, purged and embargoed as in (10).
+Number of backtest paths: `φ = C(N − 1, k − 1)`. Provide `paths()` mapping every group
+to the split that tests it on each path, so out-of-sample predictions can be stitched
+into `φ` full-length paths.
+
+## 12. Walk-forward
+
+Expanding or rolling train window, fixed test window, optional `gap` (embargo)
+between train and test. Equivalent to scikit-learn `TimeSeriesSplit` semantics plus
+rolling windows and purging by `t1`.

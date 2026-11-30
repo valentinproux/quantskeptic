@@ -1,0 +1,152 @@
+# Backlog
+
+Legend: `[ ]` todo · `[x]` done · `[!]` blocked (reason) · `[?]` waiting for maintainer ·
+`[-]` dropped (reason). Sizes: **S** < 1 h of focused work, **M** one session,
+**L** must be split before starting (split it into M tasks first — that *is* the task).
+
+Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUDE.md`.
+
+---
+
+## M0 — Foundations (done by the maintainer at project setup)
+
+- [x] **M0.1** Packaging (`pyproject.toml`, src layout, `py.typed`), CI, `scripts/check.sh`.
+- [x] **M0.2** `_validation.py` helpers: `as_returns_array`, `as_returns_matrix`, `check_seed`.
+- [x] **M0.3** `stats/sharpe.py`: `sharpe_ratio`, `annualize_sharpe`, `probabilistic_sharpe_ratio` + tests.
+- [x] **M0.4** `data/synthetic.py`: `gaussian_returns`, `noise_strategies` + tests.
+
+## M1 — Sharpe ratio statistics
+
+- [ ] **M1.1** `sharpe_std_error(returns)` — METHODS §3. size: S. deps: M0.3.
+  Accept: Gaussian closed form test; Monte Carlo test that the empirical std of SR̂ over
+  2 000 Gaussian samples matches within 10 %; refactor PSR to use it (no behavior change).
+- [ ] **M1.2** `minimum_track_record_length(returns, sr_benchmark=0.0, alpha=0.05)` — METHODS §5.
+  size: S. deps: M1.1. Accept: consistency test — PSR computed at T = MinTRL equals 1 − α
+  (to 1e-9, using the same moments); decision for SR̂ ≤ SR* recorded in DECISIONS.md.
+- [ ] **M1.3** `annualize_sharpe_lo(returns, periods_per_year, max_lag=None)` — METHODS §2.
+  size: M. deps: M0.3. Accept: equals `sqrt(q)·SR` on white noise in expectation
+  (closed-form test with ρ_k = 0 injected via a helper `_eta(q, rho)`); AR(1) with ρ > 0
+  gives a smaller annualized SR than IID; reproduce Lo (2002) Table/example if available.
+- [ ] **M1.4** `data/synthetic.py`: add `student_t_returns`, `ar1_returns`,
+  `skewed_returns` (e.g. via a mixture) with target mean/vol. size: S. deps: M0.4.
+  Accept: sample moments within tolerance on large samples; seeds reproducible.
+- [ ] **M1.5** `stats/deflated.py`: `expected_max_sharpe(n_trials, sr_variance)` — METHODS §6.
+  size: S. deps: M0.3. Accept: Monte Carlo — mean of max of N standard normals within 2 %
+  of formula for N ∈ {10, 100, 1000}; N = 1 handled explicitly (return 0, documented).
+- [ ] **M1.6** `deflated_sharpe_ratio(returns, n_trials, sr_variance)` and a convenience
+  `deflated_sharpe_ratio_from_trials(trial_returns: (T, N) matrix)` that selects the best
+  column. METHODS §7. size: M. deps: M1.5, M1.1. Accept: reproduces the numerical example
+  in Bailey & López de Prado (2014) if available (else document the hand-computed example);
+  calibration test on noise strategies (P(DSR > 0.95) ≈ 5 %, tolerance justified).
+- [ ] **M1.7** Top-level API review for M1: `__all__`, docstrings examples run as doctests
+  (`pytest --doctest-modules src`), README "Quickstart" updated with PSR/DSR. size: S.
+  deps: M1.1–M1.6.
+
+## M2 — Multiple testing
+
+- [ ] **M2.1** `stats/multiple_testing.py`: `adjust_pvalues(pvalues, method)` with
+  `"bonferroni" | "holm" | "bh" | "bhy"`. METHODS §9. size: M. deps: M0.
+  Accept: matches `scipy.stats.false_discovery_control` for bh/by; hand-computed Holm and
+  Bonferroni; monotonicity property tests with hypothesis; output clipped to [0, 1].
+- [ ] **M2.2** `sharpe_to_tstat`, `tstat_to_pvalue`, and `haircut_sharpe(sr_annual, years,
+  n_tests, method)` returning a dataclass with adjusted SR and haircut. size: M. deps: M2.1.
+  Accept: reproduce at least one worked example from Harvey & Liu (2015) to stated precision
+  or document the deviation; haircut increases with n_tests (property test).
+
+## M3 — Leakage-free cross-validation
+
+- [ ] **M3.1** `cv/purged.py`: `PurgedKFold(n_splits, t1=None, embargo=0.0)`.
+  METHODS §10. size: M. deps: M0. Accept: no train index overlaps any test label span
+  (property test over random spans); embargo removes exactly ceil(embargo·T) following
+  obs; with `t1=None, embargo=0` equals contiguous `KFold(shuffle=False)` splits;
+  works with DatetimeIndex and RangeIndex; sklearn `cross_val_score` integration test
+  (skipped cleanly if scikit-learn missing via `pytest.importorskip` — allowed).
+- [ ] **M3.2** `cv/walk_forward.py`: `WalkForwardSplit(n_splits, train_size=None,
+  test_size=None, gap=0, expanding=True, t1=None)`. METHODS §12. size: M. deps: M3.1.
+  Accept: matches `TimeSeriesSplit` when expanding with gap; rolling mode keeps a fixed
+  train size; purging by t1 reuses the helper from M3.1 (extract `_purge` into a shared
+  private function).
+- [ ] **M3.3** `cv/combinatorial.py`: `CombinatorialPurgedCV(n_groups, n_test_groups,
+  t1=None, embargo=0.0)` with `split` and `get_n_splits`. METHODS §11. size: M. deps: M3.1.
+  Accept: C(N, k) splits; every group appears in test exactly C(N−1, k−1) times; purging
+  invariants hold.
+- [ ] **M3.4** CPCV path reconstruction: `paths()` / `assemble_paths(predictions)` that
+  stitches out-of-sample predictions into φ full-length paths. size: M. deps: M3.3.
+  Accept: φ = C(N−1, k−1) paths, each covering every observation exactly once.
+- [ ] **M3.5** Leakage demonstration test (statistical): on synthetic data with
+  overlapping labels (forward-looking rolling target on an AR process with no true
+  predictability), a model's accuracy under plain shuffled KFold is inflated while
+  PurgedKFold gives ≈ chance. Uses scikit-learn (optional extra). size: M. deps: M3.1, M1.4.
+
+## M4 — Backtest overfitting
+
+- [ ] **M4.1** `overfitting/pbo.py`: `probability_of_backtest_overfitting(perf_matrix,
+  n_blocks=16, metric="sharpe")` returning `PBOResult` (pbo, logits, is/oos perf of the
+  selected strategy, prob_loss). METHODS §8. size: M. deps: M0.
+  Accept: noise ⇒ PBO in [0.35, 0.65] for a fixed seed; strong single edge ⇒ PBO < 0.05;
+  number of combinations = C(S, S/2); invalid S (odd, > T) raises.
+- [ ] **M4.2** Performance degradation: `degradation_regression(result)` → slope, intercept,
+  R² of OOS vs IS performance of the selected strategies (Bailey et al. 2017, §
+  "performance degradation"). size: S. deps: M4.1.
+- [ ] **M4.3** Allow a custom metric callable in PBO (`metric: str | Callable[[ndarray],
+  ndarray]`), vectorized over columns. size: S. deps: M4.1.
+- [ ] **M4.4** Performance: PBO on a 2 000 × 200 matrix with S = 16 runs in < 5 s on CI
+  (vectorize; precompute block statistics where the metric allows). Add a
+  `@pytest.mark.slow`-free timing-insensitive test (assert result equality vs a naive
+  reference implementation on a small matrix instead of timing). size: M. deps: M4.1.
+
+## M5 — Minimal backtester and experiments
+
+- [ ] **M5.1** `backtest/vectorized.py`: `backtest(positions, asset_returns,
+  cost_bps=0.0)` → dataclass with gross/net returns, turnover. Positions are applied with a
+  one-period lag (document it). size: M. deps: M0.
+  Accept: hand-computed small example; zero positions ⇒ zero returns; costs proportional
+  to turnover; no look-ahead property test (shuffling future returns doesn't change past
+  P&L).
+- [ ] **M5.2** `data/synthetic.py`: `random_signal_strategies(asset_returns, n_strategies,
+  seed)` — e.g. moving-average crossovers with random windows — returning a (T, N) matrix
+  of strategy returns. size: S. deps: M5.1.
+- [ ] **M5.3** Experiment `experiments/mining_noise.py`: generate pure-noise markets, search
+  over N ∈ {1, 10, 100, 1000} strategies, report best in-sample Sharpe vs. DSR vs. PBO, and
+  out-of-sample Sharpe. Writes `experiments/results/mining_noise.md` and two PNG figures.
+  Runs < 2 min on CPU. size: M. deps: M1.6, M4.1, M5.2. Uses matplotlib (plot extra).
+- [ ] **M5.4** Experiment `experiments/dsr_calibration.py`: Monte Carlo study of PSR/DSR
+  calibration under Gaussian vs. fat-tailed vs. autocorrelated returns (false positive
+  rate at 5 % level). Results table in markdown. size: M. deps: M1.6, M1.4.
+- [ ] **M5.5** Experiment `experiments/cv_leakage.py`: CV estimate bias of KFold vs.
+  PurgedKFold vs. CPCV vs. walk-forward on synthetic overlapping-label data. size: M.
+  deps: M3.4, M3.5.
+- [ ] **M5.6** README: "Why quantskeptic" section with the mining-noise figure, quickstart
+  for each module, link to experiments. size: S. deps: M5.3.
+
+## M6 — Documentation and release readiness
+
+- [ ] **M6.1** `examples/`: one short runnable script per module (`examples/deflated_sharpe.py`,
+  `examples/purged_cv_sklearn.py`, `examples/pbo.py`). Each < 80 lines, no network. size: M.
+  deps: M5.
+- [ ] **M6.2** `docs/report/report.md`: technical report (≈ 6–10 pages in markdown):
+  problem, methods (with equations), the three Monte Carlo studies, limitations,
+  references. size: L (split into: outline + methods; experiments section; discussion).
+  deps: M5.3–M5.5.
+- [ ] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation
+  (NaN, inf, empty, wrong shapes). size: M. deps: M1–M4.
+- [ ] **M6.4** Release checklist for v0.1.0 in `docs/RELEASE.md` (version bump, changelog,
+  build `python -m build` locally works) — **do not tag or publish**; add a `[?]` question
+  asking the maintainer to release. size: S. deps: all above.
+
+## M7 — Extensions (only after M6)
+
+- [ ] **M7.1** Sample uniqueness and sequential bootstrap (AFML ch. 4) for overlapping
+  labels. size: M.
+- [ ] **M7.2** Bootstrapped confidence intervals for Sharpe (stationary block bootstrap).
+  size: M.
+- [ ] **M7.3** Sharpe ratio difference test between two strategies (Jobson–Korkie with
+  Memmel correction; Ledoit–Wolf 2008 HAC version). size: M.
+- [ ] **M7.4** Effective number of independent trials from a correlation matrix of trial
+  returns (e.g. via clustering), to feed DSR. size: M.
+
+---
+
+## Proposed (agent suggestions — implement only after M5 is complete)
+
+_(empty)_

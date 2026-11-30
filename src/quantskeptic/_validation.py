@@ -1,0 +1,121 @@
+"""Shared input validation helpers (private)."""
+
+from __future__ import annotations
+
+from typing import TypeAlias
+
+import numpy as np
+import numpy.typing as npt
+import pandas as pd
+
+# String aliases so that pandas-stubs generics are only evaluated by the type checker.
+ReturnsLike: TypeAlias = "npt.ArrayLike | pd.Series[float]"
+ReturnsMatrixLike: TypeAlias = "npt.ArrayLike | pd.DataFrame"
+SeedLike: TypeAlias = int | np.random.Generator | None
+
+__all__ = [
+    "ReturnsLike",
+    "ReturnsMatrixLike",
+    "SeedLike",
+    "as_returns_array",
+    "as_returns_matrix",
+    "check_seed",
+]
+
+
+def as_returns_array(returns: ReturnsLike, *, min_obs: int = 2) -> npt.NDArray[np.float64]:
+    """Convert a 1-D returns input to a validated float64 NumPy array.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations,)
+        Per-period returns.
+    min_obs : int, default 2
+        Minimum number of observations required.
+
+    Returns
+    -------
+    numpy.ndarray of shape (n_observations,)
+        A float64 copy of the input.
+
+    Raises
+    ------
+    ValueError
+        If the input is not 1-D, has fewer than ``min_obs`` observations,
+        or contains NaN or infinite values.
+
+    Examples
+    --------
+    >>> as_returns_array([0.01, -0.02, 0.005])
+    array([ 0.01 , -0.02 ,  0.005])
+
+    """
+    arr = np.asarray(returns, dtype=np.float64)
+    if arr.ndim != 1:
+        raise ValueError(f"returns must be 1-D, got an array with shape {arr.shape}.")
+    if arr.shape[0] < min_obs:
+        raise ValueError(
+            f"returns must contain at least {min_obs} observations, got {arr.shape[0]}."
+        )
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("returns contain NaN or infinite values; clean them first.")
+    return arr.copy()
+
+
+def as_returns_matrix(
+    returns: ReturnsMatrixLike, *, min_obs: int = 2, min_cols: int = 1
+) -> npt.NDArray[np.float64]:
+    """Convert a 2-D returns input of shape (n_observations, n_strategies) to float64.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations, n_strategies)
+        Per-period returns, one column per strategy or trial.
+    min_obs : int, default 2
+        Minimum number of rows.
+    min_cols : int, default 1
+        Minimum number of columns.
+
+    Returns
+    -------
+    numpy.ndarray of shape (n_observations, n_strategies)
+
+    Raises
+    ------
+    ValueError
+        If the input is not 2-D, is too small, or contains NaN or infinite values.
+
+    Examples
+    --------
+    >>> as_returns_matrix([[0.01, 0.02], [0.0, -0.01]]).shape
+    (2, 2)
+
+    """
+    arr = np.asarray(returns, dtype=np.float64)
+    if arr.ndim != 2:
+        raise ValueError(f"returns must be 2-D, got an array with shape {arr.shape}.")
+    n_obs, n_cols = arr.shape
+    if n_obs < min_obs:
+        raise ValueError(f"returns must have at least {min_obs} rows, got {n_obs}.")
+    if n_cols < min_cols:
+        raise ValueError(f"returns must have at least {min_cols} columns, got {n_cols}.")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("returns contain NaN or infinite values; clean them first.")
+    return arr.copy()
+
+
+def check_seed(seed: SeedLike) -> np.random.Generator:
+    """Return a NumPy ``Generator`` from a seed, a generator, or ``None``.
+
+    Examples
+    --------
+    >>> rng = check_seed(42)
+    >>> isinstance(rng, np.random.Generator)
+    True
+
+    """
+    if isinstance(seed, np.random.Generator):
+        return seed
+    if seed is None or isinstance(seed, int | np.integer):
+        return np.random.default_rng(seed)
+    raise ValueError(f"seed must be an int, a numpy Generator or None, got {type(seed)!r}.")
