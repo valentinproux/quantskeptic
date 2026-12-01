@@ -10,3 +10,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - Synthetic data: `gaussian_returns`, `noise_strategies`.
 - `sharpe_std_error`: standard error of the Sharpe ratio under non-normal returns
   (Mertens 2002 / Opdyke 2007); `probabilistic_sharpe_ratio` now builds on it.
+- `minimum_track_record_length` (Bailey & López de Prado 2012); returns `inf` when the
+  observed Sharpe ratio does not beat the benchmark.

@@ -41,3 +41,14 @@ Decision: development sessions run at night (00:47 and 05:47 Europe/Paris, Mon�
 chain up to 3 tasks, each fully gated, self-reviewed, committed and pushed separately. The
 weekly retro runs on Sunday night.
 Why: uses the subscription's usage windows while the maintainer is not using them.
+
+### D6 — MinTRL when SR̂ ≤ SR* returns inf (2026-12-01, agent)
+Decision: `minimum_track_record_length` returns `math.inf` when the observed Sharpe ratio does
+not exceed the benchmark (boundary `SR̂ = SR*` included). Invalid inputs (bad `alpha`, too few
+observations, non-positive variance term) still raise `ValueError`.
+Why: `SR̂ ≤ SR*` is a legitimate outcome, not an input error: as `SR̂ → SR*⁺` MinTRL → ∞, so
+`inf` is the continuous limit ("no track record is long enough"), and it lets loops over many
+strategies (experiments, screening) run without try/except. `inf` is not NaN, so it does not
+silently propagate as a missing value; it is documented in the docstring.
+Alternatives considered: raising `ValueError` (forces callers to special-case a normal
+outcome); returning NaN (silent propagation, forbidden by ARCHITECTURE).

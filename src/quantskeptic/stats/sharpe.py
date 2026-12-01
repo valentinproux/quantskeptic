@@ -5,6 +5,8 @@ All functions work on per-period, non-annualized excess returns (see DECISIONS.m
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import numpy.typing as npt
 from scipy import stats
@@ -13,6 +15,7 @@ from quantskeptic._validation import ReturnsLike, as_returns_array
 
 __all__ = [
     "annualize_sharpe",
+    "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
     "sharpe_std_error",
@@ -131,8 +134,20 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
 
     """
     r = as_returns_array(returns, min_obs=3)
-    sr = sharpe_ratio(r)
-    z = (sr - sr_benchmark) / sharpe_std_error(r)
+    sr, skew, kurt = _sharpe_moments(r)
+    return _psr_from_moments(sr, sr_benchmark, r.shape[0], skew, kurt)
+
+
+def _psr_from_moments(
+    sr: float, sr_benchmark: float, n_obs: float, skew: float, kurt: float
+) -> float:
+    """PSR from summary statistics: ``Phi((SR - SR*) * sqrt(T - 1) / sqrt(variance term))``.
+
+    ``n_obs`` may be fractional (used to check the MinTRL inversion); ``kurt`` is the
+    non-excess kurtosis. Bailey & López de Prado (2012), Eq. (9).
+    """
+    variance_term = _sharpe_variance_term(sr, skew, kurt)
+    z = (sr - sr_benchmark) * np.sqrt(n_obs - 1.0) / np.sqrt(variance_term)
     return float(stats.norm.cdf(z))
 
 
@@ -218,3 +233,67 @@ def sharpe_std_error(returns: ReturnsLike) -> float:
     sr, skew, kurt = _sharpe_moments(r)
     variance_term = _sharpe_variance_term(sr, skew, kurt)
     return float(np.sqrt(variance_term / (r.shape[0] - 1)))
+
+
+def minimum_track_record_length(
+    returns: ReturnsLike, sr_benchmark: float = 0.0, alpha: float = 0.05
+) -> float:
+    """Minimum Track Record Length (MinTRL).
+
+    Number of observations needed for the observed Sharpe ratio to exceed
+    ``sr_benchmark`` with confidence ``1 - alpha``, i.e. the track-record length ``T`` at
+    which the Probabilistic Sharpe Ratio reaches ``1 - alpha`` for the same sample
+    moments:
+
+    ``MinTRL = 1 + (1 - g3 * SR + (g4 - 1) / 4 * SR^2) * (z_alpha / (SR - SR*))^2``
+
+    with ``z_alpha = Phi^-1(1 - alpha)`` (one-sided), ``SR`` the per-period sample Sharpe
+    ratio, ``g3`` the sample skewness and ``g4`` the sample **non-excess** kurtosis.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations,)
+        Per-period excess returns. At least 3 observations.
+    sr_benchmark : float, default 0.0
+        Benchmark Sharpe ratio ``SR*``, in the same per-period units.
+    alpha : float, default 0.05
+        One-sided significance level, in (0, 1).
+
+    Returns
+    -------
+    float
+        MinTRL in number of observations (periods of the input returns, not years),
+        not rounded. Returns ``math.inf`` when ``SR <= SR*``: no track record, however
+        long, makes the observed Sharpe ratio significantly larger than the benchmark
+        (see DECISIONS.md D6).
+
+    Raises
+    ------
+    ValueError
+        On invalid returns, ``alpha`` outside (0, 1), or a non-positive variance term.
+
+    References
+    ----------
+    Bailey, D. H. & López de Prado, M. (2012). The Sharpe Ratio Efficient Frontier.
+    Journal of Risk 15(2), section on the minimum track record length.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> r = np.random.default_rng(0).normal(0.001, 0.01, 1000)
+    >>> mintrl = minimum_track_record_length(r)
+    >>> bool(mintrl > 1.0)
+    True
+    >>> minimum_track_record_length(-r)
+    inf
+
+    """
+    if not 0.0 < alpha < 1.0:
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+    r = as_returns_array(returns, min_obs=3)
+    sr, skew, kurt = _sharpe_moments(r)
+    variance_term = _sharpe_variance_term(sr, skew, kurt)
+    if sr <= sr_benchmark:
+        return math.inf
+    z_alpha = float(stats.norm.ppf(1.0 - alpha))
+    return 1.0 + variance_term * (z_alpha / (sr - sr_benchmark)) ** 2

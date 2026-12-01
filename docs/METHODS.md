@@ -15,7 +15,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | todo |
 | 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | done (M1.1) |
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
-| 5 | Minimum Track Record Length | `stats/sharpe.py` | todo |
+| 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | todo |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | todo |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
@@ -61,8 +61,8 @@ Probability that the true Sharpe exceeds the benchmark `SR*` (per-period units).
 
 Same reference.
 `MinTRL = 1 + (1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) · ( z_α / (SR̂ − SR*) )²`
-Defined only for `SR̂ > SR*`; otherwise raise `ValueError` (or return `inf`; decide and
-record in DECISIONS.md).
+Defined only for `SR̂ > SR*`; for `SR̂ ≤ SR*` the function returns `inf` (DECISIONS.md D6).
+The result is a number of observations (periods of the input), not years, and is not rounded.
 
 ## 6. Expected maximum Sharpe ratio over N independent trials
 

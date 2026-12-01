@@ -1,19 +1,22 @@
 from __future__ import annotations
 
 import itertools
+import math
 
 import numpy as np
 import pandas as pd
 import pytest
-from scipy import stats
+from scipy import optimize, stats
 
 from quantskeptic import (
     annualize_sharpe,
+    minimum_track_record_length,
     probabilistic_sharpe_ratio,
     sharpe_ratio,
     sharpe_std_error,
 )
 from quantskeptic.data import gaussian_returns
+from quantskeptic.stats.sharpe import _psr_from_moments, _sharpe_moments
 
 # ---------------------------------------------------------------- sharpe_ratio
 
@@ -202,3 +205,80 @@ def test_psr_rejects_degenerate_variance_term() -> None:
     r = np.array([3.985, 9.138, 4.515])
     with pytest.raises(ValueError, match="variance term"):
         probabilistic_sharpe_ratio(r)
+
+
+# ---------------------------------------------------------------- minimum_track_record_length
+
+
+def test_mintrl_matches_closed_form_from_sample_moments() -> None:
+    # Bailey & López de Prado (2012): 1 + (1 - g3*SR + (g4-1)/4*SR^2) * (z_a / (SR - SR*))^2.
+    r = gaussian_returns(500, mean=0.001, vol=0.01, seed=21)
+    sr = r.mean() / r.std(ddof=1)
+    g3 = stats.skew(r, bias=False)
+    g4 = stats.kurtosis(r, fisher=False, bias=False)
+    z = stats.norm.ppf(0.99)
+    expected = 1 + (1 - g3 * sr + (g4 - 1) / 4 * sr**2) * (z / (sr - 0.01)) ** 2
+    got = minimum_track_record_length(r, sr_benchmark=0.01, alpha=0.01)
+    assert got == pytest.approx(expected, rel=1e-12)
+
+
+def test_mintrl_gaussian_hand_computed_value() -> None:
+    # Hand computation for SR = 0.1, g3 = 0, g4 = 3, SR* = 0, alpha = 5 %:
+    # 1 + (1 + 0.01/2) * (1.6448536269514722 / 0.1)^2 = 272.9071...
+    expected = 1 + 1.005 * (1.6448536269514722 / 0.1) ** 2
+    assert expected == pytest.approx(272.9071, abs=1e-4)
+    # The PSR evaluated at that length with those moments is exactly 95 %.
+    assert _psr_from_moments(0.1, 0.0, expected, 0.0, 3.0) == pytest.approx(0.95, abs=1e-12)
+
+
+@pytest.mark.parametrize(("sr_benchmark", "alpha"), [(0.0, 0.05), (0.02, 0.01), (-0.03, 0.2)])
+def test_psr_at_mintrl_equals_one_minus_alpha(sr_benchmark: float, alpha: float) -> None:
+    # Backlog M1.2 acceptance: PSR computed at T = MinTRL (same moments) equals 1 - alpha.
+    r = np.random.default_rng(22).exponential(0.01, 400) - 0.0085  # skewed, SR ~ 0.15
+    sr, skew, kurt = _sharpe_moments(r)
+    mintrl = minimum_track_record_length(r, sr_benchmark=sr_benchmark, alpha=alpha)
+    psr = _psr_from_moments(sr, sr_benchmark, mintrl, skew, kurt)
+    assert psr == pytest.approx(1 - alpha, abs=1e-9)
+
+
+def test_mintrl_agrees_with_numerical_root_of_psr() -> None:
+    # Independent of the algebraic inversion: solve PSR(T) = 1 - alpha with brentq.
+    r = gaussian_returns(300, mean=0.0015, vol=0.01, seed=23)
+    sr, skew, kurt = _sharpe_moments(r)
+    root = optimize.brentq(lambda t: _psr_from_moments(sr, 0.0, t, skew, kurt) - 0.95, 1.0, 1e7)
+    assert minimum_track_record_length(r) == pytest.approx(root, rel=1e-9)
+
+
+def test_mintrl_grows_with_confidence_and_benchmark() -> None:
+    r = gaussian_returns(500, mean=0.001, vol=0.01, seed=24)
+    assert sharpe_ratio(r) > 0.05
+    by_alpha = [minimum_track_record_length(r, alpha=a) for a in (0.2, 0.1, 0.05, 0.01)]
+    assert all(a < b for a, b in itertools.pairwise(by_alpha))
+    by_bench = [minimum_track_record_length(r, sr_benchmark=b) for b in (-0.05, 0.0, 0.03)]
+    assert all(a < b for a, b in itertools.pairwise(by_bench))
+
+
+def test_mintrl_is_scale_invariant() -> None:
+    r = gaussian_returns(400, mean=0.001, vol=0.01, seed=25)
+    assert minimum_track_record_length(r * 30) == pytest.approx(minimum_track_record_length(r))
+
+
+@pytest.mark.parametrize("offset", [0.0, 0.05])
+def test_mintrl_is_infinite_when_sharpe_does_not_beat_benchmark(offset: float) -> None:
+    # DECISIONS.md D6: SR <= SR* returns inf (including the boundary SR == SR*).
+    r = gaussian_returns(300, mean=0.0005, vol=0.01, seed=26)
+    assert minimum_track_record_length(r, sr_benchmark=sharpe_ratio(r) + offset) == math.inf
+    assert minimum_track_record_length(-np.abs(r) - 0.001) == math.inf
+
+
+@pytest.mark.parametrize("alpha", [0.0, 1.0, -0.1, 1.5, float("nan")])
+def test_mintrl_rejects_invalid_alpha(alpha: float) -> None:
+    with pytest.raises(ValueError, match="alpha"):
+        minimum_track_record_length([0.01, 0.02, -0.005, 0.015], alpha=alpha)
+
+
+def test_mintrl_rejects_invalid_returns() -> None:
+    with pytest.raises(ValueError, match="at least 3"):
+        minimum_track_record_length([0.01, 0.02])
+    with pytest.raises(ValueError, match="variance term"):
+        minimum_track_record_length([3.985, 9.138, 4.515])

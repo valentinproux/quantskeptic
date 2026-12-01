@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-01 ~01:10 UTC — M1.2 Minimum Track Record Length — done
+- What: `minimum_track_record_length(returns, sr_benchmark, alpha)` in `stats/sharpe.py`;
+  PSR now delegates to private `_psr_from_moments` (reused for the MinTRL check and later DSR).
+- Validation: closed form from sample moments; hand-computed Gaussian value (272.9071 for
+  SR = 0.1, alpha = 5 %); PSR at T = MinTRL equals 1 − alpha to 1e-9 for three
+  (SR*, alpha) pairs on skewed data; agreement with a `brentq` root of PSR(T) = 0.95.
+- Notes: decision D6 (SR̂ ≤ SR* → `inf`). Equation numbers of the 2012 paper not
+  verified (no paper access in the sandbox), so the docstring cites the section only.
+  Same sandbox limits as M1.1 (no PyPI); remote CI checked after push.
+  Self-review: fixed a wrong hand-computed constant in a test; added NaN-alpha case.
+- Next: M1.3.
+
 ## 2026-12-01 ~00:50 UTC — M1.1 Sharpe standard error — done
 - What: `sharpe_std_error` in `stats/sharpe.py` (+ private `_sharpe_moments`,
   `_sharpe_variance_term`); PSR refactored to `Phi((SR - SR*) / sharpe_std_error)`;

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from quantskeptic.stats.sharpe import (
     annualize_sharpe,
+    minimum_track_record_length,
     probabilistic_sharpe_ratio,
     sharpe_ratio,
     sharpe_std_error,
@@ -11,6 +12,7 @@ from quantskeptic.stats.sharpe import (
 
 __all__ = [
     "annualize_sharpe",
+    "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
     "sharpe_std_error",

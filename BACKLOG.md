@@ -20,7 +20,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 - [x] **M1.1** `sharpe_std_error(returns)` — METHODS §3. size: S. deps: M0.3.
   Accept: Gaussian closed form test; Monte Carlo test that the empirical std of SR̂ over
   2 000 Gaussian samples matches within 10 %; refactor PSR to use it (no behavior change).
-- [ ] **M1.2** `minimum_track_record_length(returns, sr_benchmark=0.0, alpha=0.05)` — METHODS §5.
+- [x] **M1.2** `minimum_track_record_length(returns, sr_benchmark=0.0, alpha=0.05)` — METHODS §5.
   size: S. deps: M1.1. Accept: consistency test — PSR computed at T = MinTRL equals 1 − α
   (to 1e-9, using the same moments); decision for SR̂ ≤ SR* recorded in DECISIONS.md.
 - [ ] **M1.3** `annualize_sharpe_lo(returns, periods_per_year, max_lag=None)` — METHODS §2.
