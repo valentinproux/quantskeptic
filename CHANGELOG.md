@@ -12,3 +12,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   (Mertens 2002 / Opdyke 2007); `probabilistic_sharpe_ratio` now builds on it.
 - `minimum_track_record_length` (Bailey & López de Prado 2012); returns `inf` when the
   observed Sharpe ratio does not beat the benchmark.
+- `annualize_sharpe_lo`: annualization of the Sharpe ratio under serial correlation
+  (Lo 2002), with optional truncation of the autocorrelation sum (`max_lag`).

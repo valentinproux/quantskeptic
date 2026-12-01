@@ -15,6 +15,7 @@ from quantskeptic._validation import ReturnsLike, as_returns_array
 
 __all__ = [
     "annualize_sharpe",
+    "annualize_sharpe_lo",
     "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
@@ -90,6 +91,117 @@ def annualize_sharpe(sharpe: float, periods_per_year: float) -> float:
     if not periods_per_year > 0:
         raise ValueError(f"periods_per_year must be positive, got {periods_per_year}.")
     return float(sharpe) * float(np.sqrt(periods_per_year))
+
+
+def _eta(q: int, rho: npt.ArrayLike) -> float:
+    """Lo (2002) annualization factor ``eta(q)`` from autocorrelations ``rho_1..rho_m``.
+
+    ``eta(q) = q / sqrt(q + 2 * sum_{k=1}^{m} (q - k) * rho_k)`` with ``m <= q - 1``;
+    autocorrelations beyond lag ``m`` are treated as zero. With all ``rho_k = 0`` it
+    equals ``sqrt(q)``.
+    """
+    rho_arr = np.asarray(rho, dtype=np.float64).reshape(-1)
+    lags = np.arange(1, rho_arr.shape[0] + 1, dtype=np.float64)
+    if rho_arr.shape[0] > q - 1:
+        raise ValueError(f"at most q - 1 = {q - 1} autocorrelations enter eta(q).")
+    variance_ratio = q + 2.0 * float(np.sum((q - lags) * rho_arr))
+    if not variance_ratio > 0.0:
+        raise ValueError(
+            "Non-positive variance of aggregated returns implied by the autocorrelations "
+            f"(q + 2 * sum((q - k) * rho_k) = {variance_ratio:.6g}); use a smaller max_lag."
+        )
+    return float(q / np.sqrt(variance_ratio))
+
+
+def _autocorrelations(r: npt.NDArray[np.float64], max_lag: int) -> npt.NDArray[np.float64]:
+    """Sample autocorrelations ``rho_1..rho_max_lag`` (standard biased estimator).
+
+    ``rho_k = sum_t (r_t - mean)(r_{t+k} - mean) / sum_t (r_t - mean)^2``; dividing by the
+    full-sample sum of squares keeps the autocorrelation sequence positive semi-definite.
+    """
+    centered = r - r.mean()
+    denom = float(np.dot(centered, centered))
+    n_obs = r.shape[0]
+    return np.array(
+        [float(np.dot(centered[: n_obs - k], centered[k:])) / denom for k in range(1, max_lag + 1)],
+        dtype=np.float64,
+    )
+
+
+def annualize_sharpe_lo(
+    returns: ReturnsLike, periods_per_year: int, max_lag: int | None = None
+) -> float:
+    """Annualized Sharpe ratio adjusted for serial correlation (Lo 2002).
+
+    Computes the per-period Sharpe ratio of ``returns`` and scales it to ``q`` periods
+    with Lo's factor instead of ``sqrt(q)``:
+
+    ``SR(q) = eta(q) * SR``,  ``eta(q) = q / sqrt(q + 2 * sum_{k=1}^{q-1} (q - k) * rho_k)``
+
+    where ``rho_k`` is the lag-``k`` sample autocorrelation of the returns. Positive
+    autocorrelation (e.g. smoothed or illiquid returns) gives a smaller annualized Sharpe
+    ratio than the IID rule ``sqrt(q) * SR``; negative autocorrelation a larger one.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations,)
+        Per-period excess returns.
+    periods_per_year : int
+        Aggregation horizon ``q`` in periods (252 for daily, 52 weekly, 12 monthly).
+        Must be a positive integer.
+    max_lag : int or None, default None
+        Number of autocorrelations ``m`` used in the sum; ``rho_k`` for ``k > m`` is set to
+        zero. Defaults to ``q - 1`` (the full sum). ``0`` gives the IID rule. Must satisfy
+        ``0 <= max_lag <= q - 1`` and ``max_lag < n_observations``. Long horizons with
+        short samples give noisy estimates: consider a small ``max_lag``.
+
+    Returns
+    -------
+    float
+        Annualized (``q``-period) Sharpe ratio.
+
+    Raises
+    ------
+    ValueError
+        On invalid returns (fewer than 2 observations, non-finite values, zero
+        volatility), an invalid ``periods_per_year`` or ``max_lag``, or when the
+        estimated autocorrelations imply a non-positive variance of aggregated returns.
+
+    References
+    ----------
+    Lo, A. W. (2002). The Statistics of Sharpe Ratios. Financial Analysts Journal 58(4),
+    section "Time aggregation" (non-IID returns).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> r = np.random.default_rng(0).normal(0.01, 0.04, 240)
+    >>> sr = sharpe_ratio(r)
+    >>> annualize_sharpe_lo(r, 12, max_lag=0) == annualize_sharpe(sr, 12)
+    True
+
+    """
+    if isinstance(periods_per_year, bool) or not isinstance(periods_per_year, int | np.integer):
+        raise ValueError(f"periods_per_year must be an integer, got {periods_per_year!r}.")
+    q = int(periods_per_year)
+    if q < 1:
+        raise ValueError(f"periods_per_year must be positive, got {q}.")
+    m = q - 1 if max_lag is None else max_lag
+    if isinstance(m, bool) or not isinstance(m, int | np.integer) or not 0 <= m <= q - 1:
+        raise ValueError(
+            f"max_lag must be an integer in [0, periods_per_year - 1] = [0, {q - 1}], "
+            f"got {max_lag!r}."
+        )
+    r = as_returns_array(returns)
+    if m >= r.shape[0]:
+        raise ValueError(
+            f"max_lag = {m} needs more than {m} observations, got {r.shape[0]}; "
+            "pass a smaller max_lag."
+        )
+    sr = sharpe_ratio(r)
+    if m == 0:
+        return annualize_sharpe(sr, q)
+    return _eta(q, _autocorrelations(r, int(m))) * sr
 
 
 def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) -> float:

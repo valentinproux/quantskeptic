@@ -23,10 +23,16 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 - [x] **M1.2** `minimum_track_record_length(returns, sr_benchmark=0.0, alpha=0.05)` — METHODS §5.
   size: S. deps: M1.1. Accept: consistency test — PSR computed at T = MinTRL equals 1 − α
   (to 1e-9, using the same moments); decision for SR̂ ≤ SR* recorded in DECISIONS.md.
-- [ ] **M1.3** `annualize_sharpe_lo(returns, periods_per_year, max_lag=None)` — METHODS §2.
+- [x] **M1.3** `annualize_sharpe_lo(returns, periods_per_year, max_lag=None)` — METHODS §2.
   size: M. deps: M0.3. Accept: equals `sqrt(q)·SR` on white noise in expectation
   (closed-form test with ρ_k = 0 injected via a helper `_eta(q, rho)`); AR(1) with ρ > 0
   gives a smaller annualized SR than IID; reproduce Lo (2002) Table/example if available.
+- [ ] **M1.8** `sharpe_ratio`: robust zero-volatility check. size: S. deps: M0.3.
+  `np.std` of a constant series such as `[0.01] * 20` is ~1.8e-18, not 0, so `sharpe_ratio`
+  returns ~5.6e15 instead of raising (found during M1.3). Accept: treat
+  `std <= eps * max(|mean|, tiny)` (tolerance justified in a comment) as zero volatility;
+  test on `[0.01] * 20` and other non-representable constants for every public function that
+  calls `sharpe_ratio`; no change on regular data.
 - [ ] **M1.4** `data/synthetic.py`: add `student_t_returns`, `ar1_returns`,
   `skewed_returns` (e.g. via a mixture) with target mean/vol. size: S. deps: M0.4.
   Accept: sample moments within tolerance on large samples; seeds reproducible.

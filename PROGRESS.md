@@ -14,6 +14,20 @@ Template:
 
 ---
 
+## 2026-12-01 ~01:35 UTC — M1.3 Lo (2002) annualization — done
+- What: `annualize_sharpe_lo(returns, periods_per_year, max_lag=None)` with private `_eta`
+  and `_autocorrelations` in `stats/sharpe.py`; exported. 20 new tests.
+- Validation: `_eta(q, 0) = sqrt(q)`; `_eta` vs the AR(1) geometric-sum closed form
+  (rel 1e-12); Monte Carlo: Lo estimate vs the realized Sharpe of non-overlapping 12-period
+  sums of a 240k-obs AR(1) (rho = 0.4) agree within ~0.2 % across 4 seeds (test tol 6 %),
+  while the IID rule is ~48 % too high; sign of the adjustment for rho = ±0.3.
+- Notes: Lo (2002) table values not reproduced (paper not accessible in the sandbox); the
+  AR(1) closed form stands in. `periods_per_year` must be an integer here (unlike
+  `annualize_sharpe`). Found a pre-existing bug: `sharpe_ratio([0.01] * 20)` returns ~5.6e15
+  (floating-point std ~1.8e-18 is not exactly 0) → new task **M1.8**, placed next.
+  Self-review: added truncation and bool/float-argument tests, justified tolerances.
+- Next: M1.8, then M1.4.
+
 ## 2026-12-01 ~01:10 UTC — M1.2 Minimum Track Record Length — done
 - What: `minimum_track_record_length(returns, sr_benchmark, alpha)` in `stats/sharpe.py`;
   PSR now delegates to private `_psr_from_moments` (reused for the MinTRL check and later DSR).

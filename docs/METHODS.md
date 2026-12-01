@@ -12,7 +12,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | # | Method | Module | Status |
 |---|--------|--------|--------|
 | 1 | Sharpe ratio, annualization | `stats/sharpe.py` | done (M0) |
-| 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | todo |
+| 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | done (M1.3) |
 | 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | done (M1.1) |
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
@@ -38,7 +38,12 @@ Lo, A. W. (2002). *The Statistics of Sharpe Ratios.* Financial Analysts Journal 
 `SR(q) = η(q) · SR̂` with
 `η(q) = q / sqrt( q + 2 Σ_{k=1}^{q−1} (q − k) ρ_k )`,
 where `ρ_k` is the lag-k autocorrelation of returns. With all `ρ_k = 0` this reduces to `sqrt(q)`.
-Expose `max_lag` so users can truncate the sum (default: `q − 1`).
+Expose `max_lag` so users can truncate the sum (default: `q − 1`; `ρ_k = 0` beyond it).
+`ρ_k` is the standard (biased, full-sample denominator) sample autocorrelation, which keeps
+the sequence positive semi-definite. `q` must be a positive integer; a non-positive
+`q + 2 Σ (q − k) ρ_k` (possible after truncation) raises `ValueError`.
+For AR(1) returns (`ρ_k = ρ^k`):
+`η(q) = sqrt(q) · [1 + 2ρ/(1 − ρ) · (1 − (1 − ρ^q) / (q(1 − ρ)))]^(−1/2)` (used as a test).
 
 ## 3. Standard error of the Sharpe ratio
 

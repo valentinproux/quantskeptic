@@ -10,13 +10,14 @@ from scipy import optimize, stats
 
 from quantskeptic import (
     annualize_sharpe,
+    annualize_sharpe_lo,
     minimum_track_record_length,
     probabilistic_sharpe_ratio,
     sharpe_ratio,
     sharpe_std_error,
 )
 from quantskeptic.data import gaussian_returns
-from quantskeptic.stats.sharpe import _psr_from_moments, _sharpe_moments
+from quantskeptic.stats.sharpe import _eta, _psr_from_moments, _sharpe_moments
 
 # ---------------------------------------------------------------- sharpe_ratio
 
@@ -67,6 +68,107 @@ def test_annualize_sharpe_daily() -> None:
 def test_annualize_sharpe_rejects_non_positive_periods(periods: float) -> None:
     with pytest.raises(ValueError, match="periods_per_year"):
         annualize_sharpe(0.1, periods)
+
+
+# ---------------------------------------------------------------- annualize_sharpe_lo
+
+
+def _ar1(n_obs: int, rho: float, mean: float, vol: float, seed: int) -> np.ndarray:
+    """AR(1) returns with stationary mean ``mean`` and innovation std ``vol``."""
+    rng = np.random.default_rng(seed)
+    eps = rng.normal(0.0, vol, n_obs)
+    x = np.empty(n_obs)
+    x[0] = eps[0] / np.sqrt(1 - rho**2)
+    for t in range(1, n_obs):
+        x[t] = rho * x[t - 1] + eps[t]
+    return mean + x
+
+
+@pytest.mark.parametrize("q", [1, 2, 12, 52, 252])
+def test_eta_is_sqrt_q_without_autocorrelation(q: int) -> None:
+    # Lo (2002): with all rho_k = 0, eta(q) = q / sqrt(q) = sqrt(q).
+    assert _eta(q, np.zeros(q - 1)) == pytest.approx(np.sqrt(q), rel=1e-14)
+
+
+@pytest.mark.parametrize(("q", "rho"), [(12, 0.5), (12, -0.3), (52, 0.1), (252, 0.05)])
+def test_eta_matches_ar1_closed_form(q: int, rho: float) -> None:
+    # For AR(1), rho_k = rho^k and the geometric sums give (Lo 2002, AR(1) case):
+    # eta(q) = sqrt(q) * [1 + 2 rho / (1 - rho) * (1 - (1 - rho^q) / (q (1 - rho)))]^(-1/2).
+    closed = np.sqrt(q) / np.sqrt(1 + 2 * rho / (1 - rho) * (1 - (1 - rho**q) / (q * (1 - rho))))
+    assert _eta(q, rho ** np.arange(1, q)) == pytest.approx(closed, rel=1e-12)
+
+
+def test_eta_rejects_too_many_lags_and_impossible_autocorrelations() -> None:
+    with pytest.raises(ValueError, match="at most"):
+        _eta(4, [0.1, 0.1, 0.1, 0.1])
+    with pytest.raises(ValueError, match="Non-positive variance"):
+        _eta(12, [-0.9])  # 12 + 2 * 11 * (-0.9) < 0: not a valid autocorrelation sequence
+
+
+def test_lo_max_lag_zero_is_the_iid_rule() -> None:
+    r = gaussian_returns(500, mean=0.001, vol=0.01, seed=31)
+    assert annualize_sharpe_lo(r, 252, max_lag=0) == annualize_sharpe(sharpe_ratio(r), 252)
+    assert annualize_sharpe_lo(r, 1) == sharpe_ratio(r)
+
+
+def test_lo_on_white_noise_is_close_to_sqrt_q() -> None:
+    # IID returns: sample rho_k ~ N(0, 1/T), T = 100 000 -> std of 2 * sum (q - k) rho_k / q
+    # is ~0.02, i.e. ~1 % on eta(12); the 4 % tolerance is ~4 sigma.
+    r = gaussian_returns(100_000, mean=0.001, vol=0.01, seed=32)
+    iid = annualize_sharpe(sharpe_ratio(r), 12)
+    assert annualize_sharpe_lo(r, 12) == pytest.approx(iid, rel=0.04)
+
+
+def test_lo_matches_sharpe_of_aggregated_ar1_returns() -> None:
+    # Independent Monte Carlo check: the Sharpe ratio of non-overlapping 12-period sums of a
+    # long AR(1) series (rho = 0.4, per-period SR = 0.2) is the target eta(12) * SR ~ 0.46,
+    # far from the IID value sqrt(12) * 0.2 ~ 0.69. 20 000 aggregated observations give a
+    # std error ~0.008 (~1.7 %); tolerance 6 % (~3.5 sigma, includes estimation noise of rho).
+    q, rho = 12, 0.4
+    r = _ar1(12 * 20_000, rho, mean=0.2 * 0.01 / np.sqrt(1 - rho**2), vol=0.01, seed=33)
+    aggregated = r.reshape(-1, q).sum(axis=1)
+    target = sharpe_ratio(aggregated)
+    lo = annualize_sharpe_lo(r, q)
+    assert lo == pytest.approx(target, rel=0.06)
+    assert annualize_sharpe(sharpe_ratio(r), q) > 1.3 * lo
+
+
+@pytest.mark.parametrize(("rho", "smaller"), [(0.3, True), (-0.3, False)])
+def test_lo_direction_of_the_adjustment(rho: float, smaller: bool) -> None:
+    # Positive autocorrelation shrinks the annualized SR, negative autocorrelation inflates it.
+    r = _ar1(5_000, rho, mean=0.002, vol=0.01, seed=34)
+    iid = annualize_sharpe(sharpe_ratio(r), 12)
+    assert (annualize_sharpe_lo(r, 12) < iid) is smaller
+
+
+def test_lo_truncation_uses_only_the_first_lags() -> None:
+    r = _ar1(3_000, 0.3, mean=0.002, vol=0.01, seed=35)
+    centered = r - r.mean()
+    rho1 = np.dot(centered[:-1], centered[1:]) / np.dot(centered, centered)
+    expected = 12 / np.sqrt(12 + 2 * 11 * rho1) * sharpe_ratio(r)
+    assert annualize_sharpe_lo(r, 12, max_lag=1) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("periods", [0, -12, 12.5, 12.0, True])
+def test_lo_rejects_invalid_periods(periods: object) -> None:
+    with pytest.raises(ValueError, match="periods_per_year"):
+        annualize_sharpe_lo([0.01, 0.02, -0.01], periods)
+
+
+@pytest.mark.parametrize("max_lag", [-1, 12, 2.0])
+def test_lo_rejects_invalid_max_lag(max_lag: object) -> None:
+    r = gaussian_returns(100, mean=0.001, vol=0.01, seed=36)
+    with pytest.raises(ValueError, match="max_lag"):
+        annualize_sharpe_lo(r, 12, max_lag=max_lag)
+
+
+def test_lo_rejects_too_short_samples_and_bad_returns() -> None:
+    with pytest.raises(ValueError, match="max_lag"):
+        annualize_sharpe_lo([0.01, 0.02, -0.01], 12)  # default max_lag = 11 >= T
+    with pytest.raises(ValueError, match="zero volatility"):
+        annualize_sharpe_lo([0.25] * 20, 12)  # exactly representable (see M1.8)
+    with pytest.raises(ValueError, match="returns"):
+        annualize_sharpe_lo([0.01, np.nan, 0.0], 2)
 
 
 # ---------------------------------------------------------------- sharpe_std_error
