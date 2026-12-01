@@ -14,6 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   observed Sharpe ratio does not beat the benchmark.
 - `annualize_sharpe_lo`: annualization of the Sharpe ratio under serial correlation
   (Lo 2002), with optional truncation of the autocorrelation sum (`max_lag`).
+- Synthetic data: `student_t_returns` (fat tails), `ar1_returns` (stationary AR(1)) and
+  `skewed_returns` (two-Gaussian jump mixture with exact target skewness), all with target
+  mean and volatility.
 
 ### Fixed
 - `sharpe_ratio` (and every function built on it) now rejects constant series whose value

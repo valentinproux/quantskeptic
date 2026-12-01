@@ -33,7 +33,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   `std <= eps * max(|mean|, tiny)` (tolerance justified in a comment) as zero volatility;
   test on `[0.01] * 20` and other non-representable constants for every public function that
   calls `sharpe_ratio`; no change on regular data.
-- [ ] **M1.4** `data/synthetic.py`: add `student_t_returns`, `ar1_returns`,
+- [x] **M1.4** `data/synthetic.py`: add `student_t_returns`, `ar1_returns`,
   `skewed_returns` (e.g. via a mixture) with target mean/vol. size: S. deps: M0.4.
   Accept: sample moments within tolerance on large samples; seeds reproducible.
 - [ ] **M1.5** `stats/deflated.py`: `expected_max_sharpe(n_trials, sr_variance)` — METHODS §6.

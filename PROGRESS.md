@@ -14,6 +14,23 @@ Template:
 
 ---
 
+## 2026-12-02 ~00:25 UTC — M1.4 Synthetic fat-tailed, autocorrelated and skewed returns — done
+- What: `student_t_returns(n_obs, df, mean, vol)`, `ar1_returns(n_obs, rho, mean, vol)`,
+  `skewed_returns(n_obs, skew, mean, vol, jump_prob=0.05)` in `data/synthetic.py` (+ private
+  `_check_n_obs_and_vol`, `_skew_mixture_parameters`); exported. 45 new tests.
+- Validation: t — standardized to unit variance, sample excess kurtosis vs scipy's
+  `t.stats(10, moments="k") = 1` (tol 0.2 ≈ 5 MC sigma at n = 500k); AR(1) — bit-for-bit vs
+  the explicit recursion, rho^1 / rho^2 autocorrelations on 400k obs, stationary start checked
+  over 20k two-point paths; mixture — closed-form (mean, vol, skew) recovered by numerical
+  integration of the density (rel 1e-6) over 13 (skew, p) cases, plus sample moments on 1e6 obs.
+- Notes: skewness via a jump mixture (not a skew-normal) because its moments are closed form
+  and it models crash risk; kurtosis is then implied by (skew, jump_prob) — documented.
+  Attainable |skew| < (1 − 2p)/sqrt(p(1 − p)) (~4.13 at p = 0.05). `ar1_returns` uses
+  `scipy.signal.lfilter` (runtime dep already). No hypothesis locally (same sandbox limits).
+  Self-review: replaced a `pytest.skip` (forbidden) by a filtered parametrization and a
+  `# type: ignore` by `dict[str, Any]`; added NaN-parameter cases.
+- Next: M1.5.
+
 ## 2026-12-02 ~00:00 UTC — M1.8 Robust zero-volatility check — done
 - What: `sharpe_ratio` treats `std <= 1000 * eps * max|r|` as zero volatility (private
   `_is_zero_volatility`, constant `_ZERO_VOLATILITY_RTOL`); all Sharpe functions inherit it.

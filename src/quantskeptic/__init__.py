@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from quantskeptic.data import gaussian_returns, noise_strategies
+from quantskeptic.data import (
+    ar1_returns,
+    gaussian_returns,
+    noise_strategies,
+    skewed_returns,
+    student_t_returns,
+)
 from quantskeptic.stats import (
     annualize_sharpe,
     annualize_sharpe_lo,
@@ -18,10 +24,13 @@ __all__ = [
     "__version__",
     "annualize_sharpe",
     "annualize_sharpe_lo",
+    "ar1_returns",
     "gaussian_returns",
     "minimum_track_record_length",
     "noise_strategies",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
     "sharpe_std_error",
+    "skewed_returns",
+    "student_t_returns",
 ]
