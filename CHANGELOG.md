@@ -14,3 +14,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   observed Sharpe ratio does not beat the benchmark.
 - `annualize_sharpe_lo`: annualization of the Sharpe ratio under serial correlation
   (Lo 2002), with optional truncation of the autocorrelation sum (`max_lag`).
+
+### Fixed
+- `sharpe_ratio` (and every function built on it) now rejects constant series whose value
+  is not exactly representable, e.g. `[0.01] * 20`, instead of returning ~1e15: volatility
+  below `1000 * eps * max|r|` is treated as zero.

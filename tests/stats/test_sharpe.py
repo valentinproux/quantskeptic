@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -55,6 +56,66 @@ def test_sharpe_ratio_rejects_invalid_input(bad: object) -> None:
 def test_sharpe_ratio_rejects_zero_volatility() -> None:
     with pytest.raises(ValueError, match="zero volatility"):
         sharpe_ratio([0.01, 0.01, 0.01])
+
+
+# Constants that are not exactly representable in binary floating point: np.std of the
+# repeated value is a few eps * |c|, not 0 (M1.8). Lengths >= 3 so the PSR / MinTRL /
+# standard-error paths reach the volatility check instead of the min_obs check.
+NON_REPRESENTABLE_CONSTANTS = [
+    [0.01] * 20,
+    [0.1] * 7,
+    [1.0 / 3.0] * 50,
+    [-0.07] * 30,
+    [1e-9 / 3.0] * 1000,
+    [0.0] * 5,
+]
+
+
+@pytest.mark.parametrize("constant", NON_REPRESENTABLE_CONSTANTS)
+def test_constant_series_have_floating_point_noise_volatility(constant: list[float]) -> None:
+    # Guards the premise of the test below: without the tolerance most of these would
+    # slip through an exact ``std == 0`` check.
+    std = float(np.std(constant, ddof=1))
+    assert std <= 1000.0 * np.finfo(np.float64).eps * abs(constant[0])
+
+
+def test_premise_some_constants_have_nonzero_floating_point_std() -> None:
+    assert float(np.std([0.01] * 20, ddof=1)) > 0.0
+
+
+@pytest.mark.parametrize("constant", NON_REPRESENTABLE_CONSTANTS)
+@pytest.mark.parametrize(
+    "func",
+    [
+        sharpe_ratio,
+        probabilistic_sharpe_ratio,
+        sharpe_std_error,
+        minimum_track_record_length,
+        lambda r: annualize_sharpe_lo(r, 12, max_lag=1),
+        lambda r: annualize_sharpe_lo(r, 252, max_lag=0),
+    ],
+    ids=["sharpe", "psr", "std_error", "mintrl", "lo", "lo_iid"],
+)
+def test_every_sharpe_function_rejects_non_representable_constants(
+    func: Callable[[list[float]], float], constant: list[float]
+) -> None:
+    with pytest.raises(ValueError, match="zero volatility"):
+        func(constant)
+
+
+def test_constant_rejection_is_scale_invariant() -> None:
+    for scale in [1e-12, 1e-3, 1.0, 1e6]:
+        with pytest.raises(ValueError, match="zero volatility"):
+            sharpe_ratio(np.full(100, 0.01) * scale)
+
+
+@pytest.mark.parametrize("rel_vol", [1e-10, 1e-6, 1e-3])
+def test_tiny_but_real_volatility_is_not_treated_as_zero(rel_vol: float) -> None:
+    # Regular data far above the rounding-noise threshold is unaffected: SR equals the
+    # direct mean / std computation exactly.
+    r = 0.01 + 0.01 * rel_vol * gaussian_returns(500, mean=0.0, vol=1.0, seed=11)
+    expected = float(np.mean(r)) / float(np.std(r, ddof=1))
+    assert sharpe_ratio(r) == expected
 
 
 # ---------------------------------------------------------------- annualize_sharpe

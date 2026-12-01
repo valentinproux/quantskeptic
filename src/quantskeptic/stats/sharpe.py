@@ -55,9 +55,26 @@ def sharpe_ratio(returns: ReturnsLike) -> float:
     """
     r = as_returns_array(returns)
     std = float(np.std(r, ddof=1))
-    if std == 0.0:
+    if _is_zero_volatility(std, r):
         raise ValueError("returns have zero volatility; the Sharpe ratio is undefined.")
     return float(np.mean(r)) / std
+
+
+# A constant series whose value is not exactly representable (e.g. ``[0.01] * 20``) has a
+# floating-point ``np.std`` of a few ``eps * |value|`` instead of 0: numpy's pairwise
+# summation leaves the mean off by up to ~3 eps relative (measured over n = 2..1e6, see
+# M1.8 in PROGRESS.md). 1000 eps (~2.2e-13) gives a ~300x margin over that rounding noise
+# while staying ~1e9 below any economically meaningful volatility-to-level ratio.
+_ZERO_VOLATILITY_RTOL = 1000.0 * float(np.finfo(np.float64).eps)
+
+
+def _is_zero_volatility(std: float, r: npt.NDArray[np.float64]) -> bool:
+    """Return True if ``std`` is indistinguishable from rounding noise at the scale of ``r``.
+
+    The scale is ``max |r_t|`` (exactly ``|c|`` for a constant series ``c``), so the test
+    is invariant to rescaling the returns and also covers an all-zero series.
+    """
+    return std <= _ZERO_VOLATILITY_RTOL * float(np.max(np.abs(r)))
 
 
 def annualize_sharpe(sharpe: float, periods_per_year: float) -> float:

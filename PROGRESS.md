@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-02 ~00:00 UTC — M1.8 Robust zero-volatility check — done
+- What: `sharpe_ratio` treats `std <= 1000 * eps * max|r|` as zero volatility (private
+  `_is_zero_volatility`, constant `_ZERO_VOLATILITY_RTOL`); all Sharpe functions inherit it.
+  27 new tests (6 constants × 6 functions incl. PSR, SE, MinTRL, Lo; scale invariance;
+  tiny-but-real volatility unaffected).
+- Validation: measured the floating-point std of constant series directly with NumPy
+  (n = 2..1e6, |c| in [1e-8, 1e2]): worst case ~2.9 eps · |c|, so 1000 eps is a ~300x
+  margin; the new tests fail on the previous code (25 failures) and pass now; regular data
+  gives bit-identical results.
+- Notes: same sandbox limits as before (no PyPI, empty `.venv`): local gate = ruff + mypy
+  strict `--ignore-missing-imports` + pytest/doctests with `PYTHONPATH=src` (no hypothesis,
+  no pytest-cov); remote CI is the authoritative gate. Self-review: replaced a
+  `# type: ignore` in the new test with a proper `Callable` annotation; fixed docstring mood.
+- Next: M1.4.
+
 ## 2026-12-01 ~01:35 UTC — M1.3 Lo (2002) annualization — done
 - What: `annualize_sharpe_lo(returns, periods_per_year, max_lag=None)` with private `_eta`
   and `_autocorrelations` in `stats/sharpe.py`; exported. 20 new tests.

@@ -27,7 +27,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   size: M. deps: M0.3. Accept: equals `sqrt(q)·SR` on white noise in expectation
   (closed-form test with ρ_k = 0 injected via a helper `_eta(q, rho)`); AR(1) with ρ > 0
   gives a smaller annualized SR than IID; reproduce Lo (2002) Table/example if available.
-- [ ] **M1.8** `sharpe_ratio`: robust zero-volatility check. size: S. deps: M0.3.
+- [x] **M1.8** `sharpe_ratio`: robust zero-volatility check. size: S. deps: M0.3.
   `np.std` of a constant series such as `[0.01] * 20` is ~1.8e-18, not 0, so `sharpe_ratio`
   returns ~5.6e15 instead of raising (found during M1.3). Accept: treat
   `std <= eps * max(|mean|, tiny)` (tolerance justified in a comment) as zero volatility;
