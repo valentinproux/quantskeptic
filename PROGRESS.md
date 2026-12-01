@@ -14,6 +14,19 @@ Template:
 
 ---
 
+## 2026-12-02 ~00:45 UTC — M1.5 Expected maximum Sharpe ratio — done
+- What: new module `stats/deflated.py` with `expected_max_sharpe(n_trials, sr_variance)`;
+  exported at `quantskeptic.stats` and top level. 24 new tests.
+- Validation: exact `E[max of N normals]` by numerical integration (reference checked
+  against 1/sqrt(pi) and 3/(2 sqrt(pi)) for N = 2, 3); Monte Carlo with 4 000 replications;
+  hand value for N = 100 recomputed with `statistics.NormalDist` (independent of scipy);
+  end-to-end check on the best Sharpe of 50 noise strategies (300 reps, within 5 %).
+- Notes: the formula is +2.33 % above the exact value at N = 10, so the backlog's 2 %
+  acceptance is unattainable → per-N tolerances, DECISIONS D7, METHODS §6 note. Integer
+  `n_trials` only for now (fractional effective N → M7.4). Self-review: corrected a wrong
+  hand-computed quantile in a test (2.679782 → 2.680210), removed a `# type: ignore`.
+- Next: M1.6 (DSR).
+
 ## 2026-12-02 ~00:25 UTC — M1.4 Synthetic fat-tailed, autocorrelated and skewed returns — done
 - What: `student_t_returns(n_obs, df, mean, vol)`, `ar1_returns(n_obs, rho, mean, vol)`,
   `skewed_returns(n_obs, skew, mean, vol, jump_prob=0.05)` in `data/synthetic.py` (+ private

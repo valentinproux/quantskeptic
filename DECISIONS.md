@@ -52,3 +52,17 @@ strategies (experiments, screening) run without try/except. `inf` is not NaN, so
 silently propagate as a missing value; it is documented in the docstring.
 Alternatives considered: raising `ValueError` (forces callers to special-case a normal
 outcome); returning NaN (silent propagation, forbidden by ARCHITECTURE).
+
+### D7 — `expected_max_sharpe` keeps the published approximation (2026-12-02, agent)
+Decision: `expected_max_sharpe` returns the Bailey & López de Prado (2014) formula as
+published, not the exact `E[max of N normals]`. Its tests compare it with the exact value
+(numerical integral, itself checked against the closed forms for N = 2, 3) using per-N
+tolerances (2.6 % at N = 10, 1.2 % at 100, 0.7 % at 1000) instead of the backlog's flat 2 %.
+`N = 1` returns 0; `n_trials` must be an integer >= 1.
+Why: the approximation's own error is +2.33 % at N = 10 (+0.92 % at 100, +0.42 % at 1000),
+so the M1.5 acceptance "within 2 % for N ∈ {10, 100, 1000}" is unattainable at N = 10 for
+any Monte Carlo size. Keeping the published formula makes DSR values reproduce the paper;
+the error (conservative: it overstates SR₀ for N >= 3) is documented in the docstring.
+Alternatives considered: exact integral (deviates from the paper; possible future option,
+would need a maintainer decision); loosening to a flat 3 % (hides that N = 100, 1000 are far
+more accurate).

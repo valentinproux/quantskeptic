@@ -12,6 +12,7 @@ from quantskeptic.data import (
 from quantskeptic.stats import (
     annualize_sharpe,
     annualize_sharpe_lo,
+    expected_max_sharpe,
     minimum_track_record_length,
     probabilistic_sharpe_ratio,
     sharpe_ratio,
@@ -25,6 +26,7 @@ __all__ = [
     "annualize_sharpe",
     "annualize_sharpe_lo",
     "ar1_returns",
+    "expected_max_sharpe",
     "gaussian_returns",
     "minimum_track_record_length",
     "noise_strategies",

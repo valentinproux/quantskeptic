@@ -36,9 +36,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 - [x] **M1.4** `data/synthetic.py`: add `student_t_returns`, `ar1_returns`,
   `skewed_returns` (e.g. via a mixture) with target mean/vol. size: S. deps: M0.4.
   Accept: sample moments within tolerance on large samples; seeds reproducible.
-- [ ] **M1.5** `stats/deflated.py`: `expected_max_sharpe(n_trials, sr_variance)` — METHODS §6.
+- [x] **M1.5** `stats/deflated.py`: `expected_max_sharpe(n_trials, sr_variance)` — METHODS §6.
   size: S. deps: M0.3. Accept: Monte Carlo — mean of max of N standard normals within 2 %
   of formula for N ∈ {10, 100, 1000}; N = 1 handled explicitly (return 0, documented).
+  (Done with per-N tolerances: the formula itself is +2.3 % off at N = 10, see D7.)
 - [ ] **M1.6** `deflated_sharpe_ratio(returns, n_trials, sr_variance)` and a convenience
   `deflated_sharpe_ratio_from_trials(trial_returns: (T, N) matrix)` that selects the best
   column. METHODS §7. size: M. deps: M1.5, M1.1. Accept: reproduces the numerical example

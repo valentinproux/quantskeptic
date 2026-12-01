@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from quantskeptic.stats.deflated import expected_max_sharpe
 from quantskeptic.stats.sharpe import (
     annualize_sharpe,
     annualize_sharpe_lo,
@@ -14,6 +15,7 @@ from quantskeptic.stats.sharpe import (
 __all__ = [
     "annualize_sharpe",
     "annualize_sharpe_lo",
+    "expected_max_sharpe",
     "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",

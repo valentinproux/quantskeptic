@@ -17,6 +17,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - Synthetic data: `student_t_returns` (fat tails), `ar1_returns` (stationary AR(1)) and
   `skewed_returns` (two-Gaussian jump mixture with exact target skewness), all with target
   mean and volatility.
+- `expected_max_sharpe`: expected maximum Sharpe ratio over N no-skill trials
+  (Bailey & López de Prado 2014), the benchmark of the Deflated Sharpe Ratio.
 
 ### Fixed
 - `sharpe_ratio` (and every function built on it) now rejects constant series whose value

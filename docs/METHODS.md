@@ -16,7 +16,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | done (M1.1) |
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
-| 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | todo |
+| 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | todo |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | todo |
@@ -79,6 +79,12 @@ Journal of Portfolio Management 40(5).
 `γ ≈ 0.5772156649` (Euler–Mascheroni), `V[SR_n]` variance of the Sharpe ratios across
 trials, `N` number of (effectively independent) trials. Validate by Monte Carlo:
 the mean of the max of N standard normals ≈ formula with V = 1.
+
+Accuracy (measured against the exact `E[max of N normals] = ∫ x N φ(x) Φ(x)^(N−1) dx`):
+the approximation is +2.3 % high at N = 10, +0.9 % at N = 100, +0.4 % at N = 1000 and
+−7.9 % at N = 2, so a "within 2 % for N = 10" check cannot pass; tests use per-N
+tolerances (DECISIONS.md D7). `N = 1` is undefined in the formula (`Φ⁻¹(0)`) and returns 0.
+`N` must be an integer for now (fractional effective N is revisited with M7.4).
 
 ## 7. Deflated Sharpe Ratio (DSR)
 
