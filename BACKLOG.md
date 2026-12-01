@@ -17,7 +17,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M1 — Sharpe ratio statistics
 
-- [ ] **M1.1** `sharpe_std_error(returns)` — METHODS §3. size: S. deps: M0.3.
+- [x] **M1.1** `sharpe_std_error(returns)` — METHODS §3. size: S. deps: M0.3.
   Accept: Gaussian closed form test; Monte Carlo test that the empirical std of SR̂ over
   2 000 Gaussian samples matches within 10 %; refactor PSR to use it (no behavior change).
 - [ ] **M1.2** `minimum_track_record_length(returns, sr_benchmark=0.0, alpha=0.05)` — METHODS §5.

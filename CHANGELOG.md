@@ -8,3 +8,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 ### Added
 - `sharpe_ratio`, `annualize_sharpe`, `probabilistic_sharpe_ratio`.
 - Synthetic data: `gaussian_returns`, `noise_strategies`.
+- `sharpe_std_error`: standard error of the Sharpe ratio under non-normal returns
+  (Mertens 2002 / Opdyke 2007); `probabilistic_sharpe_ratio` now builds on it.

@@ -13,7 +13,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 |---|--------|--------|--------|
 | 1 | Sharpe ratio, annualization | `stats/sharpe.py` | done (M0) |
 | 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | todo |
-| 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | todo |
+| 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | done (M1.1) |
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | todo |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | todo |

@@ -6,11 +6,17 @@ All functions work on per-period, non-annualized excess returns (see DECISIONS.m
 from __future__ import annotations
 
 import numpy as np
+import numpy.typing as npt
 from scipy import stats
 
 from quantskeptic._validation import ReturnsLike, as_returns_array
 
-__all__ = ["annualize_sharpe", "probabilistic_sharpe_ratio", "sharpe_ratio"]
+__all__ = [
+    "annualize_sharpe",
+    "probabilistic_sharpe_ratio",
+    "sharpe_ratio",
+    "sharpe_std_error",
+]
 
 
 def sharpe_ratio(returns: ReturnsLike) -> float:
@@ -126,14 +132,89 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     """
     r = as_returns_array(returns, min_obs=3)
     sr = sharpe_ratio(r)
-    n_obs = r.shape[0]
+    z = (sr - sr_benchmark) / sharpe_std_error(r)
+    return float(stats.norm.cdf(z))
+
+
+def _sharpe_moments(r: npt.NDArray[np.float64]) -> tuple[float, float, float]:
+    """Return ``(SR, skewness, non-excess kurtosis)`` of validated returns.
+
+    Skewness and kurtosis use the bias-corrected (``bias=False``) sample estimators.
+    """
+    sr = sharpe_ratio(r)
     skew = float(stats.skew(r, bias=False))
     kurt = float(stats.kurtosis(r, fisher=False, bias=False))
+    return sr, skew, kurt
+
+
+def _sharpe_variance_term(sr: float, skew: float, kurt: float) -> float:
+    """``1 - g3 * SR + (g4 - 1) / 4 * SR^2`` (asymptotic variance of SR times T).
+
+    ``kurt`` is the non-excess (Pearson) kurtosis. Raises ``ValueError`` when the term
+    is not positive, which can happen for tiny or extreme samples with the sample
+    moment estimators.
+    """
     variance_term = 1.0 - skew * sr + (kurt - 1.0) / 4.0 * sr**2
-    if variance_term <= 0.0:
+    if not variance_term > 0.0:
         raise ValueError(
-            "Non-positive variance term in the PSR denominator; the moment-based "
-            "approximation is not valid for these returns."
+            "Non-positive variance term 1 - g3*SR + (g4 - 1)/4*SR^2; the moment-based "
+            "approximation of the Sharpe ratio variance is not valid for these returns."
         )
-    z = (sr - sr_benchmark) * np.sqrt(n_obs - 1) / np.sqrt(variance_term)
-    return float(stats.norm.cdf(z))
+    return variance_term
+
+
+def sharpe_std_error(returns: ReturnsLike) -> float:
+    """Compute the standard error of the per-period Sharpe ratio under non-normal returns.
+
+    Asymptotic standard error of the estimated Sharpe ratio for IID returns with
+    arbitrary skewness and kurtosis (Mertens 2002; Opdyke 2007), in the form used by
+    Bailey & López de Prado (2012):
+
+    ``sigma(SR) = sqrt((1 - g3 * SR + (g4 - 1) / 4 * SR^2) / (T - 1))``
+
+    where ``SR`` is the per-period sample Sharpe ratio, ``g3`` the sample skewness and
+    ``g4`` the sample **non-excess** (Pearson) kurtosis (3 for a Gaussian), both
+    bias-corrected. For Gaussian returns it reduces to Lo's (2002) IID result
+    ``sqrt((1 + SR^2 / 2) / (T - 1))``. Serial correlation is not accounted for.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations,)
+        Per-period excess returns. At least 3 observations.
+
+    Returns
+    -------
+    float
+        Standard error of the per-period Sharpe ratio (same units as ``sharpe_ratio``).
+
+    Raises
+    ------
+    ValueError
+        On invalid returns (fewer than 3 observations, non-finite values, zero
+        volatility) or if the variance term is not positive (extreme skewness or
+        kurtosis combined with a large Sharpe ratio).
+
+    References
+    ----------
+    Mertens, E. (2002). Comments on variance of the IID estimator in Lo (2002).
+    Working paper, University of Basel.
+
+    Opdyke, J. D. (2007). Comparing Sharpe ratios: so where are the p-values?
+    Journal of Asset Management 8(5).
+
+    Bailey, D. H. & López de Prado, M. (2012). The Sharpe Ratio Efficient Frontier.
+    Journal of Risk 15(2). The variance term is the denominator of Eq. (9).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> r = np.random.default_rng(0).normal(0.0005, 0.01, 2520)
+    >>> se = sharpe_std_error(r)
+    >>> bool(abs(se - np.sqrt(1.0 / 2519)) < 1e-3)
+    True
+
+    """
+    r = as_returns_array(returns, min_obs=3)
+    sr, skew, kurt = _sharpe_moments(r)
+    variance_term = _sharpe_variance_term(sr, skew, kurt)
+    return float(np.sqrt(variance_term / (r.shape[0] - 1)))

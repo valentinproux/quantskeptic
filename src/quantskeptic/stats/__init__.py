@@ -2,6 +2,16 @@
 
 from __future__ import annotations
 
-from quantskeptic.stats.sharpe import annualize_sharpe, probabilistic_sharpe_ratio, sharpe_ratio
+from quantskeptic.stats.sharpe import (
+    annualize_sharpe,
+    probabilistic_sharpe_ratio,
+    sharpe_ratio,
+    sharpe_std_error,
+)
 
-__all__ = ["annualize_sharpe", "probabilistic_sharpe_ratio", "sharpe_ratio"]
+__all__ = [
+    "annualize_sharpe",
+    "probabilistic_sharpe_ratio",
+    "sharpe_ratio",
+    "sharpe_std_error",
+]
