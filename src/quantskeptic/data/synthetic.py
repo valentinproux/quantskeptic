@@ -46,6 +46,12 @@ def gaussian_returns(
     -------
     numpy.ndarray of shape (n_obs,)
 
+    References
+    ----------
+    Lo, A. W. (2002). The Statistics of Sharpe Ratios. Financial Analysts Journal 58(4)
+    (IID normal returns: the baseline under which the Sharpe ratio's sampling
+    distribution is derived).
+
     Examples
     --------
     >>> gaussian_returns(5, seed=0).shape
@@ -82,6 +88,12 @@ def noise_strategies(
     Returns
     -------
     numpy.ndarray of shape (n_obs, n_strategies)
+
+    References
+    ----------
+    Bailey, D. H. & López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting for
+    Selection Bias, Backtest Overfitting and Non-Normality. Journal of Portfolio
+    Management 40(5) (independent no-skill trials as the null of selection bias).
 
     Examples
     --------

@@ -1,0 +1,86 @@
+"""Consistency checks of the public API (M1.7): exports, names and docstrings."""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+from types import ModuleType
+
+import pytest
+
+import quantskeptic
+
+SUBPACKAGES = ["quantskeptic.stats", "quantskeptic.data"]
+MODULES = [
+    "quantskeptic.stats.sharpe",
+    "quantskeptic.stats.deflated",
+    "quantskeptic.data.synthetic",
+]
+
+
+def _public_names(module: ModuleType) -> list[str]:
+    return [name for name in module.__all__ if not name.startswith("__")]
+
+
+def test_top_level_all_is_union_of_subpackages() -> None:
+    expected = {"__version__"}
+    for name in SUBPACKAGES:
+        expected |= set(importlib.import_module(name).__all__)
+    assert set(quantskeptic.__all__) == expected
+
+
+@pytest.mark.parametrize("name", ["quantskeptic", *SUBPACKAGES, *MODULES])
+def test_all_is_unique_and_resolvable(name: str) -> None:
+    # Sorting of __all__ is enforced by ruff (RUF022).
+    module = importlib.import_module(name)
+    names = list(module.__all__)
+    assert len(names) == len(set(names))
+    for public in names:
+        assert hasattr(module, public), f"{name}.{public} listed in __all__ but missing"
+
+
+@pytest.mark.parametrize("name", MODULES)
+def test_module_exports_reach_subpackage_and_top_level(name: str) -> None:
+    module = importlib.import_module(name)
+    package = importlib.import_module(name.rsplit(".", 1)[0])
+    for public in module.__all__:
+        assert public in package.__all__
+        assert public in quantskeptic.__all__
+        # Same object everywhere (no wrappers or stale copies).
+        assert getattr(quantskeptic, public) is getattr(module, public)
+
+
+def test_no_private_or_short_alias_exports() -> None:
+    names = _public_names(quantskeptic)
+    assert not [n for n in names if n.startswith("_")]
+    # Names follow the papers' vocabulary: no acronym aliases such as `psr` or `dsr`.
+    assert not {"psr", "dsr", "sr", "mintrl", "min_trl", "pbo"} & set(names)
+
+
+def _public_functions() -> list[str]:
+    return [n for n in _public_names(quantskeptic) if inspect.isfunction(getattr(quantskeptic, n))]
+
+
+@pytest.mark.parametrize("name", _public_functions())
+def test_public_function_docstring_sections(name: str) -> None:
+    # CLAUDE.md / ARCHITECTURE: NumPy docstring with References and a runnable example.
+    doc = inspect.getdoc(getattr(quantskeptic, name)) or ""
+    for section in ("Parameters", "Returns", "References", "Examples"):
+        assert f"{section}\n{'-' * len(section)}" in doc, f"{name}: missing {section}"
+    assert ">>> " in doc
+
+
+@pytest.mark.parametrize("name", _public_functions())
+def test_public_function_is_fully_annotated(name: str) -> None:
+    signature = inspect.signature(getattr(quantskeptic, name))
+    assert signature.return_annotation is not inspect.Signature.empty
+    for parameter in signature.parameters.values():
+        assert parameter.annotation is not inspect.Parameter.empty, f"{name}({parameter.name})"
+
+
+def test_public_classes_are_documented() -> None:
+    classes = [n for n in _public_names(quantskeptic) if inspect.isclass(getattr(quantskeptic, n))]
+    assert classes  # DeflatedSharpeResult at least
+    for name in classes:
+        doc = inspect.getdoc(getattr(quantskeptic, name)) or ""
+        assert "Attributes\n----------" in doc, name

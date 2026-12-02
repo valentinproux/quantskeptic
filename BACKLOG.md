@@ -47,7 +47,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   calibration test on noise strategies (P(DSR > 0.95) ≈ 5 %, tolerance justified).
   (Done; the ≈ 5 % calibration only holds for N = 1 — for N ≥ 10 the DSR is conservative,
   see D8.)
-- [ ] **M1.7** Top-level API review for M1: `__all__`, docstrings examples run as doctests
+- [x] **M1.7** Top-level API review for M1: `__all__`, docstrings examples run as doctests
   (`pytest --doctest-modules src`), README "Quickstart" updated with PSR/DSR. size: S.
   deps: M1.1–M1.6.
 

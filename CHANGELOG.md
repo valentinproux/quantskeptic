@@ -24,6 +24,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   matrix and returns a `DeflatedSharpeResult` (DSR, selected index, Sharpe ratio, `SR_0`,
   `N`, `V`).
 
+### Changed
+- README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated
+  Sharpe Ratio on a "best of 200 noise strategies" example; `gaussian_returns` and
+  `noise_strategies` docstrings now cite their references.
+
 ### Fixed
 - `sharpe_ratio` (and every function built on it) now rejects constant series whose value
   is not exactly representable, e.g. `[0.01] * 20`, instead of returning ~1e15: volatility

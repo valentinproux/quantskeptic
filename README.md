@@ -38,16 +38,51 @@ pip install "quantskeptic[sklearn,plot] @ git+https://github.com/vqlentinn/quant
 
 ## Quickstart
 
+All statistics take **per-period excess returns**; annualization is explicit.
+
 ```python
 import numpy as np
-from quantskeptic import sharpe_ratio, annualize_sharpe, probabilistic_sharpe_ratio
+from quantskeptic import (
+    annualize_sharpe,
+    deflated_sharpe_ratio_from_trials,
+    minimum_track_record_length,
+    probabilistic_sharpe_ratio,
+    sharpe_ratio,
+    sharpe_std_error,
+)
+from quantskeptic.data import noise_strategies
 
 returns = np.random.default_rng(0).normal(0.0005, 0.01, 756)  # 3 years of daily returns
 
-sr = sharpe_ratio(returns)  # per-period Sharpe
-print(annualize_sharpe(sr, periods_per_year=252))  # annualized (IID)
-print(probabilistic_sharpe_ratio(returns))  # P(true Sharpe > 0)
+sr = sharpe_ratio(returns)  # per-period Sharpe ratio
+print(f"annualized SR: {annualize_sharpe(sr, periods_per_year=252):.2f}")  # IID rule
+print(f"SR std error:  {sharpe_std_error(returns):.4f}")  # per period, non-normal returns
+print(f"PSR(SR* = 0):  {probabilistic_sharpe_ratio(returns):.3f}")  # P(true SR > 0)
+print(f"MinTRL:        {minimum_track_record_length(returns):.0f} obs")  # to reach 95 %
+
+# Selection bias: the best of 200 strategies with no edge at all looks great in-sample...
+trials = noise_strategies(756, 200, seed=1)
+best = deflated_sharpe_ratio_from_trials(trials)
+print(f"best SR: {annualize_sharpe(best.sharpe_ratio, 252):.2f} (annualized)")
+print(f"PSR of the best: {probabilistic_sharpe_ratio(trials[:, best.best_index]):.3f}")
+# ...but the Deflated Sharpe Ratio accounts for the 200 trials.
+print(f"DSR of the best: {best.deflated_sharpe_ratio:.3f}")
 ```
+
+Output:
+
+```text
+annualized SR: 0.38
+SR std error:  0.0365
+PSR(SR* = 0):  0.742
+MinTRL:        4830 obs
+best SR: 1.26 (annualized)
+PSR of the best: 0.984
+DSR of the best: 0.301
+```
+
+A PSR of 0.98 for the best noise strategy is pure selection bias; the DSR (0.30) is not
+fooled. See [`docs/METHODS.md`](docs/METHODS.md) §4–7 for the formulas.
 
 ## Design principles
 

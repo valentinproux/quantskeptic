@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-02 ~06:15 UTC — M1.7 Top-level API review for M1 — done
+- What: new `tests/test_api.py` (40 tests): top-level `__all__` = union of sub-package
+  `__all__`; every module export reaches its sub-package and the top level as the same
+  object; no private/acronym exports; every public function has Parameters / Returns /
+  References / Examples sections, a `>>>` example and full annotations; public classes
+  document their Attributes. Added the missing References to `gaussian_returns` and
+  `noise_strategies`. README quickstart rewritten (SE, PSR, MinTRL, DSR on 200 noise
+  strategies) with its real output.
+- Validation: the quickstart was run as-is and its printed output pasted; doctests already
+  run in the gate (`--doctest-modules src`).
+- Notes: `gaussian_returns` / `noise_strategies` validate `n_obs` less strictly than the
+  M1.4 generators (no integer check) — left unchanged (behavior change), covered by M6.3.
+  Self-review: dropped a home-made `__all__` sort check that duplicated ruff RUF022.
+- Next: M2.1 (`adjust_pvalues`).
+
 ## 2026-12-02 ~05:55 UTC — M1.6 Deflated Sharpe Ratio — done
 - What: `deflated_sharpe_ratio(returns, n_trials, sr_variance)`,
   `deflated_sharpe_ratio_from_trials(trial_returns)` → frozen `DeflatedSharpeResult`
