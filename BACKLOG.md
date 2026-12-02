@@ -40,11 +40,13 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   size: S. deps: M0.3. Accept: Monte Carlo — mean of max of N standard normals within 2 %
   of formula for N ∈ {10, 100, 1000}; N = 1 handled explicitly (return 0, documented).
   (Done with per-N tolerances: the formula itself is +2.3 % off at N = 10, see D7.)
-- [ ] **M1.6** `deflated_sharpe_ratio(returns, n_trials, sr_variance)` and a convenience
+- [x] **M1.6** `deflated_sharpe_ratio(returns, n_trials, sr_variance)` and a convenience
   `deflated_sharpe_ratio_from_trials(trial_returns: (T, N) matrix)` that selects the best
   column. METHODS §7. size: M. deps: M1.5, M1.1. Accept: reproduces the numerical example
   in Bailey & López de Prado (2014) if available (else document the hand-computed example);
   calibration test on noise strategies (P(DSR > 0.95) ≈ 5 %, tolerance justified).
+  (Done; the ≈ 5 % calibration only holds for N = 1 — for N ≥ 10 the DSR is conservative,
+  see D8.)
 - [ ] **M1.7** Top-level API review for M1: `__all__`, docstrings examples run as doctests
   (`pytest --doctest-modules src`), README "Quickstart" updated with PSR/DSR. size: S.
   deps: M1.1–M1.6.

@@ -17,7 +17,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
-| 7 | Deflated Sharpe Ratio | `stats/deflated.py` | todo |
+| 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | todo |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | todo |
@@ -89,9 +89,25 @@ tolerances (DECISIONS.md D7). `N = 1` is undefined in the formula (`Φ⁻¹(0)`)
 ## 7. Deflated Sharpe Ratio (DSR)
 
 Same reference. `DSR = PSR(SR*)` evaluated with `SR* = SR₀` from (6), using the
-selected strategy's `SR̂, γ3, γ4, T`.
-Calibration test: on pure-noise strategies, picking the best of N and computing DSR
-should give `P(DSR > 0.95) ≈ 5 %` (Monte Carlo, loose tolerance).
+selected strategy's `SR̂, γ3, γ4, T`:
+
+`DSR = Φ( (SR̂ − SR₀) · sqrt(T − 1) / sqrt(1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) )`.
+
+`SR̂`, `V[SR_n]` and `SR₀` are all per-period (annualized inputs: divide `V` by
+`periods_per_year`). `deflated_sharpe_ratio_from_trials` takes a `(T, N)` matrix, selects
+the column with the highest Sharpe ratio (first on ties), and uses `N` = number of columns
+and `V` = sample variance (`ddof = 1`) of the column Sharpe ratios (0 when `N = 1`).
+Numerical example (paper): N = 100, annualized V = 1/2, annualized SR̂ = 2.5, T = 1250
+daily obs, γ3 = −3, γ4 = 10 → DSR ≈ 0.9004 with 250 days/year (0.899672 with 252, the
+value printed by an independent public implementation; both are tested).
+
+Calibration (corrected, DECISIONS.md D8): `SR₀` is the *expected* maximum, so under the
+null the DSR of the best of N trials is centred near 0.5, and because the spread of the
+maximum is much smaller than `σ(SR̂)`, `P(DSR > 0.95)` is far below 5 % for N ≥ 10
+(Monte Carlo: ~0 % for N = 10 and 100, T ∈ {250, 1000}): a conservative test. Only for
+N = 1 (DSR = PSR against 0) is `P(DSR > 0.95) ≈ 5 %`. Tests check: N = 1 calibrated at
+5 %; N = 100 rate ≤ 2 %, median ≈ 0.5, and the undeflated PSR of the best trial > 0.95 in
+most replications (the selection bias the DSR removes).
 
 ## 8. Probability of Backtest Overfitting (CSCV)
 

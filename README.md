@@ -18,8 +18,8 @@ validated against closed forms, published values or Monte Carlo experiments.
 | Area | Tools | Status |
 |------|-------|--------|
 | Sharpe statistics | Sharpe ratio, IID annualization, **Probabilistic Sharpe Ratio** | ✅ |
-| | Standard error under non-normality, Minimum Track Record Length, Lo (2002) annualization | 🚧 |
-| Selection bias | Expected maximum Sharpe over N trials, **Deflated Sharpe Ratio** | 🚧 |
+| | Standard error under non-normality, Minimum Track Record Length, Lo (2002) annualization | ✅ |
+| Selection bias | Expected maximum Sharpe over N trials, **Deflated Sharpe Ratio** | ✅ |
 | Multiple testing | Bonferroni, Holm, BHY; Harvey–Liu Sharpe haircut | 🚧 |
 | Cross-validation | **Purged K-fold with embargo**, Combinatorial Purged CV with path reconstruction, walk-forward (scikit-learn compatible) | 🚧 |
 | Overfitting | **Probability of Backtest Overfitting** (CSCV), performance degradation | 🚧 |

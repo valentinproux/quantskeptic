@@ -66,3 +66,24 @@ the error (conservative: it overstates SR₀ for N >= 3) is documented in the do
 Alternatives considered: exact integral (deviates from the paper; possible future option,
 would need a maintainer decision); loosening to a flat 3 % (hides that N = 100, 1000 are far
 more accurate).
+
+### D8 — DSR calibration statement corrected; trial-matrix convenience returns a dataclass (2026-12-02, agent)
+Decision: (1) METHODS §7's calibration target "on noise, `P(DSR > 0.95)` ≈ 5 %" is replaced
+by: N = 1 → ≈ 5 % (DSR = PSR, tested at ±1.5 %); N ≥ 10 → far below 5 % (tested ≤ 2 % at
+N = 100), with the DSR of the best noise trial centred near 0.5 (median tested within ±0.1).
+(2) `deflated_sharpe_ratio_from_trials` returns a frozen `DeflatedSharpeResult` instead of a
+bare float, and estimates `V` with `ddof = 1` (0 for a single trial).
+Why: (1) the DSR uses `SR₀ = E[max SR]` as a point benchmark with the single-trial
+standard error `σ(SR̂)`; the best of N no-skill trials is centred on `SR₀` but its own
+spread is much smaller than `σ(SR̂)` (Gumbel scale ≈ σ / sqrt(2 ln N)), so
+`P(SR_max > SR₀ + 1.645 σ)` is tiny. Monte Carlo (2 000 reps for N ≤ 10, 500 for N = 100,
+T ∈ {250, 1000}): P(DSR > 0.95) = 5.2–5.9 % (N = 1), 1.6–1.9 % (N = 2, where SR₀ is 7.9 %
+low, D7), 0–0.05 % (N = 10), 0 % (N = 100); P(DSR > 0.5) ≈ 46–52 % for N ≥ 10. A test of
+"≈ 5 %" would have to fail or be loosened to meaninglessness. The paper presents the DSR as
+a probability for the selected strategy, not as an exact-size test, so implementing it as
+published and documenting the conservatism is the faithful choice. (2) ARCHITECTURE asks
+for a frozen dataclass when a result has several fields; callers need the selected index
+and `SR₀`. The paper does not fix the variance estimator; `ddof = 1` is the unbiased one.
+Alternatives considered: returning a float (loses which column was selected); calibrating
+the threshold on the exact distribution of the maximum (a different statistic than the
+paper's DSR — possible future extension, would need a maintainer decision).

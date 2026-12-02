@@ -10,8 +10,11 @@ from quantskeptic.data import (
     student_t_returns,
 )
 from quantskeptic.stats import (
+    DeflatedSharpeResult,
     annualize_sharpe,
     annualize_sharpe_lo,
+    deflated_sharpe_ratio,
+    deflated_sharpe_ratio_from_trials,
     expected_max_sharpe,
     minimum_track_record_length,
     probabilistic_sharpe_ratio,
@@ -22,10 +25,13 @@ from quantskeptic.stats import (
 __version__ = "0.0.1"
 
 __all__ = [
+    "DeflatedSharpeResult",
     "__version__",
     "annualize_sharpe",
     "annualize_sharpe_lo",
     "ar1_returns",
+    "deflated_sharpe_ratio",
+    "deflated_sharpe_ratio_from_trials",
     "expected_max_sharpe",
     "gaussian_returns",
     "minimum_track_record_length",

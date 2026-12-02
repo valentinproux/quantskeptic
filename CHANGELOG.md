@@ -19,6 +19,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   mean and volatility.
 - `expected_max_sharpe`: expected maximum Sharpe ratio over N no-skill trials
   (Bailey & López de Prado 2014), the benchmark of the Deflated Sharpe Ratio.
+- `deflated_sharpe_ratio` (Bailey & López de Prado 2014) and
+  `deflated_sharpe_ratio_from_trials`, which selects the best column of a `(T, N)` trial
+  matrix and returns a `DeflatedSharpeResult` (DSR, selected index, Sharpe ratio, `SR_0`,
+  `N`, `V`).
 
 ### Fixed
 - `sharpe_ratio` (and every function built on it) now rejects constant series whose value

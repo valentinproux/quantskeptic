@@ -14,6 +14,25 @@ Template:
 
 ---
 
+## 2026-12-02 ~05:55 UTC — M1.6 Deflated Sharpe Ratio — done
+- What: `deflated_sharpe_ratio(returns, n_trials, sr_variance)`,
+  `deflated_sharpe_ratio_from_trials(trial_returns)` → frozen `DeflatedSharpeResult`
+  (+ private `_deflated_sharpe_from_moments`) in `stats/deflated.py`; exported. 29 new tests.
+- Validation: paper example (N = 100, V = 1/2 ann., SR = 2.5 ann., T = 1250, skew −3,
+  kurt 10) reproduces G. Marti's public implementation to 1e-16 (0.89967234849777633,
+  252 days) and the paper's ~0.9004 (250 days, value as cited — PDF not reachable);
+  hand formula with stdlib `NormalDist` + NumPy moments (rel 1e-9); Monte Carlo: N = 1
+  calibrated at 5 % (2 000 reps), N = 100 conservative (P(DSR > 0.95) ≤ 2 %, median ≈ 0.5)
+  while the undeflated PSR of the best trial exceeds 0.95 in most reps; edge detection
+  among 49 noise columns.
+- Notes: METHODS §7's "P(DSR > 0.95) ≈ 5 % on noise" was wrong for N > 1 (DSR benchmarks
+  against E[max], so it is conservative) → corrected spec, DECISIONS D8 (also: dataclass
+  result, `ddof = 1` for V). README feature table updated (M1.1–M1.6 rows were stale).
+  Same sandbox limits (no PyPI): local gate = ruff + mypy strict `--ignore-missing-imports`
+  + pytest/doctests with `PYTHONPATH=src`; remote CI authoritative. Self-review: replaced a
+  `# type: ignore` in the frozen-dataclass test, fixed a doctest using an unimported name.
+- Next: M1.7 (top-level API review for M1).
+
 ## 2026-12-02 ~00:45 UTC — M1.5 Expected maximum Sharpe ratio — done
 - What: new module `stats/deflated.py` with `expected_max_sharpe(n_trials, sr_variance)`;
   exported at `quantskeptic.stats` and top level. 24 new tests.
