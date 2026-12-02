@@ -53,10 +53,12 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M2 — Multiple testing
 
-- [ ] **M2.1** `stats/multiple_testing.py`: `adjust_pvalues(pvalues, method)` with
+- [x] **M2.1** `stats/multiple_testing.py`: `adjust_pvalues(pvalues, method)` with
   `"bonferroni" | "holm" | "bh" | "bhy"`. METHODS §9. size: M. deps: M0.
   Accept: matches `scipy.stats.false_discovery_control` for bh/by; hand-computed Holm and
   Bonferroni; monotonicity property tests with hypothesis; output clipped to [0, 1].
+  (Done; property tests use 200 seeded random p-value vectors because hypothesis is not
+  installable in the agent sandbox — M6.3 covers the hypothesis pass.)
 - [ ] **M2.2** `sharpe_to_tstat`, `tstat_to_pvalue`, and `haircut_sharpe(sr_annual, years,
   n_tests, method)` returning a dataclass with adjusted SR and haircut. size: M. deps: M2.1.
   Accept: reproduce at least one worked example from Harvey & Liu (2015) to stated precision

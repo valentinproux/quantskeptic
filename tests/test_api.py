@@ -14,6 +14,7 @@ SUBPACKAGES = ["quantskeptic.stats", "quantskeptic.data"]
 MODULES = [
     "quantskeptic.stats.sharpe",
     "quantskeptic.stats.deflated",
+    "quantskeptic.stats.multiple_testing",
     "quantskeptic.data.synthetic",
 ]
 

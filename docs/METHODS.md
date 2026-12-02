@@ -19,7 +19,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
-| 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | todo |
+| 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | partial (M2.1 corrections; haircut M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | todo |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | todo |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | todo |
@@ -133,6 +133,9 @@ Sanity tests: pure noise ⇒ PBO ≈ 0.5; one strategy with strong true edge ⇒
   `c(m) = Σ_{i=1}^{m} 1/i`) adjusted p-values. Validate against
   `scipy.stats.false_discovery_control` where it applies (BH, BY) and hand-computed
   values for Holm/Bonferroni.
+  With sorted `p_(1) ≤ … ≤ p_(m)`: Bonferroni `min(1, m p_i)`; Holm
+  `max_{j ≤ i} min(1, (m − j + 1) p_(j))`; BH `min_{j ≥ i} min(1, m p_(j) / j)`; BHY = BH with
+  `m` replaced by `m · c(m)`. `adjust_pvalues(pvalues, method)` has no default method.
 - Harvey, C. R. & Liu, Y. (2015). *Backtesting.* Journal of Portfolio Management 42(1).
   Haircut Sharpe: annualized SR → t-stat `t = SR_ann · sqrt(years)` → two-sided p-value →
   adjusted p-value given `m` tests and method → adjusted t → haircut SR. Report

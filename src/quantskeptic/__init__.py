@@ -11,6 +11,7 @@ from quantskeptic.data import (
 )
 from quantskeptic.stats import (
     DeflatedSharpeResult,
+    adjust_pvalues,
     annualize_sharpe,
     annualize_sharpe_lo,
     deflated_sharpe_ratio,
@@ -27,6 +28,7 @@ __version__ = "0.0.1"
 __all__ = [
     "DeflatedSharpeResult",
     "__version__",
+    "adjust_pvalues",
     "annualize_sharpe",
     "annualize_sharpe_lo",
     "ar1_returns",

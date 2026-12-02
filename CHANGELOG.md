@@ -23,6 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `deflated_sharpe_ratio_from_trials`, which selects the best column of a `(T, N)` trial
   matrix and returns a `DeflatedSharpeResult` (DSR, selected index, Sharpe ratio, `SR_0`,
   `N`, `V`).
+- `adjust_pvalues(pvalues, method)`: Bonferroni, Holm, Benjamini–Hochberg and
+  Benjamini–Hochberg–Yekutieli adjusted p-values.
 
 ### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated

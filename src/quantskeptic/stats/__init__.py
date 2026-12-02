@@ -8,6 +8,7 @@ from quantskeptic.stats.deflated import (
     deflated_sharpe_ratio_from_trials,
     expected_max_sharpe,
 )
+from quantskeptic.stats.multiple_testing import adjust_pvalues
 from quantskeptic.stats.sharpe import (
     annualize_sharpe,
     annualize_sharpe_lo,
@@ -19,6 +20,7 @@ from quantskeptic.stats.sharpe import (
 
 __all__ = [
     "DeflatedSharpeResult",
+    "adjust_pvalues",
     "annualize_sharpe",
     "annualize_sharpe_lo",
     "deflated_sharpe_ratio",

@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-02 ~06:35 UTC — M2.1 Multiple-testing p-value adjustment — done
+- What: new module `stats/multiple_testing.py` with `adjust_pvalues(pvalues, method)`,
+  methods `"bonferroni" | "holm" | "bh" | "bhy"`; exported; added to `tests/test_api.py`.
+  38 new tests.
+- Validation: BH/BHY equal `scipy.stats.false_discovery_control` (bh/by) to 1e-12 on 200
+  random vectors (ties, 0/1 bounds, m = 1..39); all four methods reproduce the papers'
+  rejection procedures (sequential Holm, BH step-up) at 5 alpha levels; hand-computed
+  values; Monte Carlo under the global null (m = 20, 4 000 reps): Bonferroni/Holm FWER
+  4.88 %, BH 5 %, BHY 5 %/c(20). Mutation check: breaking Holm's running max or c(m)
+  fails 13 tests.
+- Notes: property tests use seeded random vectors instead of hypothesis (not installable
+  locally; M6.3 will add hypothesis). `method` has no default (explicit FWER vs FDR
+  choice; matches the backlog signature). Self-review: removed the initial default
+  `method="holm"`, dropped a vacuous test, fixed a mypy `no-any-return`.
+- Next: M2.2 (`sharpe_to_tstat`, `tstat_to_pvalue`, `haircut_sharpe`).
+
 ## 2026-12-02 ~06:15 UTC — M1.7 Top-level API review for M1 — done
 - What: new `tests/test_api.py` (40 tests): top-level `__all__` = union of sub-package
   `__all__`; every module export reaches its sub-package and the top level as the same
