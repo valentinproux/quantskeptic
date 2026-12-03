@@ -35,6 +35,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `WalkForwardSplit(n_splits, train_size=None, test_size=None, gap=0, expanding=True,
   t1=None)`: expanding or rolling walk-forward splits with `TimeSeriesSplit` semantics and
   purging of overlapping labels.
+- `CombinatorialPurgedCV(n_groups=6, n_test_groups=2, t1=None, embargo=0.0)`:
+  scikit-learn-compatible Combinatorial Purged Cross-Validation splitter, `C(N, k)` splits
+  with purging and embargo around every test group (López de Prado 2018, ch. 12).
 
 ### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated

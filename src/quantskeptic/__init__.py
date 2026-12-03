@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from quantskeptic.cv import PurgedKFold, WalkForwardSplit
+from quantskeptic.cv import CombinatorialPurgedCV, PurgedKFold, WalkForwardSplit
 from quantskeptic.data import (
     ar1_returns,
     gaussian_returns,
@@ -31,6 +31,7 @@ from quantskeptic.stats import (
 __version__ = "0.0.1"
 
 __all__ = [
+    "CombinatorialPurgedCV",
     "DeflatedSharpeResult",
     "HaircutSharpeResult",
     "PurgedKFold",

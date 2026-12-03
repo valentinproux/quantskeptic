@@ -14,6 +14,28 @@ Template:
 
 ---
 
+## 2026-12-04 ~night UTC — M3.3 CombinatorialPurgedCV — done
+- What: new module `cv/combinatorial.py` with `CombinatorialPurgedCV(n_groups=6,
+  n_test_groups=2, t1=None, embargo=0.0)` (`split`, `get_n_splits`), reusing the private
+  purging helpers of `cv/_purging.py`; exported at `quantskeptic.cv` and top level;
+  `tests/test_api.py` covers the module; METHODS §11 details + D12. 107 new tests.
+- Validation: AFML §12.4.1 example (N = 6, k = 2 → 15 splits, every observation tested
+  φ = 5 times); C(N, k) splits and C(N−1, k−1) tests per group on 6 (N, k); equals a
+  brute-force loop reference written from METHODS §10–11 on 30 random configurations
+  (random N, k, spans, embargo); `k = 1` equals `PurgedKFold`; adjacent test groups equal
+  purging the merged block; no train/test span overlap; two hand examples (with and without
+  embargo); tz-aware DatetimeIndex agrees with integer index; `cross_val_score` /
+  `GridSearchCV` integration. Line coverage of the new module 100 % (stdlib `trace`).
+- Notes: purging/embargo per test group (not one span over all test groups, which would
+  purge the training groups lying between them) — D12. Same sandbox limits: no PyPI (local
+  gate = ruff + mypy strict `--ignore-missing-imports` + pytest/doctests, no pytest-cov /
+  hypothesis); the GitHub API now answers that the repository was **renamed or
+  transferred** (numeric-ID redirect refused by the proxy), so remote CI is again unchecked
+  — please check the Actions tab and whether the repository name changed. Self-review:
+  rewrote a garbled hand-example test into two explicit ones (with/without embargo); fixed a
+  test comparing NumPy arrays to lists; no code issue found.
+- Next: M3.4 (CPCV path reconstruction).
+
 ## 2026-12-03 ~night UTC — M3.2 WalkForwardSplit — done
 - What: new module `cv/walk_forward.py` with `WalkForwardSplit(n_splits, train_size=None,
   test_size=None, gap=0, expanding=True, t1=None)`; purging helpers moved from `purged.py`

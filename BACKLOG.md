@@ -82,10 +82,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   train size; purging by t1 reuses the helper from M3.1 (extract `_purge` into a shared
   private function).
   (Done; shared helpers in `cv/_purging.py`; `train_size` only with `expanding=False` — D11.)
-- [ ] **M3.3** `cv/combinatorial.py`: `CombinatorialPurgedCV(n_groups, n_test_groups,
+- [x] **M3.3** `cv/combinatorial.py`: `CombinatorialPurgedCV(n_groups, n_test_groups,
   t1=None, embargo=0.0)` with `split` and `get_n_splits`. METHODS §11. size: M. deps: M3.1.
   Accept: C(N, k) splits; every group appears in test exactly C(N−1, k−1) times; purging
   invariants hold.
+  (Done; purging/embargo per test group, `k = 1` equals `PurgedKFold` — D12.)
 - [ ] **M3.4** CPCV path reconstruction: `paths()` / `assemble_paths(predictions)` that
   stitches out-of-sample predictions into φ full-length paths. size: M. deps: M3.3.
   Accept: φ = C(N−1, k−1) paths, each covering every observation exactly once.

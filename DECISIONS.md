@@ -150,3 +150,20 @@ covers the margin before it.
 Alternatives considered: `train_size` as the initial window of an expanding split
 (ambiguous with sklearn's `max_train_size`); allowing short early rolling windows.
 
+### D12 — `CombinatorialPurgedCV` conventions (2026-12-04, agent)
+Decision: (1) groups are `np.array_split` blocks, like `PurgedKFold` folds; (2) splits are
+yielded in the lexicographic order of `itertools.combinations(range(N), k)`; (3) purging and
+embargo are applied around each test group separately (its own `[T0_g, T1_g]` and the `h`
+observations after `T1_g`), a training observation must survive all test groups of the split;
+(4) a split emptied by purging/embargo raises, as in D10; (5) defaults `n_groups=6`,
+`n_test_groups=2` (AFML's worked example: 15 splits, 5 paths).
+Why: (1) with `k = 1` the splits are then identical to `PurgedKFold` (tested), so users can
+move between the two; (2) deterministic and documented order, needed by M3.4 to map splits
+to paths; (3) AFML ch. 12 purges and embargoes "each test group", and for adjacent groups this
+is equivalent to treating the merged block as one test span (tested: any observation the
+per-group embargo removes beyond the block is already purged); for non-adjacent groups,
+merging would wrongly purge every training group lying between them. (4) Same reasoning as
+D10: estimators fail obscurely on empty training sets.
+Alternatives considered: one span `[min T0, max T1]` over all test groups (purges the
+training groups between them — wrong); silently skipping empty splits (breaks
+`get_n_splits`).

@@ -21,7 +21,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
-| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | todo |
+| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | splits done (M3.3); paths todo (M3.4) |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 
 ---
@@ -182,6 +182,12 @@ uses `k` groups as test → `C(N, k)` splits, purged and embargoed as in (10).
 Number of backtest paths: `φ = C(N − 1, k − 1)`. Provide `paths()` mapping every group
 to the split that tests it on each path, so out-of-sample predictions can be stitched
 into `φ` full-length paths.
+Details (D12): groups as `np.array_split` (as the folds of §10); splits in the
+lexicographic order of `itertools.combinations(range(N), k)`; purging and embargo are
+applied around **each test group separately** (span `[T0_g, T1_g]`, `h` observations after
+`T1_g`), and a training observation must survive every test group of the split. For adjacent
+test groups this equals purging the merged block (tested). `k = 1` reproduces §10 exactly.
+A split left without training data raises `ValueError`.
 
 ## 12. Walk-forward
 
