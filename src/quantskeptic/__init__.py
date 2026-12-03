@@ -11,22 +11,27 @@ from quantskeptic.data import (
 )
 from quantskeptic.stats import (
     DeflatedSharpeResult,
+    HaircutSharpeResult,
     adjust_pvalues,
     annualize_sharpe,
     annualize_sharpe_lo,
     deflated_sharpe_ratio,
     deflated_sharpe_ratio_from_trials,
     expected_max_sharpe,
+    haircut_sharpe,
     minimum_track_record_length,
     probabilistic_sharpe_ratio,
     sharpe_ratio,
     sharpe_std_error,
+    sharpe_to_tstat,
+    tstat_to_pvalue,
 )
 
 __version__ = "0.0.1"
 
 __all__ = [
     "DeflatedSharpeResult",
+    "HaircutSharpeResult",
     "__version__",
     "adjust_pvalues",
     "annualize_sharpe",
@@ -36,11 +41,14 @@ __all__ = [
     "deflated_sharpe_ratio_from_trials",
     "expected_max_sharpe",
     "gaussian_returns",
+    "haircut_sharpe",
     "minimum_track_record_length",
     "noise_strategies",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
     "sharpe_std_error",
+    "sharpe_to_tstat",
     "skewed_returns",
     "student_t_returns",
+    "tstat_to_pvalue",
 ]

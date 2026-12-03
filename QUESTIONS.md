@@ -18,7 +18,21 @@ Agent recommendation: ...
 
 ## Open
 
-_(none)_
+### Q1 — Harvey–Liu–Zhu simulation for Holm/BHY haircuts (opened 2026-12-03, task M2.2)
+Context: Harvey & Liu (2015) compute Holm/BHY haircuts of a single strategy by simulating the
+other N tests from the Harvey, Liu & Zhu (2016) model (with probability p0 a strategy has
+zero mean, otherwise an exponential mean with scale λ; correlation ρ; σ = 15 %; 5 000 sets;
+median adjusted p-value). `haircut_sharpe` currently either uses the other tests' p-values
+supplied by the user, or a conservative upper bound (`m p`, `m c(m) p`), see DECISIONS D9.
+The bound is far harsher than the paper for BH/BHY (≈ 0.08 vs 0.44 haircut SR in the
+paper's Exhibit 5 example).
+Options: A) keep the bound only (simple, model-free, never understates the haircut);
+B) add an opt-in `simulate_others=True` mode with HLZ's Exhibit 7 parameters, which you
+would need to supply or confirm (I could not extract them reliably from the PDF);
+C) add the paper's independence formula `1 − (1 − p)^N` ("sidak") as a fifth method.
+Agent recommendation: A now, C as a small follow-up if you want the paper's headline
+example reproduced exactly; B only with verified parameters.
+**Answer:** _(maintainer)_
 
 ## Answered
 

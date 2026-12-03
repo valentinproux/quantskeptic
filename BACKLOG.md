@@ -59,10 +59,12 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   Bonferroni; monotonicity property tests with hypothesis; output clipped to [0, 1].
   (Done; property tests use 200 seeded random p-value vectors because hypothesis is not
   installable in the agent sandbox — M6.3 covers the hypothesis pass.)
-- [ ] **M2.2** `sharpe_to_tstat`, `tstat_to_pvalue`, and `haircut_sharpe(sr_annual, years,
+- [x] **M2.2** `sharpe_to_tstat`, `tstat_to_pvalue`, and `haircut_sharpe(sr_annual, years,
   n_tests, method)` returning a dataclass with adjusted SR and haircut. size: M. deps: M2.1.
   Accept: reproduce at least one worked example from Harvey & Liu (2015) to stated precision
   or document the deviation; haircut increases with n_tests (property test).
+  (Done; optional `other_pvalues`; without them a conservative upper bound replaces the
+  paper's HLZ simulation — D9, Q1.)
 
 ## M3 — Leakage-free cross-validation
 

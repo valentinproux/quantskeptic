@@ -14,6 +14,27 @@ Template:
 
 ---
 
+## 2026-12-03 ~night UTC — M2.2 Sharpe haircut (Harvey & Liu 2015) — done
+- What: `sharpe_to_tstat`, `tstat_to_pvalue`, `haircut_sharpe(sr_annual, years, n_tests,
+  method, other_pvalues=None)` → frozen `HaircutSharpeResult` in `stats/multiple_testing.py`;
+  exported. 75 new tests (incl. the paper's six-p-value example for `adjust_pvalues`).
+- Validation: paper example (SR 0.75, 20 y → p 0.0008; independence p_M 0.15 → HSR 0.32)
+  reproduced; Bonferroni pipeline equals an independent stdlib `NormalDist` pipeline (rel
+  1e-9) for 4 methods × 5 cases; joint adjustment with `other_pvalues` equals
+  `adjust_pvalues` and never exceeds the no-information bound (200 random cases); Monte
+  Carlo FWER of the Bonferroni haircut on 20 noise strategies (2 000 reps) ≈ 4.88 %;
+  log-space path checked against the Mills-ratio asymptote for t = 54.8.
+- Notes: paper's Holm/BHY use an HLZ-model simulation of the other tests → not implemented;
+  conservative bound instead (D9, question Q1). Paper's BHY example leaves the largest
+  p-value unadjusted, we keep BY/scipy (D9). Sandbox: no PyPI and the GitHub API refused
+  this repo (proxy: "numeric-ID path / renamed repo"), so remote CI could not be checked;
+  local gate = ruff + mypy strict `--ignore-missing-imports` + pytest/doctests with
+  `PYTHONPATH=src` (no coverage measurement). Self-review: removed `# noqa`/`# type: ignore`
+  from the first test draft (typed method list instead), fixed a wrong hand value (BHY rank
+  5), avoided `1 − p/2` cancellation in the stdlib reference, `years` errors now name
+  `years`.
+- Next: M3.1 (`PurgedKFold`).
+
 ## 2026-12-02 ~06:35 UTC — M2.1 Multiple-testing p-value adjustment — done
 - What: new module `stats/multiple_testing.py` with `adjust_pvalues(pvalues, method)`,
   methods `"bonferroni" | "holm" | "bh" | "bhy"`; exported; added to `tests/test_api.py`.

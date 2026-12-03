@@ -19,7 +19,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
-| 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | partial (M2.1 corrections; haircut M2.2) |
+| 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | todo |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | todo |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | todo |
@@ -140,6 +140,21 @@ Sanity tests: pure noise ⇒ PBO ≈ 0.5; one strategy with strong true edge ⇒
   Haircut Sharpe: annualized SR → t-stat `t = SR_ann · sqrt(years)` → two-sided p-value →
   adjusted p-value given `m` tests and method → adjusted t → haircut SR. Report
   `haircut = 1 − SR_adj / SR`.
+  Details (checked against the paper, see DECISIONS D9): `t = SR_ann · sqrt(years)`
+  (footnote 21, IID); two-sided p-value `p = 2 (1 − Φ(|t|))` (normal approximation of the
+  paper's t(T − 1), which reproduces its examples); `t_adj = Φ⁻¹(1 − p_adj / 2)`,
+  `SR_adj = t_adj / sqrt(years)`, so `0 ≤ SR_adj ≤ SR` and `haircut ∈ [0, 1]`; only
+  `SR > 0` is accepted. The adjusted p-value of one strategy depends on the other `m − 1`
+  p-values: if given (`other_pvalues`) the `m` p-values are adjusted jointly; otherwise the
+  largest possible adjusted p-value is used (all others = 1): `min(1, m p)` for Bonferroni,
+  Holm, BH and `min(1, m c(m) p)` for BHY — a conservative bound, exact for Bonferroni
+  and for Holm when the strategy is the most significant. The paper instead simulates the
+  other tests from the Harvey, Liu & Zhu (2016) model and takes the median adjusted
+  p-value (not implemented, Q1). Computed in log space so that huge `t` do not underflow.
+  Paper example: SR 0.75, 20 years → `p = 0.0008`; with its independence formula
+  `p_M = 1 − (1 − p)^200 = 0.15` → `SR_adj = 0.32`; Bonferroni gives 0.315.
+  The paper's BHY example leaves the largest p-value unadjusted; we keep Benjamini &
+  Yekutieli's (and scipy's) definition, which scales it by `c(m)`.
 
 ## 10. Purged K-fold with embargo
 

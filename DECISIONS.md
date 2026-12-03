@@ -87,3 +87,31 @@ and `SR₀`. The paper does not fix the variance estimator; `ddof = 1` is the un
 Alternatives considered: returning a float (loses which column was selected); calibrating
 the threshold on the exact distribution of the maximum (a different statistic than the
 paper's DSR — possible future extension, would need a maintainer decision).
+
+### D9 — Sharpe haircut without the HLZ simulation; BHY keeps the Benjamini–Yekutieli definition (2026-12-03, agent)
+Decision: (1) `haircut_sharpe` adjusts the strategy's p-value jointly with `other_pvalues`
+when given; when they are unknown it uses the largest adjusted p-value over all possible
+other p-values (all set to 1): `min(1, m p)` for Bonferroni/Holm/BH, `min(1, m c(m) p)` for
+BHY. (2) p-values use the normal distribution, not Student-t with `T − 1` df. (3) Only
+`SR > 0` is accepted; `SR_adj` is clipped to `[0, SR]`. (4) `adjust_pvalues("bhy")` keeps the
+Benjamini & Yekutieli (2001) / scipy definition.
+Why: (1) Harvey & Liu (2015, Appendix) draw the other N tests from the Harvey, Liu & Zhu
+(2016) model (parameters ρ, p0, λ from HLZ's Exhibit 7, 5 000 simulations, median adjusted
+p-value). That needs HLZ's parameter estimates (not reliably extractable from the PDF) and
+a model-based simulation, i.e. a substantive modelling choice; it is asked in Q1. The bound
+is honest without that model: every adjusted p-value is ≤ `m p` (resp. `m c(m) p`)
+whatever the other p-values (each Holm/BH term uses a p-value ≤ ours or our own with a
+multiplier ≤ m), so the haircut is never understated. It is exact for Bonferroni, and for
+Holm when the strategy is the most significant of the family. It is much more conservative
+than the paper for BH/BHY (paper Exhibit 5: SR 1.0 → 0.912 after Lo, 10 years, 100 tests,
+ρ = 0.4 → BHY HSR 0.438; the bound gives ≈ 0.075 for SR 1.0), documented in the docstring.
+(2) Haircuts take years, not T; the paper's own example (SR 0.75, 20 years → p = 0.0008,
+p_M = 0.15 → HSR 0.32) is reproduced by the normal approximation. (3) The haircut
+`1 − HSR/SR` is undefined for SR ≤ 0. (4) The paper's six-p-value BHY example leaves the
+largest p-value unadjusted (0.06), which is not the BY step-up; the first four values
+(0.0496) match ours, the last two differ (0.1323, 0.147). Changing it would break the
+scipy equivalence tested in M2.1.
+Alternatives considered: implementing the HLZ simulation with remembered parameter values
+(unverifiable); adding the paper's independence formula `1 − (1 − p)^N` as a "sidak" method
+(possible extension; not in METHODS §9).
+

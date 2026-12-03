@@ -8,7 +8,13 @@ from quantskeptic.stats.deflated import (
     deflated_sharpe_ratio_from_trials,
     expected_max_sharpe,
 )
-from quantskeptic.stats.multiple_testing import adjust_pvalues
+from quantskeptic.stats.multiple_testing import (
+    HaircutSharpeResult,
+    adjust_pvalues,
+    haircut_sharpe,
+    sharpe_to_tstat,
+    tstat_to_pvalue,
+)
 from quantskeptic.stats.sharpe import (
     annualize_sharpe,
     annualize_sharpe_lo,
@@ -20,14 +26,18 @@ from quantskeptic.stats.sharpe import (
 
 __all__ = [
     "DeflatedSharpeResult",
+    "HaircutSharpeResult",
     "adjust_pvalues",
     "annualize_sharpe",
     "annualize_sharpe_lo",
     "deflated_sharpe_ratio",
     "deflated_sharpe_ratio_from_trials",
     "expected_max_sharpe",
+    "haircut_sharpe",
     "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
     "sharpe_std_error",
+    "sharpe_to_tstat",
+    "tstat_to_pvalue",
 ]

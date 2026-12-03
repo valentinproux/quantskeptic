@@ -25,6 +25,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `N`, `V`).
 - `adjust_pvalues(pvalues, method)`: Bonferroni, Holm, Benjamini–Hochberg and
   Benjamini–Hochberg–Yekutieli adjusted p-values.
+- `haircut_sharpe(sr_annual, years, n_tests, method, other_pvalues=None)` →
+  `HaircutSharpeResult`: Harvey & Liu (2015) multiple-testing haircut of an annualized
+  Sharpe ratio (conservative bound when the other tests' p-values are unknown);
+  helpers `sharpe_to_tstat` and `tstat_to_pvalue`.
 
 ### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated

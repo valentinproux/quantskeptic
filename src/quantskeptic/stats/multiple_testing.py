@@ -1,13 +1,22 @@
-"""Multiple-testing corrections of p-values (family-wise error and false discovery rate)."""
+"""Multiple-testing corrections of p-values (FWER and FDR) and Sharpe ratio haircuts."""
 
 from __future__ import annotations
 
+import math
+from dataclasses import dataclass
 from typing import Literal, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
+from scipy import special, stats
 
-__all__ = ["adjust_pvalues"]
+__all__ = [
+    "HaircutSharpeResult",
+    "adjust_pvalues",
+    "haircut_sharpe",
+    "sharpe_to_tstat",
+    "tstat_to_pvalue",
+]
 
 AdjustMethod: TypeAlias = Literal["bonferroni", "holm", "bh", "bhy"]
 
@@ -103,3 +112,274 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
     adjusted = np.empty(m, dtype=np.float64)
     adjusted[order] = adjusted_sorted
     return adjusted
+
+
+def sharpe_to_tstat(sharpe_ratio: float, n_periods: float) -> float:
+    """Convert a Sharpe ratio into the t-statistic of a zero-mean test.
+
+    ``t = SR * sqrt(n)`` where ``SR`` and ``n`` use the same period: an annualized
+    Sharpe ratio with a track record in years, or a monthly Sharpe ratio with a number of
+    months. The conversion assumes IID returns; under serial correlation annualize with
+    :func:`annualize_sharpe_lo` first.
+
+    Parameters
+    ----------
+    sharpe_ratio : float
+        Sharpe ratio (any sign) measured per period of the unit of ``n_periods``.
+    n_periods : float
+        Length of the track record in that unit (``> 0``, may be fractional).
+
+    Returns
+    -------
+    float
+        The t-statistic.
+
+    Raises
+    ------
+    ValueError
+        If ``sharpe_ratio`` is not finite or ``n_periods`` is not a finite positive number.
+
+    References
+    ----------
+    Harvey, C. R. & Liu, Y. (2015). Backtesting. Journal of Portfolio Management 42(1),
+    Eq. (1)-(2) and footnote 21.
+
+    Examples
+    --------
+    >>> round(sharpe_to_tstat(0.75, 20), 4)  # annual SR 0.75 over 20 years
+    3.3541
+
+    """
+    sr = _finite_float(sharpe_ratio, "sharpe_ratio")
+    n = _finite_float(n_periods, "n_periods")
+    if n <= 0.0:
+        raise ValueError(f"n_periods must be positive, got {n_periods!r}.")
+    return sr * math.sqrt(n)
+
+
+def tstat_to_pvalue(tstat: float, two_sided: bool = True) -> float:
+    """P-value of a t-statistic under the standard normal null distribution.
+
+    Two-sided: ``p = 2 * (1 - Phi(|t|))``; one-sided (alternative ``mean > 0``):
+    ``p = 1 - Phi(t)``. Harvey & Liu (2015) use the two-sided test because a long-short
+    strategy can always be reversed. The normal distribution (rather than Student-t with
+    ``T - 1`` degrees of freedom) is the large-sample approximation; it reproduces the
+    paper's worked examples.
+
+    Parameters
+    ----------
+    tstat : float
+        The t-statistic (finite).
+    two_sided : bool, default True
+        Two-sided (default) or one-sided upper-tail p-value.
+
+    Returns
+    -------
+    float
+        The p-value in [0, 1].
+
+    Raises
+    ------
+    ValueError
+        If ``tstat`` is not finite.
+
+    References
+    ----------
+    Harvey, C. R. & Liu, Y. (2015). Backtesting. Journal of Portfolio Management 42(1),
+    Eq. (3).
+
+    Examples
+    --------
+    >>> round(tstat_to_pvalue(1.959963984540054), 6)
+    0.05
+    >>> round(tstat_to_pvalue(1.6448536269514722, two_sided=False), 6)
+    0.05
+
+    """
+    t = _finite_float(tstat, "tstat")
+    if two_sided:
+        return min(1.0, 2.0 * float(stats.norm.sf(abs(t))))
+    return float(stats.norm.sf(t))
+
+
+def _pvalue_to_tstat(pvalue: float) -> float:
+    """Inverse of the two-sided :func:`tstat_to_pvalue` (non-negative t)."""
+    return float(stats.norm.isf(pvalue / 2.0))
+
+
+def _finite_float(value: float, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a real number, got a bool.")
+    try:
+        x = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a real number, got {value!r}.") from exc
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {value!r}.")
+    return x
+
+
+@dataclass(frozen=True)
+class HaircutSharpeResult:
+    """Result of :func:`haircut_sharpe`.
+
+    Attributes
+    ----------
+    sharpe_ratio : float
+        Observed annualized Sharpe ratio.
+    haircut_sharpe_ratio : float
+        Multiple-testing-adjusted annualized Sharpe ratio, in [0, ``sharpe_ratio``].
+    haircut : float
+        Relative haircut ``1 - haircut_sharpe_ratio / sharpe_ratio``, in [0, 1].
+    tstat : float
+        t-statistic of the observed Sharpe ratio, ``SR * sqrt(years)``.
+    pvalue : float
+        Two-sided single-test p-value of ``tstat``.
+    adjusted_pvalue : float
+        p-value adjusted for ``n_tests`` tests with ``method``.
+    adjusted_tstat : float
+        t-statistic whose two-sided p-value is ``adjusted_pvalue``.
+    n_tests : int
+        Number of tests ``m`` (including this strategy).
+    method : str
+        Multiple-testing correction used.
+
+    """
+
+    sharpe_ratio: float
+    haircut_sharpe_ratio: float
+    haircut: float
+    tstat: float
+    pvalue: float
+    adjusted_pvalue: float
+    adjusted_tstat: float
+    n_tests: int
+    method: str
+
+
+def haircut_sharpe(
+    sr_annual: float,
+    years: float,
+    n_tests: int,
+    method: AdjustMethod,
+    other_pvalues: npt.ArrayLike | None = None,
+) -> HaircutSharpeResult:
+    """Haircut a Sharpe ratio for multiple testing (Harvey & Liu 2015).
+
+    The annualized Sharpe ratio is converted into a t-statistic ``t = SR * sqrt(years)``
+    and a two-sided p-value ``p``; ``p`` is adjusted for ``m = n_tests`` tests with
+    :func:`adjust_pvalues`; the adjusted p-value is converted back into a t-statistic
+    ``t_adj`` and a haircut Sharpe ratio ``HSR = t_adj / sqrt(years)``. The haircut is
+    ``1 - HSR / SR``.
+
+    The adjusted p-value of one strategy depends on the p-values of the other ``m - 1``
+    tests (except for Bonferroni). If ``other_pvalues`` is given, the ``m`` p-values are
+    adjusted jointly, as in the paper. If not, the other tests are treated as unknown and
+    the largest possible adjusted p-value is used (all other p-values equal to 1), which
+    gives ``min(1, m p)`` for Bonferroni, Holm and BH and ``min(1, m c(m) p)`` for BHY:
+    an upper bound on the adjusted p-value, so a conservative (largest) haircut. For
+    Bonferroni it is exact, and for Holm it is exact when this strategy has the smallest
+    p-value of the family (the usual case: the best backtest is the one reported).
+    Harvey & Liu instead simulate the other tests from the Harvey, Liu & Zhu (2016)
+    model; that simulation is not implemented (see DECISIONS.md, D9). Because the HLZ
+    model assumes that many of the other strategies are genuine discoveries (small
+    p-values), the paper's BH/BHY haircuts are much smaller than this bound: pass the
+    other tests' p-values whenever they are available.
+
+    The conversion assumes IID returns and uses the normal approximation of
+    :func:`tstat_to_pvalue`; under serial correlation pass the Sharpe ratio annualized by
+    :func:`annualize_sharpe_lo`.
+
+    Parameters
+    ----------
+    sr_annual : float
+        Observed annualized Sharpe ratio (``> 0``: the haircut is only defined for a
+        positive Sharpe ratio).
+    years : float
+        Length of the track record in years (``> 0``, may be fractional).
+    n_tests : int
+        Number of strategies tested, including this one (``>= 1``).
+    method : {"bonferroni", "holm", "bh", "bhy"}
+        Multiple-testing correction, see :func:`adjust_pvalues`. Harvey & Liu recommend
+        BHY or Holm over Bonferroni.
+    other_pvalues : array-like of shape (n_tests - 1,), optional
+        Two-sided p-values of the other tests, if known.
+
+    Returns
+    -------
+    HaircutSharpeResult
+        Haircut Sharpe ratio, haircut and the intermediate statistics.
+
+    Raises
+    ------
+    ValueError
+        If an argument is out of range or not finite, if ``other_pvalues`` does not have
+        ``n_tests - 1`` entries in [0, 1], or if the t-statistic is so large that its
+        p-value underflows while ``other_pvalues`` is given.
+
+    References
+    ----------
+    Harvey, C. R. & Liu, Y. (2015). Backtesting. Journal of Portfolio Management 42(1),
+    Eq. (5) and Appendix.
+    Harvey, C. R., Liu, Y. & Zhu, H. (2016). ... and the Cross-Section of Expected
+    Returns. Review of Financial Studies 29(1).
+
+    Examples
+    --------
+    >>> res = haircut_sharpe(0.75, years=20, n_tests=200, method="bonferroni")
+    >>> round(res.pvalue, 6), round(res.haircut_sharpe_ratio, 4), round(res.haircut, 4)
+    (0.000796, 0.3148, 0.5803)
+
+    """
+    sr = _finite_float(sr_annual, "sr_annual")
+    if sr <= 0.0:
+        raise ValueError(f"sr_annual must be positive to define a haircut, got {sr_annual!r}.")
+    n_years = _finite_float(years, "years")
+    if n_years <= 0.0:
+        raise ValueError(f"years must be positive, got {years!r}.")
+    t = sr * math.sqrt(n_years)  # sharpe_to_tstat, Harvey & Liu (2015) footnote 21
+    if isinstance(n_tests, bool) or not isinstance(n_tests, (int, np.integer)) or n_tests < 1:
+        raise ValueError(f"n_tests must be an integer >= 1, got {n_tests!r}.")
+    m = int(n_tests)
+    if method not in _METHODS:
+        raise ValueError(f"method must be one of {_METHODS}, got {method!r}.")
+
+    # Work with log p-values so that very large t-statistics keep a finite haircut
+    # instead of underflowing to p = 0 (and t_adj = inf).
+    log_p = math.log(2.0) + float(stats.norm.logsf(t))
+    if other_pvalues is None:
+        # Upper bound over the unknown p-values of the other tests (all set to 1).
+        log_mult = math.log(m)
+        if method == "bhy":
+            log_mult += math.log(float(np.sum(1.0 / np.arange(1, m + 1))))
+        log_adj = min(0.0, log_p + log_mult)
+        adjusted_p = math.exp(log_adj)
+    else:
+        others = np.asarray(other_pvalues, dtype=np.float64)
+        if others.ndim != 1 or others.shape[0] != m - 1:
+            raise ValueError(
+                f"other_pvalues must be 1-D with n_tests - 1 = {m - 1} entries, "
+                f"got shape {others.shape}."
+            )
+        p = math.exp(log_p)
+        if p == 0.0:
+            raise ValueError(
+                f"t-statistic {t:.1f} is too large: its p-value underflows to 0. "
+                "Omit other_pvalues to use the log-space upper bound."
+            )
+        adjusted_p = float(adjust_pvalues(np.concatenate(([p], others)), method)[0])
+        log_adj = math.log(adjusted_p)
+    # Two-sided inverse in log space: t_adj = -Phi^-1(p_adj / 2).
+    t_adj = max(0.0, -float(special.ndtri_exp(log_adj - math.log(2.0))))
+    hsr = min(sr, t_adj / math.sqrt(n_years))
+    return HaircutSharpeResult(
+        sharpe_ratio=sr,
+        haircut_sharpe_ratio=hsr,
+        haircut=1.0 - hsr / sr,
+        tstat=t,
+        pvalue=math.exp(log_p),
+        adjusted_pvalue=adjusted_p,
+        adjusted_tstat=t_adj,
+        n_tests=m,
+        method=method,
+    )
