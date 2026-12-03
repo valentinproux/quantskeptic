@@ -91,10 +91,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   stitches out-of-sample predictions into φ full-length paths. size: M. deps: M3.3.
   Accept: φ = C(N−1, k−1) paths, each covering every observation exactly once.
   (Done; methods of `CombinatorialPurgedCV` plus `get_n_paths()`, output `(T, φ)` — D13.)
-- [ ] **M3.5** Leakage demonstration test (statistical): on synthetic data with
+- [x] **M3.5** Leakage demonstration test (statistical): on synthetic data with
   overlapping labels (forward-looking rolling target on an AR process with no true
   predictability), a model's accuracy under plain shuffled KFold is inflated while
   PurgedKFold gives ≈ chance. Uses scikit-learn (optional extra). size: M. deps: M3.1, M1.4.
+  (Done; `tests/cv/test_leakage.py`, 1-NN on persistent AR(1) features, also checks CPCV.)
 
 ## M4 — Backtest overfitting
 

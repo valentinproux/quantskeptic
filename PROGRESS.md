@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-04 ~night UTC — M3.5 Leakage demonstration test — done
+- What: `tests/cv/test_leakage.py`: three persistent AR(1) features (ρ = 0.99), labels =
+  sign of the forward 20-bar sum of an independent white-noise series (true accuracy 50 %,
+  labels overlapping by 19 bars), 1-nearest-neighbour classifier, 4 fixed seeds × T = 2 000.
+  Shuffled `KFold` > 0.65 (got 0.736); `PurgedKFold` (embargo 1 %) and
+  `CombinatorialPurgedCV(6, 2)` in (0.42, 0.58) (got 0.517, 0.519); gap > 0.15. README
+  cross-validation row marked ✅ (M3 complete).
+- Validation: bands justified by a 30-seed Monte Carlo study of the exact setting (shuffled
+  mean 0.729 / sd 0.020; purged 0.495 / 0.036; CPCV 0.496 / 0.028): every band is ≥ 4 sd of
+  the 4-seed average. Runtime ≈ 2 s. scikit-learn via `pytest.importorskip` (allowed).
+- Notes: a first design (2 features ρ = 0.99, 10-bar labels) only inflated to ≈ 0.57, too
+  close to chance for a robust test, so persistence/overlap were increased. Same sandbox
+  limits (no PyPI, GitHub API refused). Self-review: fixed a wrong comment on t1 clipping;
+  added the CPCV case and its own MC numbers to the tolerance comment.
+- Next: M4.1 (`probability_of_backtest_overfitting`). M3 is complete.
+
 ## 2026-12-04 ~night UTC — M3.4 CPCV path reconstruction — done
 - What: `CombinatorialPurgedCV.get_n_paths()`, `.paths()` (`(N, φ)` split indices) and
   `.assemble_paths(predictions)` (`(T, φ, ...)` array, T inferred and every entry's length

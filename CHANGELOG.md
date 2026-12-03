@@ -43,6 +43,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   full-length backtest paths, returned as a `(T, φ)` array.
 
 ### Changed
+- README feature table: leakage-free cross-validation (M3) marked complete; a statistical
+  test now demonstrates that shuffled K-fold inflates a no-skill model's accuracy
+  (≈ 0.73) while `PurgedKFold` and `CombinatorialPurgedCV` give chance (≈ 0.50).
+
+### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated
   Sharpe Ratio on a "best of 200 noise strategies" example; `gaussian_returns` and
   `noise_strategies` docstrings now cite their references.
