@@ -29,6 +29,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `HaircutSharpeResult`: Harvey & Liu (2015) multiple-testing haircut of an annualized
   Sharpe ratio (conservative bound when the other tests' p-values are unknown);
   helpers `sharpe_to_tstat` and `tstat_to_pvalue`.
+- `PurgedKFold(n_splits, t1=None, embargo=0.0)`: scikit-learn-compatible K-fold splitter
+  with purging of overlapping label spans and embargo (López de Prado 2018, ch. 7);
+  integer or datetime (naive or tz-aware) label times.
 
 ### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated

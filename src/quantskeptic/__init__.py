@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from quantskeptic.cv import PurgedKFold
 from quantskeptic.data import (
     ar1_returns,
     gaussian_returns,
@@ -32,6 +33,7 @@ __version__ = "0.0.1"
 __all__ = [
     "DeflatedSharpeResult",
     "HaircutSharpeResult",
+    "PurgedKFold",
     "__version__",
     "adjust_pvalues",
     "annualize_sharpe",

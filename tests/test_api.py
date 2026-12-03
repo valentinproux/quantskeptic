@@ -10,12 +10,13 @@ import pytest
 
 import quantskeptic
 
-SUBPACKAGES = ["quantskeptic.stats", "quantskeptic.data"]
+SUBPACKAGES = ["quantskeptic.stats", "quantskeptic.data", "quantskeptic.cv"]
 MODULES = [
     "quantskeptic.stats.sharpe",
     "quantskeptic.stats.deflated",
     "quantskeptic.stats.multiple_testing",
     "quantskeptic.data.synthetic",
+    "quantskeptic.cv.purged",
 ]
 
 

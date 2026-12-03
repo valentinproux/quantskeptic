@@ -115,3 +115,21 @@ Alternatives considered: implementing the HLZ simulation with remembered paramet
 (unverifiable); adding the paper's independence formula `1 − (1 − p)^N` as a "sidak" method
 (possible extension; not in METHODS §9).
 
+### D10 — `PurgedKFold` conventions (2026-12-03, agent)
+Decision: (1) `split(x, y=None, groups=None)` and `get_n_splits(x=None, ...)` name the
+features argument `x`, not scikit-learn's `X`. (2) Embargo size `h = ceil(embargo · T)`
+(METHODS §10), computed as `ceil(round(embargo · T, 9))`. (3) A fold whose training set is
+empty after purging and embargo raises `ValueError` instead of yielding an empty array.
+(4) When `x` is a pandas object and `t1` is given, `x.index` must equal `t1.index`
+(as in AFML snippet 7.3). (5) Datetime `t1` must have a datetime dtype; integer values with
+a DatetimeIndex are rejected.
+Why: (1) ruff's N803 (enforced by the gate, which agents may not change) rejects `X`, and
+a `noqa` would be needed on two lines; scikit-learn always passes `X` positionally
+(`cross_val_score`, `GridSearchCV` are tested), so only explicit `split(X=...)` keyword
+calls differ. (2) AFML truncates; METHODS specifies ceil, which never embargoes less than
+asked; `round` avoids `0.07 · 100 = 7.000000000000001 → 8`. (3) Estimators fail obscurely on
+empty training sets; an actionable message is better. (5) `pd.DatetimeIndex` silently reads
+integers as nanoseconds since 1970, which would make every span degenerate.
+Alternatives considered: `X` with a justified `# noqa: N803` (only one allowed per file);
+silently skipping empty folds (changes `get_n_splits`, breaks scikit-learn's contract).
+

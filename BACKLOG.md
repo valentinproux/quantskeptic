@@ -68,12 +68,14 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M3 — Leakage-free cross-validation
 
-- [ ] **M3.1** `cv/purged.py`: `PurgedKFold(n_splits, t1=None, embargo=0.0)`.
+- [x] **M3.1** `cv/purged.py`: `PurgedKFold(n_splits, t1=None, embargo=0.0)`.
   METHODS §10. size: M. deps: M0. Accept: no train index overlaps any test label span
   (property test over random spans); embargo removes exactly ceil(embargo·T) following
   obs; with `t1=None, embargo=0` equals contiguous `KFold(shuffle=False)` splits;
   works with DatetimeIndex and RangeIndex; sklearn `cross_val_score` integration test
   (skipped cleanly if scikit-learn missing via `pytest.importorskip` — allowed).
+  (Done; `split(x, ...)` uses a lowercase `x` — D10; purging helper already private,
+  `_purged_train_indices`, ready for M3.2/M3.3.)
 - [ ] **M3.2** `cv/walk_forward.py`: `WalkForwardSplit(n_splits, train_size=None,
   test_size=None, gap=0, expanding=True, t1=None)`. METHODS §12. size: M. deps: M3.1.
   Accept: matches `TimeSeriesSplit` when expanding with gap; rolling mode keeps a fixed

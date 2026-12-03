@@ -20,7 +20,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
-| 10 | Purged K-fold with embargo | `cv/purged.py` | todo |
+| 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | todo |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | todo |
 
@@ -168,6 +168,12 @@ For each test fold with span `[T0, T1]`:
   `(T1, T1 + h]`, where `h = embargo` (fraction of `T` → number of observations, ceil).
 Inputs: `t1: pd.Series` indexed by `t0` (pandas DatetimeIndex or integer index).
 Without `t1`, assume `t1 = t0` (degenerates to plain contiguous K-fold + embargo).
+Details (D10): fold sizes as `KFold(shuffle=False)` (`np.array_split`); `T0` = start of
+the first test observation, `T1 = max t1` over the test fold; overlap of closed spans is
+`t0_i ≤ T1 and t1_i ≥ T0`; the embargo drops the `h` observations whose `t0` comes first
+after `T1` (AFML snippet 7.2 truncates `h = int(embargo · T)`; we round up as specified
+here). `t1.index` must be sorted (ties allowed) and `t1 ≥ t0`. A fold left without
+training data raises `ValueError`.
 
 ## 11. Combinatorial Purged Cross-Validation (CPCV)
 

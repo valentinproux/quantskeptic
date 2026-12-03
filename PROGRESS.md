@@ -14,10 +14,27 @@ Template:
 
 ---
 
+## 2026-12-03 ~night UTC — M3.1 PurgedKFold — done
+- What: new module `cv/purged.py` with `PurgedKFold(n_splits, t1=None, embargo=0.0)`
+  (`split`, `get_n_splits`) and private `_label_times` / `_purged_train_indices` (reusable by
+  M3.2/M3.3); exported at `quantskeptic.cv` and top level; `tests/test_api.py` now covers
+  `quantskeptic.cv`. 123 new tests.
+- Validation: hand-computed 10-observation example (2-bar labels, 10 % embargo); equality
+  with a brute-force loop reference written from METHODS §10 on 40 random span sets (+ tied
+  start times); no train/test span overlap (40 random cases); embargo removes exactly
+  `ceil(embargo·T)` following observations; equals `np.array_split` and sklearn
+  `KFold(shuffle=False)` without t1/embargo; DatetimeIndex (naive, tz-aware, irregular)
+  agrees with integer index; `cross_val_score` and `GridSearchCV` integration.
+- Notes: argument named `x` (ruff N803), ceil vs AFML's truncation, empty training fold
+  raises (D10). Same sandbox limits as M2.2 (no PyPI, no GitHub API → remote CI unchecked).
+  Self-review: tests caught integers silently read as datetimes (now rejected by dtype);
+  removed an unreachable duplicate type check; added the tied-`t0` case.
+- Next: M3.2 (`WalkForwardSplit`).
+
 ## 2026-12-03 ~night UTC — M2.2 Sharpe haircut (Harvey & Liu 2015) — done
 - What: `sharpe_to_tstat`, `tstat_to_pvalue`, `haircut_sharpe(sr_annual, years, n_tests,
   method, other_pvalues=None)` → frozen `HaircutSharpeResult` in `stats/multiple_testing.py`;
-  exported. 75 new tests (incl. the paper's six-p-value example for `adjust_pvalues`).
+  exported. 79 new tests (incl. the paper's six-p-value example for `adjust_pvalues`).
 - Validation: paper example (SR 0.75, 20 y → p 0.0008; independence p_M 0.15 → HSR 0.32)
   reproduced; Bonferroni pipeline equals an independent stdlib `NormalDist` pipeline (rel
   1e-9) for 4 methods × 5 cases; joint adjustment with `other_pvalues` equals
