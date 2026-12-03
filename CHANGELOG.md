@@ -32,6 +32,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `PurgedKFold(n_splits, t1=None, embargo=0.0)`: scikit-learn-compatible K-fold splitter
   with purging of overlapping label spans and embargo (López de Prado 2018, ch. 7);
   integer or datetime (naive or tz-aware) label times.
+- `WalkForwardSplit(n_splits, train_size=None, test_size=None, gap=0, expanding=True,
+  t1=None)`: expanding or rolling walk-forward splits with `TimeSeriesSplit` semantics and
+  purging of overlapping labels.
 
 ### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated

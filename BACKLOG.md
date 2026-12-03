@@ -76,11 +76,12 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   (skipped cleanly if scikit-learn missing via `pytest.importorskip` — allowed).
   (Done; `split(x, ...)` uses a lowercase `x` — D10; purging helper already private,
   `_purged_train_indices`, ready for M3.2/M3.3.)
-- [ ] **M3.2** `cv/walk_forward.py`: `WalkForwardSplit(n_splits, train_size=None,
+- [x] **M3.2** `cv/walk_forward.py`: `WalkForwardSplit(n_splits, train_size=None,
   test_size=None, gap=0, expanding=True, t1=None)`. METHODS §12. size: M. deps: M3.1.
   Accept: matches `TimeSeriesSplit` when expanding with gap; rolling mode keeps a fixed
   train size; purging by t1 reuses the helper from M3.1 (extract `_purge` into a shared
   private function).
+  (Done; shared helpers in `cv/_purging.py`; `train_size` only with `expanding=False` — D11.)
 - [ ] **M3.3** `cv/combinatorial.py`: `CombinatorialPurgedCV(n_groups, n_test_groups,
   t1=None, embargo=0.0)` with `split` and `get_n_splits`. METHODS §11. size: M. deps: M3.1.
   Accept: C(N, k) splits; every group appears in test exactly C(N−1, k−1) times; purging

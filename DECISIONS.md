@@ -133,3 +133,20 @@ integers as nanoseconds since 1970, which would make every span degenerate.
 Alternatives considered: `X` with a justified `# noqa: N803` (only one allowed per file);
 silently skipping empty folds (changes `get_n_splits`, breaks scikit-learn's contract).
 
+### D11 — `WalkForwardSplit` conventions (2026-12-03, agent)
+Decision: (1) `train_size` is the rolling-window length and is only accepted with
+`expanding=False` (`ValueError` otherwise); its default is the first fold's available
+length, and a larger value raises instead of shrinking the early folds. (2) Test blocks,
+`test_size` default and `gap` follow `TimeSeriesSplit` exactly. (3) Purging by `t1` reuses
+`_purged_train_indices` (moved with `_label_times` to `cv/_purging.py`), with no embargo.
+(4) A fold emptied by purging raises, as in D10.
+Why: (1) an expanding window uses all the past by definition; silently capping it would be
+`TimeSeriesSplit.max_train_size`, i.e. a rolling window under another name. Requiring every
+fold to have the full window keeps "rolling mode keeps a fixed train size" true (tested),
+and then the splits equal `TimeSeriesSplit(max_train_size=train_size)` (tested). (2) Users
+switching from scikit-learn get identical splits (tested on 6 configurations). (3) The
+embargo guards training data *after* a test fold, which walk-forward never uses; `gap`
+covers the margin before it.
+Alternatives considered: `train_size` as the initial window of an expanding split
+(ambiguous with sklearn's `max_train_size`); allowing short early rolling windows.
+

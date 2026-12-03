@@ -22,7 +22,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | todo |
-| 12 | Walk-forward splits | `cv/walk_forward.py` | todo |
+| 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 
 ---
 
@@ -188,3 +188,9 @@ into `φ` full-length paths.
 Expanding or rolling train window, fixed test window, optional `gap` (embargo)
 between train and test. Equivalent to scikit-learn `TimeSeriesSplit` semantics plus
 rolling windows and purging by `t1`.
+Details (D11): the last `n_splits · test_size` observations form the test blocks
+(`test_size` default `T // (n_splits + 1)`); fold `k` tests `[s_k, s_k + test_size)` and
+trains on `[0, s_k − gap)` (expanding) or `[s_k − gap − train_size, s_k − gap)` (rolling,
+`train_size` default = the first fold's available length, and it may not exceed it), then
+purges spans overlapping the test span as in (10). No embargo: training data precede the
+test block.

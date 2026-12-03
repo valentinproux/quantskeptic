@@ -3,5 +3,6 @@
 from __future__ import annotations
 
 from quantskeptic.cv.purged import PurgedKFold
+from quantskeptic.cv.walk_forward import WalkForwardSplit
 
-__all__ = ["PurgedKFold"]
+__all__ = ["PurgedKFold", "WalkForwardSplit"]

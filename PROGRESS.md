@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-03 ~night UTC — M3.2 WalkForwardSplit — done
+- What: new module `cv/walk_forward.py` with `WalkForwardSplit(n_splits, train_size=None,
+  test_size=None, gap=0, expanding=True, t1=None)`; purging helpers moved from `purged.py`
+  to private `cv/_purging.py` (+ `_check_x_matches_t1`), no behaviour change for
+  `PurgedKFold`; exported; ARCHITECTURE layout updated. 70 new tests.
+- Validation: equals sklearn `TimeSeriesSplit` (expanding, 6 configs incl. gap) and
+  `TimeSeriesSplit(max_train_size=...)` (rolling, 3 configs); equals a brute-force loop
+  reference on 30 random configs with random label spans (incl. folds emptied by purging);
+  hand examples (expanding + gap, rolling, 3-bar labels); purging agrees with
+  `PurgedKFold` on tz-aware business days; `cross_val_score` integration.
+- Notes: `train_size` only for rolling windows and never larger than the first fold's past
+  (D11). Same sandbox limits (no PyPI, no GitHub API → remote CI unchecked; please check
+  the Actions tab). Self-review: fixed two test configurations that asked for impossible
+  window sizes; no code issue found.
+- Next: M3.3 (`CombinatorialPurgedCV`).
+
 ## 2026-12-03 ~night UTC — M3.1 PurgedKFold — done
 - What: new module `cv/purged.py` with `PurgedKFold(n_splits, t1=None, embargo=0.0)`
   (`split`, `get_n_splits`) and private `_label_times` / `_purged_train_indices` (reusable by

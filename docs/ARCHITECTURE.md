@@ -16,6 +16,7 @@ src/quantskeptic/
 │   ├── deflated.py      # expected_max_sharpe, deflated_sharpe_ratio
 │   └── multiple_testing.py  # Bonferroni, Holm, BHY, Sharpe haircuts
 ├── cv/                  # leakage-free cross-validation (sklearn-compatible splitters)
+│   ├── _purging.py      # shared label-span validation and purging helpers
 │   ├── purged.py        # PurgedKFold (purging + embargo)
 │   ├── combinatorial.py # CombinatorialPurgedCV + path reconstruction
 │   └── walk_forward.py  # WalkForwardSplit (expanding / rolling)
