@@ -38,6 +38,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `CombinatorialPurgedCV(n_groups=6, n_test_groups=2, t1=None, embargo=0.0)`:
   scikit-learn-compatible Combinatorial Purged Cross-Validation splitter, `C(N, k)` splits
   with purging and embargo around every test group (López de Prado 2018, ch. 12).
+- `CombinatorialPurgedCV.get_n_paths()`, `.paths()` and `.assemble_paths(predictions)`:
+  stitch the out-of-sample predictions of all CPCV splits into `φ = C(N−1, k−1)`
+  full-length backtest paths, returned as a `(T, φ)` array.
 
 ### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated

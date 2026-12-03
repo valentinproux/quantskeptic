@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-04 ~night UTC — M3.4 CPCV path reconstruction — done
+- What: `CombinatorialPurgedCV.get_n_paths()`, `.paths()` (`(N, φ)` split indices) and
+  `.assemble_paths(predictions)` (`(T, φ, ...)` array, T inferred and every entry's length
+  checked); METHODS §11 + D13. 33 new tests.
+- Validation: AFML fig. 12.2 assignment for N = 6, k = 2 (S1..S15, 5 paths); every
+  (split, test group) pair used on exactly one path for 6 (N, k); identity predictions (test
+  positions) reassemble to `arange(T)` on every path for 5 configs incl. N = 10, k = 5
+  (252 splits); assembled values come from the assigned split and from a split that did not
+  train on the observation (with purging + embargo); end-to-end sklearn LinearRegression on a
+  noiseless target reproduces `y` on all 5 paths. Module line coverage 100 % (`trace`).
+- Notes: same sandbox limits (no PyPI, GitHub API refused — repository renamed/transferred?).
+  Self-review: an inconsistent total row count was reported against split 0 (misleading) →
+  separate total check; `np.result_type(*arrays)` is capped at 32 args on NumPy 1.x
+  (supported, `numpy>=1.26`) → pairwise `np.promote_types`, tested with 252 splits.
+- Next: M3.5 (leakage demonstration test).
+
 ## 2026-12-04 ~night UTC — M3.3 CombinatorialPurgedCV — done
 - What: new module `cv/combinatorial.py` with `CombinatorialPurgedCV(n_groups=6,
   n_test_groups=2, t1=None, embargo=0.0)` (`split`, `get_n_splits`), reusing the private

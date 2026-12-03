@@ -21,7 +21,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
-| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | splits done (M3.3); paths todo (M3.4) |
+| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 
 ---
@@ -188,6 +188,10 @@ applied around **each test group separately** (span `[T0_g, T1_g]`, `h` observat
 `T1_g`), and a training observation must survive every test group of the split. For adjacent
 test groups this equals purging the merged block (tested). `k = 1` reproduces §10 exactly.
 A split left without training data raises `ValueError`.
+Paths (D13): `paths()[g, p]` = the `p`-th split (in split order) that tests group `g`
+(AFML fig. 12.2); `assemble_paths(predictions)` takes one entry per split (rows in the order
+of its test indices) and returns shape `(T, φ)` (+ trailing dims), one column per path,
+with `T = Σ rows / φ`.
 
 ## 12. Walk-forward
 

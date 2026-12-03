@@ -87,9 +87,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   Accept: C(N, k) splits; every group appears in test exactly C(N−1, k−1) times; purging
   invariants hold.
   (Done; purging/embargo per test group, `k = 1` equals `PurgedKFold` — D12.)
-- [ ] **M3.4** CPCV path reconstruction: `paths()` / `assemble_paths(predictions)` that
+- [x] **M3.4** CPCV path reconstruction: `paths()` / `assemble_paths(predictions)` that
   stitches out-of-sample predictions into φ full-length paths. size: M. deps: M3.3.
   Accept: φ = C(N−1, k−1) paths, each covering every observation exactly once.
+  (Done; methods of `CombinatorialPurgedCV` plus `get_n_paths()`, output `(T, φ)` — D13.)
 - [ ] **M3.5** Leakage demonstration test (statistical): on synthetic data with
   overlapping labels (forward-looking rolling target on an AR process with no true
   predictability), a model's accuracy under plain shuffled KFold is inflated while

@@ -167,3 +167,18 @@ D10: estimators fail obscurely on empty training sets.
 Alternatives considered: one span `[min T0, max T1]` over all test groups (purges the
 training groups between them — wrong); silently skipping empty splits (breaks
 `get_n_splits`).
+
+### D13 — CPCV path reconstruction API (2026-12-04, agent)
+Decision: path reconstruction lives on `CombinatorialPurgedCV` as methods `get_n_paths()`,
+`paths()` → `(n_groups, φ)` split indices, and `assemble_paths(predictions)` → array of
+shape `(T, φ, ...)`; `T` is inferred from the total number of prediction rows
+(`Σ rows = φ · T`) and every entry's length is checked against its split's test set.
+Path `p` takes, for each group, the `p`-th split that tests it (AFML fig. 12.2).
+Why: the assignment depends only on `(N, k)` and the split order, so no new public function
+is needed; time along axis 0 and paths along axis 1 follow the library's `(T, N)` matrix
+convention (the result can be fed to Sharpe/DSR functions column-wise); inferring `T` keeps
+the call to one argument while the per-entry length check still catches missing, extra or
+truncated predictions (entries swapped between splits of equal size cannot be detected and
+are documented as "in the order of split()").
+Alternatives considered: a separate `assemble_paths(cv, predictions, n_samples)` function
+(extra argument, redundant); `(φ, T)` output (inconsistent with the rest of the API).

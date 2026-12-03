@@ -291,3 +291,141 @@ def test_repr_and_export() -> None:
     assert "Series of 4" in repr(CombinatorialPurgedCV(2, 1, t1=t1))
     assert quantskeptic.CombinatorialPurgedCV is CombinatorialPurgedCV
     assert quantskeptic.cv.CombinatorialPurgedCV is CombinatorialPurgedCV
+
+
+# ---------------------------------------------------------------- backtest paths (M3.4)
+
+
+def _test_index_predictions(cv: CombinatorialPurgedCV, n: int) -> list[np.ndarray]:
+    """Predictions equal to the test positions themselves: a perfect path is arange(T)."""
+    return [test.astype(float) for _, test in cv.split(np.zeros(n))]
+
+
+def test_afml_figure_12_2_path_assignment() -> None:
+    # AFML figure 12.2 (N = 6, k = 2): splits S1..S15 in lexicographic order of the test
+    # group pairs; path p takes, for each group, the p-th split that tests it.
+    cv = CombinatorialPurgedCV(6, 2)
+    expected_1_based = [
+        [1, 2, 3, 4, 5],
+        [1, 6, 7, 8, 9],
+        [2, 6, 10, 11, 12],
+        [3, 7, 10, 13, 14],
+        [4, 8, 11, 13, 15],
+        [5, 9, 12, 14, 15],
+    ]
+    assert cv.paths().tolist() == [[s - 1 for s in row] for row in expected_1_based]
+    assert cv.get_n_paths() == 5
+
+
+@pytest.mark.parametrize(("n_groups", "k"), [(2, 1), (5, 1), (5, 2), (6, 3), (7, 4), (8, 7)])
+def test_paths_use_every_split_group_pair_once(n_groups: int, k: int) -> None:
+    cv = CombinatorialPurgedCV(n_groups, k)
+    paths = cv.paths()
+    n_paths = math.comb(n_groups - 1, k - 1)
+    assert paths.shape == (n_groups, n_paths) == (n_groups, cv.get_n_paths())
+    combos = list(itertools.combinations(range(n_groups), k))
+    used = Counter((g, int(s)) for g in range(n_groups) for s in paths[g])
+    expected = Counter((g, s) for s, combo in enumerate(combos) for g in combo)
+    assert used == expected
+
+
+@pytest.mark.parametrize(
+    ("n_groups", "k", "n"), [(6, 2, 60), (5, 3, 23), (4, 1, 9), (7, 6, 7), (10, 5, 31)]
+)
+def test_each_path_covers_every_observation_exactly_once(n_groups: int, k: int, n: int) -> None:
+    cv = CombinatorialPurgedCV(n_groups, k)
+    assembled = cv.assemble_paths(_test_index_predictions(cv, n))
+    assert assembled.shape == (n, math.comb(n_groups - 1, k - 1))
+    for p in range(assembled.shape[1]):
+        assert assembled[:, p].tolist() == list(range(n))
+
+
+def test_assembled_values_come_from_the_assigned_split() -> None:
+    # Encode the split index in each prediction: entry s predicts 1000 * s + position.
+    n, cv = 30, CombinatorialPurgedCV(5, 2)
+    preds = [1000 * s + test for s, (_, test) in enumerate(cv.split(np.zeros(n)))]
+    assembled = cv.assemble_paths(preds)
+    groups = np.array_split(np.arange(n), 5)
+    for g, rows in enumerate(groups):
+        for p in range(cv.get_n_paths()):
+            assert (assembled[rows, p] // 1000 == cv.paths()[g, p]).all()
+            assert (assembled[rows, p] % 1000 == rows).all()
+
+
+def test_paths_are_out_of_sample_with_purging() -> None:
+    # Each assembled value comes from a split whose training set excludes that observation.
+    n = 50
+    t1 = _random_spans(n, max_len=3, seed=1)
+    cv = CombinatorialPurgedCV(5, 2, t1=t1, embargo=0.02)
+    splits = list(cv.split(np.zeros(n)))
+    preds = [np.full(test.size, float(s)) for s, (_, test) in enumerate(splits)]
+    assembled = cv.assemble_paths(preds).astype(int)
+    for i in range(n):
+        for p in range(cv.get_n_paths()):
+            train, test = splits[assembled[i, p]]
+            assert i in test
+            assert i not in train
+
+
+def test_assemble_paths_keeps_trailing_dimensions_and_dtype() -> None:
+    n, cv = 12, CombinatorialPurgedCV(4, 2)
+    preds = [np.stack([test, -test], axis=1) for _, test in cv.split(np.zeros(n))]
+    assembled = cv.assemble_paths(preds)
+    assert assembled.shape == (n, 3, 2)
+    assert assembled.dtype == np.intp
+    assert (assembled[:, :, 0] == np.arange(n)[:, None]).all()
+    assert (assembled[:, :, 1] == -np.arange(n)[:, None]).all()
+    lists = cv.assemble_paths([p[:, 0].tolist() for p in preds])
+    assert (lists == np.arange(n)[:, None]).all()
+    # Mixed dtypes are promoted (int + float -> float).
+    mixed = cv.assemble_paths(
+        [p[:, 0].astype(float) if s else p[:, 0] for s, p in enumerate(preds)]
+    )
+    assert mixed.dtype == np.float64
+
+
+def test_end_to_end_model_predictions() -> None:
+    linear = pytest.importorskip("sklearn.linear_model")
+    rng = np.random.default_rng(3)
+    n = 120
+    x = rng.normal(size=(n, 2))
+    y = x @ np.array([2.0, -1.0])
+    cv = CombinatorialPurgedCV(6, 2)
+    preds = [linear.LinearRegression().fit(x[tr], y[tr]).predict(x[te]) for tr, te in cv.split(x)]
+    assembled = cv.assemble_paths(preds)
+    assert assembled.shape == (n, 5)
+    np.testing.assert_allclose(assembled, np.repeat(y[:, None], 5, axis=1), atol=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("make", "match"),
+    [
+        (lambda p: p[:-1], "one entry per split"),
+        (lambda p: [*p, p[0]], "one entry per split"),
+        (lambda p: [p[0][:-1], *p[1:]], "in total"),
+        (lambda p: [*p[:-1], p[-1][:-1]], "in total"),
+        # Right total (36 rows, T = 12) but rows moved from split 0 to split 1.
+        (lambda p: [p[0][:-1], np.append(p[1], 0.0), *p[2:]], r"predictions\[0\] has 5 rows"),
+        (lambda p: [np.float64(1.0), *p[1:]], "one row"),
+        (lambda p: [p[0][:, None], *p[1:]], "trailing shapes"),
+        (lambda p: [p[1], p[0], *p[2:]], None),  # same lengths: order cannot be checked
+    ],
+)
+def test_assemble_paths_invalid_input(make: Any, match: str | None) -> None:
+    cv = CombinatorialPurgedCV(4, 2)
+    preds = _test_index_predictions(cv, 12)
+    if match is None:
+        assert cv.assemble_paths(make(preds)).shape == (12, 3)
+    else:
+        with pytest.raises(ValueError, match=match):
+            cv.assemble_paths(make(preds))
+
+
+def test_assemble_paths_rejects_too_few_rows_and_strings() -> None:
+    cv = CombinatorialPurgedCV(3, 1)
+    with pytest.raises(ValueError, match="at least 3"):
+        cv.assemble_paths([[], [], []])
+    with pytest.raises(ValueError, match="at least 3"):
+        cv.assemble_paths([[0.0], [], []])
+    with pytest.raises(ValueError, match="one entry per split"):
+        cv.assemble_paths("abc")

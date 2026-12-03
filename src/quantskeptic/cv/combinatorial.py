@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import functools
 import itertools
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from quantskeptic.cv._purging import (
@@ -42,8 +44,9 @@ class CombinatorialPurgedCV:
       after ``T1`` of each test group.
 
     Each group is tested in ``C(N - 1, k - 1)`` splits, so the out-of-sample predictions
-    can be assembled into ``φ = C(N - 1, k - 1)`` full-length backtest paths. With
-    ``n_test_groups=1`` the splits equal ``PurgedKFold(n_splits=n_groups)``.
+    can be assembled into ``φ = C(N - 1, k - 1)`` full-length backtest paths
+    (:meth:`paths`, :meth:`assemble_paths`). With ``n_test_groups=1`` the splits equal
+    ``PurgedKFold(n_splits=n_groups)``.
 
     The splitter follows the scikit-learn protocol (``split`` / ``get_n_splits``), so it
     can be passed as ``cv=`` to ``cross_val_score`` or ``GridSearchCV``. Splits are
@@ -100,6 +103,8 @@ class CombinatorialPurgedCV:
     >>> train, test = next(iter(cv.split(range(12))))
     >>> test.tolist(), train.tolist()
     ([0, 1, 2, 3], [4, 5, 6, 7, 8, 9, 10, 11])
+    >>> cv.get_n_paths()
+    5
 
     """
 
@@ -228,3 +233,150 @@ class CombinatorialPurgedCV:
                 )
             test_idx = np.concatenate([group_idx[g] for g in combo])
             yield train_idx, test_idx
+
+    def get_n_paths(self) -> int:
+        """Return the number of backtest paths ``φ = C(N - 1, k - 1)``.
+
+        Returns
+        -------
+        int
+            ``math.comb(n_groups - 1, n_test_groups - 1)``: the number of splits in which
+            each group is tested, hence the number of full-length out-of-sample paths.
+
+        References
+        ----------
+        López de Prado, M. (2018). Advances in Financial Machine Learning. Wiley,
+        section 12.4.1 (number of paths).
+
+        Examples
+        --------
+        >>> CombinatorialPurgedCV(n_groups=6, n_test_groups=2).get_n_paths()
+        5
+
+        """
+        return math.comb(self.n_groups - 1, self.n_test_groups - 1)
+
+    def paths(self) -> IntArray:
+        """Return which split supplies each group's predictions on each backtest path.
+
+        Each group is tested in ``φ`` splits. Taking these splits in order, the ``p``-th
+        one supplies the group's out-of-sample predictions on path ``p`` (AFML's
+        assignment, figure 12.2). Every path therefore covers every group exactly once,
+        and every (split, test group) pair is used on exactly one path.
+
+        Returns
+        -------
+        numpy.ndarray of int, shape (n_groups, n_paths)
+            ``paths()[g, p]`` is the index (in the order yielded by :meth:`split`) of the
+            split whose test predictions fill group ``g`` on path ``p``.
+
+        References
+        ----------
+        López de Prado, M. (2018). Advances in Financial Machine Learning. Wiley,
+        section 12.4.2 and figure 12.2 (assignment of splits to paths).
+
+        Examples
+        --------
+        >>> CombinatorialPurgedCV(n_groups=4, n_test_groups=2).paths()
+        array([[0, 1, 2],
+               [0, 3, 4],
+               [1, 3, 5],
+               [2, 4, 5]])
+
+        """
+        tested_by: list[list[int]] = [[] for _ in range(self.n_groups)]
+        combos = itertools.combinations(range(self.n_groups), self.n_test_groups)
+        for split_index, combo in enumerate(combos):
+            for g in combo:
+                tested_by[g].append(split_index)
+        return np.array(tested_by, dtype=np.intp)
+
+    def assemble_paths(self, predictions: Sequence[npt.ArrayLike]) -> npt.NDArray[Any]:
+        """Stitch out-of-sample predictions into ``φ`` full-length backtest paths.
+
+        Parameters
+        ----------
+        predictions : sequence of array-like
+            One entry per split, in the order yielded by :meth:`split`: the predictions
+            (or any per-observation output, e.g. strategy returns) for that split's test
+            observations, in the order of its ``test`` index array. Entries may have
+            trailing dimensions (e.g. class probabilities), identical across splits.
+
+        Returns
+        -------
+        numpy.ndarray, shape (n_samples, n_paths, ...)
+            Column ``p`` is backtest path ``p``: every observation appears exactly once, in
+            time order, predicted by a model that did not train on it. The number of
+            observations ``T`` is inferred as ``sum(len(entry)) / n_paths``.
+
+        Raises
+        ------
+        ValueError
+            If the number of entries is not ``get_n_splits()``, if the total number of rows
+            is not ``T * n_paths`` for some ``T >= n_groups``, if an entry's length does not
+            match its split's test set, or if trailing shapes differ.
+
+        References
+        ----------
+        López de Prado, M. (2018). Advances in Financial Machine Learning. Wiley,
+        section 12.4.2 (combinatorial backtest paths).
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> cv = CombinatorialPurgedCV(n_groups=3, n_test_groups=2)
+        >>> x = np.arange(6) * 10.0
+        >>> preds = [x[test] + split for split, (_, test) in enumerate(cv.split(x))]
+        >>> cv.assemble_paths(preds)
+        array([[ 0.,  1.],
+               [10., 11.],
+               [20., 22.],
+               [30., 32.],
+               [41., 42.],
+               [51., 52.]])
+
+        """
+        n_splits = self.get_n_splits()
+        if isinstance(predictions, (str, bytes)) or len(predictions) != n_splits:
+            raise ValueError(
+                f"predictions must have one entry per split ({n_splits}), got {len(predictions)}."
+            )
+        arrays = [np.asarray(entry) for entry in predictions]
+        if any(a.ndim == 0 for a in arrays):
+            raise ValueError(
+                "Each entry of predictions must be an array with one row per test observation."
+            )
+        trailing = {a.shape[1:] for a in arrays}
+        if len(trailing) != 1:
+            raise ValueError(f"Entries of predictions have different trailing shapes: {trailing}.")
+        n_paths = self.get_n_paths()
+        total = sum(a.shape[0] for a in arrays)
+        if total % n_paths or total < self.n_groups * n_paths:
+            raise ValueError(
+                f"predictions have {total} rows in total, but every observation is tested "
+                f"in exactly {n_paths} splits: the total must be a multiple of {n_paths} and "
+                f"at least {self.n_groups * n_paths}."
+            )
+        n_samples = total // n_paths
+        combos = list(itertools.combinations(range(self.n_groups), self.n_test_groups))
+        group_idx = np.array_split(np.arange(n_samples, dtype=np.intp), self.n_groups)
+        for split_index, (a, combo) in enumerate(zip(arrays, combos, strict=True)):
+            expected = sum(group_idx[g].size for g in combo)
+            if a.shape[0] != expected:
+                raise ValueError(
+                    f"predictions[{split_index}] has {a.shape[0]} rows but the test set of "
+                    f"split {split_index} (test groups {list(combo)}) has {expected} for "
+                    f"T = {n_samples} observations; pass the predictions of every split, in "
+                    "the order of split()."
+                )
+        # Pairwise promotion: np.result_type(*arrays) is capped at 32 arguments on NumPy 1.x.
+        dtype = functools.reduce(np.promote_types, (a.dtype for a in arrays))
+        out = np.empty((n_samples, n_paths, *next(iter(trailing))), dtype=dtype)
+        for g, splits in enumerate(self.paths()):
+            for p, split_index in enumerate(splits):
+                combo = combos[split_index]
+                # Offset of group g inside the concatenated test index of this split.
+                start = sum(group_idx[h].size for h in combo if h < g)
+                rows = arrays[split_index][start : start + group_idx[g].size]
+                out[group_idx[g], p] = rows
+        return out
