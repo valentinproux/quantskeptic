@@ -19,6 +19,7 @@ from quantskeptic import (
     sharpe_ratio,
 )
 from quantskeptic.data import noise_strategies
+from quantskeptic.overfitting import pbo as pbo_module
 from quantskeptic.overfitting.pbo import PBOMetric
 
 
@@ -121,6 +122,106 @@ def test_matches_plain_loop_reference(
     assert res.prob_loss == np.mean(np.array(oos_perf) < 0)
     assert res.n_combinations == math.comb(n_blocks, n_blocks // 2)
     assert res.n_dropped == n_obs % n_blocks
+
+
+# ------------------------------------------------- vectorized implementation (M4.4)
+
+
+def _assert_matches_reference(m: np.ndarray, n_blocks: int, metric: PBOMetric) -> None:
+    res = probability_of_backtest_overfitting(m, n_blocks=n_blocks, metric=metric)
+    pbo, logits, selected, is_perf, oos_perf = _reference_pbo(m, n_blocks, metric)
+    assert res.pbo == pbo
+    np.testing.assert_allclose(res.logits, logits, rtol=1e-12)
+    np.testing.assert_array_equal(res.selected, selected)
+    np.testing.assert_allclose(res.is_performance, is_perf, rtol=1e-10)
+    np.testing.assert_allclose(res.oos_performance, oos_perf, rtol=1e-10)
+
+
+@pytest.mark.parametrize("metric", ["sharpe", "mean"])
+def test_vectorized_matches_reference_with_many_blocks(metric: PBOMetric) -> None:
+    # S = 12 (924 combinations, 6 blocks per half) with 5 remainder rows dropped.
+    rng = np.random.default_rng(30)
+    m = rng.normal(0.0, 0.01, (77, 6)) + rng.normal(0.0, 0.004, 6)
+    _assert_matches_reference(m, 12, metric)
+
+
+@pytest.mark.parametrize("metric", ["sharpe", "mean"])
+def test_vectorized_keeps_exact_ties_of_duplicated_columns(metric: PBOMetric) -> None:
+    # Columns 3 and 4 are copies of column 0: their block statistics must stay bit-identical
+    # so that n* is never a later copy and the three copies tie in every OOS set.
+    rng = np.random.default_rng(31)
+    base = rng.normal(0.0, 0.01, (90, 3)) + np.array([0.004, 0.0, -0.002])
+    m = np.column_stack([base, base[:, 0], base[:, 0]])
+    res = probability_of_backtest_overfitting(m, n_blocks=6, metric=metric)
+    assert not np.any(np.isin(res.selected, [3, 4]))
+    picked_copy = res.selected == 0
+    assert picked_copy.any()
+    # Three tied copies: rank = (#values below) + (3 + 1) / 2, an integer.
+    ranks = res.relative_ranks[picked_copy] * (m.shape[1] + 1)
+    np.testing.assert_allclose(ranks, np.round(ranks), atol=1e-12)
+    _assert_matches_reference(m, 6, metric)
+
+
+def test_sharpe_is_accurate_when_mean_dwarfs_volatility() -> None:
+    # Pathological |mean| / std ~ 1e6. A one-pass `sum(x^2) - (sum x)^2 / n` has a relative
+    # variance error ~ eps (mean/std)^2: measured 6e-5 to 5e-4 here. The per-block
+    # decomposition only inherits the rounding of the block means, ~ eps * mean/std * few:
+    # measured 2e-11 to 6e-11 on 5 seeds. rtol 1e-8 leaves a 100x margin over the latter
+    # and still fails the one-pass formula by more than 3 orders of magnitude.
+    rng = np.random.default_rng(32)
+    m = 1e3 + rng.normal(0.0, 1e-3, (120, 5)) + rng.normal(0.0, 3e-4, 5)
+    res = probability_of_backtest_overfitting(m, n_blocks=8)
+    pbo, _, selected, is_perf, oos_perf = _reference_pbo(m, 8, "sharpe")
+    assert res.pbo == pbo
+    np.testing.assert_array_equal(res.selected, selected)
+    np.testing.assert_allclose(res.is_performance, is_perf, rtol=1e-8)
+    np.testing.assert_allclose(res.oos_performance, oos_perf, rtol=1e-8)
+
+
+_CHUNK_METRICS: dict[str, PBOMetric | Callable[[np.ndarray], np.ndarray]] = {
+    "sharpe": "sharpe",
+    "mean": "mean",
+    "callable": lambda r: r.sum(axis=0) / (1.0 + r.std(axis=0)),
+}
+
+
+@pytest.mark.parametrize("name", list(_CHUNK_METRICS))
+def test_result_does_not_depend_on_chunk_size(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    metric = _CHUNK_METRICS[name]
+    m = noise_strategies(160, 6, seed=33) + np.linspace(-0.002, 0.002, 6)
+    whole = probability_of_backtest_overfitting(m, n_blocks=8, metric=metric)
+    # One combination per chunk (70 chunks), then an uneven split (chunks of 3 + remainder).
+    for limit in (1, 3 * 4 * 6):
+        monkeypatch.setattr(pbo_module, "_CHUNK_ELEMENTS", limit)
+        chunked = probability_of_backtest_overfitting(m, n_blocks=8, metric=metric)
+        assert chunked.pbo == whole.pbo
+        np.testing.assert_array_equal(chunked.logits, whole.logits)
+        np.testing.assert_array_equal(chunked.selected, whole.selected)
+        np.testing.assert_array_equal(chunked.is_performance, whole.is_performance)
+        np.testing.assert_array_equal(chunked.oos_performance, whole.oos_performance)
+
+
+def test_zero_volatility_error_names_columns_of_the_first_offending_set() -> None:
+    # S = 2: column 1 is flat on block 0 and column 2 on block 1. The first combination has
+    # IS = block 0, so the error reports column 1, as a combination-by-combination loop would.
+    m = noise_strategies(40, 3, seed=34)
+    m[:20, 1] = 0.0
+    m[20:, 2] = 0.0
+    with pytest.raises(ValueError, match=r"columns \[1\] have zero volatility"):
+        probability_of_backtest_overfitting(m, n_blocks=2)
+
+
+@pytest.mark.parametrize("level", [0.0, 0.01, -0.0137, 1e3 + 0.1])
+@pytest.mark.parametrize("n_blocks", [2, 4])
+def test_constant_on_one_half_only_raises_for_any_level(level: float, n_blocks: int) -> None:
+    # Flat at `level` on the first half, active on the second: the half's own std must come
+    # out at rounding level (caught by the M1.8 rule), not polluted by the distance between
+    # `level` and the other half's values (a globally centred sum of squares failed this).
+    m = noise_strategies(40, 3, seed=35)
+    m[:20, 0] = level
+    m[20:, 0] += 0.05
+    with pytest.raises(ValueError, match=r"columns \[0\] have zero volatility"):
+        probability_of_backtest_overfitting(m, n_blocks=n_blocks)
 
 
 # ---------------------------------------------------------- sanity / calibration
@@ -452,8 +553,11 @@ def test_callable_mean_equals_builtin_mean() -> None:
     assert a.prob_loss == b.prob_loss
     np.testing.assert_array_equal(a.logits, b.logits)
     np.testing.assert_array_equal(a.selected, b.selected)
-    np.testing.assert_array_equal(a.is_performance, b.is_performance)
-    np.testing.assert_array_equal(a.oos_performance, b.oos_performance)
+    # Not bit-identical since M4.4 (D17): the built-in mean sums whole blocks, the callable
+    # sums rows in time order. Both are exact up to rounding: |diff| ~ eps * sum|r| / n
+    # ~ 1e-18 here (values ~1e-3), so rtol 1e-12 plus atol 1e-15 for means near zero.
+    np.testing.assert_allclose(a.is_performance, b.is_performance, rtol=1e-12, atol=1e-15)
+    np.testing.assert_allclose(a.oos_performance, b.oos_performance, rtol=1e-12, atol=1e-15)
 
 
 def test_callable_sharpe_equals_builtin_sharpe() -> None:
@@ -519,7 +623,9 @@ def test_callable_mutating_its_input_does_not_change_results() -> None:
         r[:] = 1e6  # must not leak into the other combinations
         return np.asarray(out)
 
-    a = probability_of_backtest_overfitting(m, n_blocks=6, metric="mean")
+    # Compared with the same computation without mutation (exact equality); the built-in
+    # mean sums by block since M4.4 and is only equal to rounding (D17).
+    a = probability_of_backtest_overfitting(m, n_blocks=6, metric=lambda r: r.mean(axis=0))
     b = probability_of_backtest_overfitting(m, n_blocks=6, metric=destructive_mean)
     np.testing.assert_array_equal(a.logits, b.logits)
     np.testing.assert_array_equal(a.oos_performance, b.oos_performance)

@@ -14,6 +14,27 @@ Template:
 
 ---
 
+## 2026-12-05 ~night UTC — M4.4 Vectorized PBO — done
+- What: `probability_of_backtest_overfitting` computes the built-in metrics from per-block
+  statistics (parallel variance decomposition, block max|r| for the zero-volatility rule)
+  over bounded-memory chunks of combinations, with vectorized ranking; callable metrics keep
+  the row-wise call. METHODS §8 + D17, CHANGELOG. 17 new tests; 2 M4.3 tests adapted (D17).
+- Validation: 2 000 × 200, S = 16: 22.4 s → 0.36 s (Sharpe), 6.7 s → 0.05 s (mean) locally;
+  plain-loop reference equality kept on the 10 existing configurations plus S = 12 with
+  remainder rows, duplicated columns (exact ties, integer average ranks) and |mean|/std ~ 1e6
+  (rel. error 6e-11 vs 1e-4 for a one-pass formula); results independent of the chunk size
+  (1 combination per chunk, uneven chunks) for all 3 metric kinds. `pbo.py` line coverage
+  100 % (`trace`).
+- Notes: sandbox has no network: no `uv sync`, no pytest-cov/hypothesis/stubs (local gate =
+  ruff + mypy strict `--ignore-missing-imports` + pytest/doctests, all green); GitHub API
+  still refuses the repository (renamed/transferred redirect), remote CI unchecked; `git
+  push` works. Self-review: a new test caught that my first version (sums of squares
+  centred by the global column mean) did not detect a column flat on one half at a level
+  far from the global mean → switched to the per-block decomposition and added a test over
+  4 levels; documented the built-in-vs-callable speed in the docstring; tolerance of the
+  stress test justified by measurement.
+- Next: M5.1 (`backtest/vectorized.py`). M4 is complete.
+
 ## 2026-12-04 ~night UTC — M4.3 Custom metric callable in PBO — done
 - What: `probability_of_backtest_overfitting(..., metric=callable)` alongside `"sharpe"` /
   `"mean"`: the callable gets a copy of the `(rows, N)` IS/OOS block in time order and

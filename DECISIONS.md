@@ -226,3 +226,26 @@ Alternatives considered: a per-column callable `f(1-D) -> float` (N Python calls
 too slow for M4.4); passing a read-only view (cheaper, but surprising errors for users whose
 metric modifies its input in place).
 
+### D17 — Vectorized CSCV from per-block statistics (2026-12-05, agent)
+Decision: for `metric="sharpe" | "mean"`, `probability_of_backtest_overfitting` computes each
+IS/OOS statistic from per-block statistics (block sums, two-pass within-block sums of squared
+deviations, block max|r|) combined with the parallel variance decomposition
+`SS = Σ_b SS_b + m Σ_b (μ_b − μ)²`, over chunks of at most ~2·10⁶ gathered values; ranks are
+computed vectorized. The callable path still evaluates the metric on the rows of each set.
+Why: backlog M4.4 (2 000 × 200, S = 16 in < 5 s; measured 22 s → 0.36 s locally). The
+decomposition is the numerically stable way to merge variances: a one-pass
+`Σx² − (Σx)²/n` loses ~4 digits when |mean|/std ~ 1e6 (tested), and a variant centred by the
+global column mean failed to give a zero standard deviation on a set that is exactly flat at
+a level far from the global mean (e.g. a strategy flat at 0 on one half), which would have
+let an infinite-like Sharpe ratio through instead of the M1.8 zero-volatility error (tested
+for several levels). Reductions are block-ordered and identical for every column, so
+duplicated configurations stay exact ties.
+Consequence: built-in results are no longer bit-identical to the row-wise computation
+(differences ~1e-18 on means of returns ~1e-3). Two M4.3 tests compared the built-in mean
+with a callable mean bit for bit: one now uses `rtol = 1e-12, atol = 1e-15` on the
+performances (selection, logits and PBO still exact), the other (mutating callable) now
+compares with the same callable without mutation, still exactly. The zero-volatility error
+still names the columns of the first offending set in combination order (IS before OOS).
+Alternatives considered: global-mean centring + sums of squares (fails the flat-half case);
+gathering the rows of each set in a 3-D array (O(T N) per combination, memory-heavy);
+cumulative sums over time (sets are not contiguous).

@@ -18,7 +18,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
-| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.3) |
+| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
@@ -142,6 +142,14 @@ Implementation details (M4.1, D14):
   `1..N`, so `E[PBO] = ⌊(N+1)/2⌋ / N` (½ for even `N`, slightly above ½ for odd `N` because
   `λ = 0` at the median rank counts as overfit). Tested by Monte Carlo.
 - Probability of loss: share of combinations with OOS performance of `n*` strictly `< 0`.
+- Vectorization (M4.4, D17): each IS/OOS set is a union of `S/2` blocks of equal size `m`,
+  so the built-in metrics are combined from per-block statistics computed once: mean =
+  `Σ_b sum_b / (m S/2)`; sum of squared deviations by the parallel decomposition
+  `SS = Σ_b SS_b + m Σ_b (μ_b − μ)²` (Chan, Golub & LeVeque 1983) with two-pass `SS_b`, then
+  `σ = sqrt(SS / (m S/2 − 1))`. The zero-volatility scale `max|r|` of a set is the max of
+  its blocks' `max|r|`. Combinations are processed in chunks (bounded memory) and ranked
+  vectorized. Results equal the row-wise computation up to rounding; a callable metric is
+  still called on the rows, twice per combination.
 
 Performance degradation (M4.2): over the combinations `c`, fit by OLS
 `R̄_{n*_c} = α + β R_{n*_c} + ε_c` (OOS on IS performance of the selected configuration) and

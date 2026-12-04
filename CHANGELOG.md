@@ -54,6 +54,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   (`(n_rows, N)` array → `N` finite scores, higher is better).
 
 ### Changed
+- `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and
+  `"mean"` metrics: IS/OOS statistics are combined from per-block statistics instead of
+  recomputed from rows, ≈ 60× faster (2 000 × 200 matrix, S = 16: 22 s → 0.4 s). Results
+  agree with the previous implementation up to floating-point rounding.
 - README feature table: leakage-free cross-validation (M3) marked complete; a statistical
   test now demonstrates that shuffled K-fold inflates a no-skill model's accuracy
   (≈ 0.73) while `PurgedKFold` and `CombinatorialPurgedCV` give chance (≈ 0.50).

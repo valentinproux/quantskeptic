@@ -112,10 +112,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 - [x] **M4.3** Allow a custom metric callable in PBO (`metric: str | Callable[[ndarray],
   ndarray]`), vectorized over columns. size: S. deps: M4.1.
   (Done; receives a copy of the block in time order, output shape/finiteness checked — D16.)
-- [ ] **M4.4** Performance: PBO on a 2 000 × 200 matrix with S = 16 runs in < 5 s on CI
+- [x] **M4.4** Performance: PBO on a 2 000 × 200 matrix with S = 16 runs in < 5 s on CI
   (vectorize; precompute block statistics where the metric allows). Add a
   `@pytest.mark.slow`-free timing-insensitive test (assert result equality vs a naive
   reference implementation on a small matrix instead of timing). size: M. deps: M4.1.
+  (Done; per-block statistics + parallel variance decomposition, chunked — D17.)
 
 ## M5 — Minimal backtester and experiments
 

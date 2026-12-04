@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
+from typing import Literal, NoReturn, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
@@ -118,6 +118,8 @@ def probability_of_backtest_overfitting(
         in time order, and returns ``N`` finite scores, higher meaning better, e.g.
         ``lambda r: r.sum(axis=0)`` for the total return. Reduce over ``axis=0`` so that
         all columns are scored in one call; it is called twice per combination.
+        The built-in metrics are combined from per-block statistics and are much faster
+        than an equivalent callable (``C(S, S/2) = 12 870`` combinations for ``S = 16``).
 
     Returns
     -------
@@ -171,36 +173,37 @@ def probability_of_backtest_overfitting(
     n_dropped = n_obs - block_size * n_blocks
     blocks = matrix[n_dropped:].reshape(n_blocks, block_size, n_configs)
 
-    combinations = list(itertools.combinations(range(n_blocks), n_blocks // 2))
-    n_comb = len(combinations)
+    # Step 2: IS blocks of each combination (lexicographic order) and their complement,
+    # the OOS blocks, both as sorted block indices so that rows keep time order.
+    is_blocks, oos_blocks = _split_blocks(n_blocks)
+    n_comb = is_blocks.shape[0]
     logits = np.empty(n_comb)
     relative_ranks = np.empty(n_comb)
     selected = np.empty(n_comb, dtype=np.intp)
     is_perf = np.empty(n_comb)
     oos_perf = np.empty(n_comb)
 
-    all_blocks = set(range(n_blocks))
-    for c, train_blocks in enumerate(combinations):
-        # Step 2: IS set = the chosen blocks, OOS set = the complement (time order kept).
-        test_blocks = sorted(all_blocks.difference(train_blocks))
-        train = blocks[list(train_blocks)].reshape(-1, n_configs)
-        test = blocks[test_blocks].reshape(-1, n_configs)
-        # Step 3: performance of every configuration on each set.
-        r_train = _performance(train, metric)
-        r_test = _performance(test, metric)
-        # Step 4: IS optimum and its relative OOS rank (ranks 1..N ascending).
-        best = int(np.argmax(r_train))
-        # Average rank on ties: (#values below) + (#values equal, itself included + 1) / 2.
-        below = np.count_nonzero(r_test < r_test[best])
-        equal = np.count_nonzero(r_test == r_test[best])
-        rank = below + (equal + 1) / 2.0
-        w = rank / (n_configs + 1)
+    # Step 3: performance of every configuration on each set, a chunk of combinations at a
+    # time (vectorized from block statistics for the built-in metrics, see M4.4 / D17).
+    if callable(metric):
+        chunks = _callable_performance(blocks, is_blocks, oos_blocks, metric)
+    else:
+        chunks = _builtin_performance(blocks, is_blocks, oos_blocks, metric)
+    for rows, r_train, r_test in chunks:
+        # Step 4: IS optimum (first maximum on ties) and its relative OOS rank, ranks 1..N
+        # ascending, average rank on ties: (#values below) + (#equal incl. itself + 1) / 2.
+        best = np.argmax(r_train, axis=1)
+        picked = np.arange(best.shape[0])
+        best_oos = r_test[picked, best]
+        below = np.count_nonzero(r_test < best_oos[:, None], axis=1)
+        equal = np.count_nonzero(r_test == best_oos[:, None], axis=1)
+        w = (below + (equal + 1) / 2.0) / (n_configs + 1)
         # Step 5: logit; w is in [1/(N+1), N/(N+1)] so the logit is always finite.
-        selected[c] = best
-        relative_ranks[c] = w
-        logits[c] = math.log(w / (1.0 - w))
-        is_perf[c] = r_train[best]
-        oos_perf[c] = r_test[best]
+        selected[rows] = best
+        relative_ranks[rows] = w
+        logits[rows] = np.log(w / (1.0 - w))
+        is_perf[rows] = r_train[picked, best]
+        oos_perf[rows] = best_oos
 
     # Step 6: PBO = share of combinations with lambda <= 0 (Bailey et al. 2017, eq. for phi).
     pbo = float(np.mean(logits <= 0.0))
@@ -344,26 +347,103 @@ def _check_n_blocks(n_blocks: int, n_obs: int) -> None:
         )
 
 
-def _performance(
-    returns: npt.NDArray[np.float64], metric: PBOMetric | MetricCallable
-) -> npt.NDArray[np.float64]:
-    """Column-wise performance statistic of a ``(rows, N)`` returns block."""
-    if callable(metric):
-        return _call_metric(returns, metric)
-    mean = returns.mean(axis=0)
-    if metric == "mean":
-        return mean
-    std = returns.std(axis=0, ddof=1)
-    # Same zero-volatility rule as `sharpe_ratio` (see M1.8), applied per column.
-    scale = np.max(np.abs(returns), axis=0)
-    zero_vol = std <= _ZERO_VOLATILITY_RTOL * scale
-    if np.any(zero_vol):
-        cols = np.flatnonzero(zero_vol).tolist()
-        raise ValueError(
-            f"columns {cols} have zero volatility on an in-sample or out-of-sample set; "
-            "the Sharpe ratio is undefined. Use metric='mean' or remove these columns."
-        )
-    return np.asarray(mean / std, dtype=np.float64)
+#: Upper bound on the number of ``(combination, block, configuration)`` statistics gathered
+#: at once (about 16 MB of float64), so memory stays flat for large ``C(S, S/2) * N``.
+_CHUNK_ELEMENTS = 2_000_000
+
+_PerfChunk: TypeAlias = tuple[slice, npt.NDArray[np.float64], npt.NDArray[np.float64]]
+
+
+def _split_blocks(n_blocks: int) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]:
+    """IS block indices of every CSCV combination and the complementary OOS indices.
+
+    Both arrays have shape ``(C(S, S/2), S/2)`` with sorted rows; the IS rows follow the
+    lexicographic order of ``itertools.combinations(range(S), S/2)``.
+    """
+    half = n_blocks // 2
+    is_blocks = np.array(list(itertools.combinations(range(n_blocks), half)), dtype=np.intp)
+    in_sample = np.zeros((is_blocks.shape[0], n_blocks), dtype=bool)
+    np.put_along_axis(in_sample, is_blocks, True, axis=1)
+    # np.nonzero scans row by row, so each row of the complement is sorted.
+    oos_blocks = np.nonzero(~in_sample)[1].reshape(-1, half).astype(np.intp)
+    return is_blocks, oos_blocks
+
+
+def _chunk_slices(n_comb: int, per_comb: int) -> Iterator[slice]:
+    step = max(1, _CHUNK_ELEMENTS // max(1, per_comb))
+    for lo in range(0, n_comb, step):
+        yield slice(lo, min(lo + step, n_comb))
+
+
+def _builtin_performance(
+    blocks: npt.NDArray[np.float64],
+    is_blocks: npt.NDArray[np.intp],
+    oos_blocks: npt.NDArray[np.intp],
+    metric: PBOMetric,
+) -> Iterator[_PerfChunk]:
+    """Yield IS/OOS Sharpe ratios or means of all configurations, by chunk of combinations.
+
+    The IS (OOS) set is a union of whole blocks of equal size ``m``, so its statistics are
+    combined from per-block statistics computed once: ``O(S * N)`` work per combination
+    instead of ``O(T * N)``. Reductions run block by block in the same order for every
+    column, so identical columns get bit-identical statistics (ties are preserved).
+    """
+    n_blocks, block_size, n_configs = blocks.shape
+    half_rows = (n_blocks // 2) * block_size
+    block_sum = blocks.sum(axis=1)  # (S, N)
+    if metric == "sharpe":
+        # Pairwise (parallel) variance decomposition, Chan, Golub & LeVeque (1983):
+        # SS(union) = sum_b SS_b + m * sum_b (mean_b - mean_union)^2, with each SS_b by the
+        # two-pass formula inside its block. Unlike `sum(x^2) - (sum x)^2 / n` this has no
+        # cancellation when |mean| >> std, and a set whose values are all equal gets
+        # SS = 0 exactly (rounding-level at worst), as the two-pass `np.std` does.
+        block_mean = block_sum / block_size
+        block_ss = ((blocks - block_mean[:, None, :]) ** 2).sum(axis=1)
+        block_maxabs = np.abs(blocks).max(axis=1)
+    for rows in _chunk_slices(is_blocks.shape[0], (n_blocks // 2) * n_configs):
+        scores = []
+        for side in (is_blocks[rows], oos_blocks[rows]):
+            mean = block_sum[side].sum(axis=1) / half_rows
+            if metric == "mean":
+                scores.append(mean)
+                continue
+            between = block_mean[side] - mean[:, None, :]
+            ss = block_ss[side].sum(axis=1) + block_size * (between * between).sum(axis=1)
+            std = np.sqrt(ss / (half_rows - 1))
+            # Same zero-volatility rule as `sharpe_ratio` (M1.8), per column and set, with
+            # the scale max|r| over the set = the max of its blocks' max|r|.
+            zero_vol = std <= _ZERO_VOLATILITY_RTOL * block_maxabs[side].max(axis=1)
+            if np.any(zero_vol):
+                _raise_zero_volatility(zero_vol)
+            scores.append(mean / std)
+        yield rows, scores[0], scores[1]
+
+
+def _raise_zero_volatility(zero_vol: npt.NDArray[np.bool_]) -> NoReturn:
+    first = int(np.flatnonzero(zero_vol.any(axis=1))[0])
+    cols = np.flatnonzero(zero_vol[first]).tolist()
+    raise ValueError(
+        f"columns {cols} have zero volatility on an in-sample or out-of-sample set; "
+        "the Sharpe ratio is undefined. Use metric='mean' or remove these columns."
+    )
+
+
+def _callable_performance(
+    blocks: npt.NDArray[np.float64],
+    is_blocks: npt.NDArray[np.intp],
+    oos_blocks: npt.NDArray[np.intp],
+    metric: MetricCallable,
+) -> Iterator[_PerfChunk]:
+    """Yield IS/OOS scores of a user metric, called twice per combination (no shortcut)."""
+    n_configs = blocks.shape[2]
+    for rows in _chunk_slices(is_blocks.shape[0], blocks.shape[1] * n_configs):
+        idx = range(rows.start, rows.stop)
+        r_train = np.empty((len(idx), n_configs))
+        r_test = np.empty((len(idx), n_configs))
+        for i, c in enumerate(idx):
+            r_train[i] = _call_metric(blocks[is_blocks[c]].reshape(-1, n_configs), metric)
+            r_test[i] = _call_metric(blocks[oos_blocks[c]].reshape(-1, n_configs), metric)
+        yield rows, r_train, r_test
 
 
 def _call_metric(
