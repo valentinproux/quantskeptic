@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import itertools
 import math
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -22,12 +23,13 @@ from quantskeptic.overfitting.pbo import PBOMetric
 
 
 def _reference_pbo(
-    matrix: np.ndarray, n_blocks: int, metric: str
+    matrix: np.ndarray, n_blocks: int, metric: str | Callable[[np.ndarray], np.ndarray]
 ) -> tuple[float, list[float], list[int], list[float], list[float]]:
     """Plain-loop CSCV written directly from the CSCV steps of Bailey et al. (2017).
 
     Independent of the implementation: per-column statistics via `sharpe_ratio` /
-    `np.mean`, ranks counted by hand (ties: average rank), lambda <= 0 counted by hand.
+    `np.mean` (a callable metric is applied to one column at a time), ranks counted by
+    hand (ties: average rank), lambda <= 0 counted by hand.
     """
     n_obs, n_cols = matrix.shape
     size = n_obs // n_blocks
@@ -36,6 +38,8 @@ def _reference_pbo(
 
     def perf(sub: np.ndarray, j: int) -> float:
         col = sub[:, j]
+        if callable(metric):
+            return float(np.asarray(metric(sub[:, [j]]))[0])
         return sharpe_ratio(col) if metric == "sharpe" else float(np.mean(col))
 
     logits: list[float] = []
@@ -425,3 +429,135 @@ def test_degradation_constant_series_raise(
     # 0.1 is not representable: centred sums of squares are ~1e-34, not 0 (cf. M1.8).
     with pytest.raises(ValueError, match=match):
         degradation_regression(_result_from_pairs(is_perf, oos_perf))
+
+
+# ------------------------------------------------------------ callable metrics (M4.3)
+
+
+def _neg_max_drawdown(r: np.ndarray) -> np.ndarray:
+    """Minus the maximum drawdown of cumulative (summed) returns, column-wise.
+
+    Path dependent, so it also checks that the rows reach the metric in time order.
+    """
+    cum = np.cumsum(r, axis=0)
+    peak = np.maximum.accumulate(np.vstack([np.zeros((1, r.shape[1])), cum]), axis=0)[1:]
+    return np.asarray(-np.max(peak - cum, axis=0))
+
+
+def test_callable_mean_equals_builtin_mean() -> None:
+    m = noise_strategies(300, 7, seed=21) + np.linspace(-0.001, 0.001, 7)
+    a = probability_of_backtest_overfitting(m, n_blocks=8, metric="mean")
+    b = probability_of_backtest_overfitting(m, n_blocks=8, metric=lambda r: r.mean(axis=0))
+    assert a.pbo == b.pbo
+    assert a.prob_loss == b.prob_loss
+    np.testing.assert_array_equal(a.logits, b.logits)
+    np.testing.assert_array_equal(a.selected, b.selected)
+    np.testing.assert_array_equal(a.is_performance, b.is_performance)
+    np.testing.assert_array_equal(a.oos_performance, b.oos_performance)
+
+
+def test_callable_sharpe_equals_builtin_sharpe() -> None:
+    m = noise_strategies(300, 7, seed=22) + np.linspace(-0.001, 0.001, 7)
+    a = probability_of_backtest_overfitting(m, n_blocks=6)
+    b = probability_of_backtest_overfitting(
+        m, n_blocks=6, metric=lambda r: r.mean(axis=0) / r.std(axis=0, ddof=1)
+    )
+    assert a.pbo == b.pbo
+    np.testing.assert_array_equal(a.selected, b.selected)
+    np.testing.assert_allclose(a.is_performance, b.is_performance, rtol=1e-12)
+    np.testing.assert_allclose(a.oos_performance, b.oos_performance, rtol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "metric",
+    [_neg_max_drawdown, lambda r: np.quantile(r, 0.25, axis=0), lambda r: r.sum(axis=0)],
+    ids=["neg_max_drawdown", "quantile_25", "total_return"],
+)
+@pytest.mark.parametrize(("n_obs", "n_blocks", "seed"), [(101, 4, 0), (240, 8, 1)])
+def test_callable_matches_column_by_column_reference(
+    metric: Callable[[np.ndarray], np.ndarray], n_obs: int, n_blocks: int, seed: int
+) -> None:
+    rng = np.random.default_rng(seed)
+    m = rng.normal(0.0, 0.01, (n_obs, 6)) + rng.normal(0.0, 0.003, 6)
+    res = probability_of_backtest_overfitting(m, n_blocks=n_blocks, metric=metric)
+    pbo, logits, selected, is_perf, oos_perf = _reference_pbo(m, n_blocks, metric)
+    assert res.pbo == pbo
+    np.testing.assert_allclose(res.logits, logits, rtol=1e-12)
+    np.testing.assert_array_equal(res.selected, selected)
+    np.testing.assert_allclose(res.is_performance, is_perf, rtol=1e-10)
+    np.testing.assert_allclose(res.oos_performance, oos_perf, rtol=1e-10)
+
+
+def test_callable_receives_rows_in_time_order_twice_per_combination() -> None:
+    # Column 0 holds the row number: in every call it must be strictly increasing, cover
+    # exactly half of the kept rows, and IS + OOS of one combination must cover them all.
+    n_obs, n_blocks = 43, 6  # 1 leading row dropped, blocks of 7 rows
+    m = noise_strategies(n_obs, 3, seed=23)
+    m[:, 0] = np.arange(n_obs, dtype=np.float64)
+    seen: list[np.ndarray] = []
+
+    def recording_metric(r: np.ndarray) -> np.ndarray:
+        seen.append(r[:, 0].copy())
+        return np.asarray(r.mean(axis=0))
+
+    res = probability_of_backtest_overfitting(m, n_blocks=n_blocks, metric=recording_metric)
+    assert len(seen) == 2 * res.n_combinations == 2 * math.comb(6, 3)
+    for is_rows, oos_rows in zip(seen[::2], seen[1::2], strict=True):
+        assert np.all(np.diff(is_rows) > 0)
+        assert np.all(np.diff(oos_rows) > 0)
+        assert is_rows.size == oos_rows.size == 21
+        np.testing.assert_array_equal(
+            np.sort(np.concatenate([is_rows, oos_rows])), np.arange(1, 43)
+        )
+
+
+def test_callable_mutating_its_input_does_not_change_results() -> None:
+    m = noise_strategies(200, 5, seed=24)
+
+    def destructive_mean(r: np.ndarray) -> np.ndarray:
+        out = r.mean(axis=0)
+        r[:] = 1e6  # must not leak into the other combinations
+        return np.asarray(out)
+
+    a = probability_of_backtest_overfitting(m, n_blocks=6, metric="mean")
+    b = probability_of_backtest_overfitting(m, n_blocks=6, metric=destructive_mean)
+    np.testing.assert_array_equal(a.logits, b.logits)
+    np.testing.assert_array_equal(a.oos_performance, b.oos_performance)
+
+
+def test_callable_metric_works_with_degradation_regression() -> None:
+    # Same closed form as for metric="mean": the total return of complementary halves sums
+    # to the full-sample total, so a fixed selection gives beta = -1.
+    m = noise_strategies(400, 6, seed=25)
+    m[:, 1] += 0.005
+    res = probability_of_backtest_overfitting(m, n_blocks=8, metric=lambda r: r.sum(axis=0))
+    assert np.all(res.selected == 1)
+    fit = degradation_regression(res)
+    assert fit.slope == pytest.approx(-1.0, rel=1e-10)
+    assert fit.intercept == pytest.approx(m[:, 1].sum(), rel=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("metric", "match"),
+    [
+        (lambda r: r.mean(), r"shape \(4,\)"),  # scalar: forgot axis=0
+        (lambda r: r.mean(axis=1), r"shape \(4,\)"),  # wrong axis
+        (lambda r: r[:, :2].mean(axis=0), r"shape \(4,\)"),
+        (
+            lambda r: np.full(r.shape[1], np.nan),
+            r"NaN or infinite scores for columns \[0, 1, 2, 3\]",
+        ),
+        (lambda r: np.array([0.0, np.inf, 1.0, 2.0]), r"columns \[1\]"),
+    ],
+)
+def test_callable_metric_invalid_output_raises(
+    metric: Callable[[np.ndarray], np.ndarray], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        probability_of_backtest_overfitting(noise_strategies(40, 4, seed=0), 2, metric=metric)
+
+
+@pytest.mark.parametrize("metric", [3, None, ["sharpe"]])
+def test_non_callable_non_string_metric_raises(metric: object) -> None:
+    with pytest.raises(ValueError, match="or a callable"):
+        probability_of_backtest_overfitting(noise_strategies(40, 4, seed=0), 2, metric=metric)  # type: ignore[arg-type]

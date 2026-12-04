@@ -18,7 +18,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
-| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1, M4.2) |
+| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.3) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
@@ -132,6 +132,8 @@ Implementation details (M4.1, D14):
   `itertools.combinations(range(S), S/2)` (the IS blocks); IS and OOS rows keep time order.
 - Performance statistic: per-period Sharpe ratio (`ddof = 1`, same zero-volatility rule as
   §1; a column with zero volatility on an IS or OOS set raises) or the mean return.
+- Custom metric (M4.3): a callable maps the `(rows, N)` IS or OOS block, rows in time order,
+  to `N` finite scores (higher is better); it is called twice per combination on a copy.
 - Ties: `n*` is the first maximal column; the OOS rank is the average rank of tied values.
   `ω̄ ∈ [1/(N+1), N/(N+1)]`, so `λ` is always finite. `N ≥ 2` is required.
 - Validity: `S` even, `2 ≤ S ≤ T`, and each half must have at least 2 rows

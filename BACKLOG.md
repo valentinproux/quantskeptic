@@ -109,8 +109,9 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   R² of OOS vs IS performance of the selected strategies (Bailey et al. 2017, §
   "performance degradation"). size: S. deps: M4.1.
   (Done; returns `DegradationResult`; constant IS/OOS series raise — D15.)
-- [ ] **M4.3** Allow a custom metric callable in PBO (`metric: str | Callable[[ndarray],
+- [x] **M4.3** Allow a custom metric callable in PBO (`metric: str | Callable[[ndarray],
   ndarray]`), vectorized over columns. size: S. deps: M4.1.
+  (Done; receives a copy of the block in time order, output shape/finiteness checked — D16.)
 - [ ] **M4.4** Performance: PBO on a 2 000 × 200 matrix with S = 16 runs in < 5 s on CI
   (vectorize; precompute block statistics where the metric allows). Add a
   `@pytest.mark.slow`-free timing-insensitive test (assert result equality vs a naive

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
@@ -21,6 +22,8 @@ __all__ = [
 ]
 
 PBOMetric = Literal["sharpe", "mean"]
+#: A user metric maps a ``(n_rows, N)`` returns block to ``N`` scores (higher is better).
+MetricCallable: TypeAlias = Callable[[npt.NDArray[np.float64]], npt.ArrayLike]
 
 
 @dataclass(frozen=True)
@@ -49,7 +52,9 @@ class PBOResult:
     oos_performance : numpy.ndarray of shape (n_combinations,)
         Out-of-sample performance of the same configuration.
     prob_loss : float
-        Share of combinations where ``oos_performance < 0``.
+        Share of combinations where ``oos_performance < 0``. It is a probability of
+        loss only for metrics whose break-even level is 0 (Sharpe ratio, mean, total
+        return); for other custom metrics it is just the share of negative scores.
     n_blocks : int
         Number of blocks ``S``.
     n_dropped : int
@@ -76,7 +81,7 @@ class PBOResult:
 def probability_of_backtest_overfitting(
     perf_matrix: ReturnsMatrixLike,
     n_blocks: int = 16,
-    metric: PBOMetric = "sharpe",
+    metric: PBOMetric | MetricCallable = "sharpe",
 ) -> PBOResult:
     """Estimate the Probability of Backtest Overfitting (PBO) with CSCV.
 
@@ -106,9 +111,13 @@ def probability_of_backtest_overfitting(
     n_blocks : int, default 16
         Number of blocks ``S``: even, at least 2, and small enough that each half has at
         least 2 rows (``(S/2) * floor(T/S) >= 2``).
-    metric : {"sharpe", "mean"}, default "sharpe"
+    metric : {"sharpe", "mean"} or callable, default "sharpe"
         Performance statistic computed per column on the IS and OOS rows: the
-        per-period Sharpe ratio (``mean / std``, ``ddof=1``) or the mean return.
+        per-period Sharpe ratio (``mean / std``, ``ddof=1``), the mean return, or a
+        callable that receives the ``(n_rows, N)`` float array of the IS (or OOS) rows,
+        in time order, and returns ``N`` finite scores, higher meaning better, e.g.
+        ``lambda r: r.sum(axis=0)`` for the total return. Reduce over ``axis=0`` so that
+        all columns are scored in one call; it is called twice per combination.
 
     Returns
     -------
@@ -120,8 +129,9 @@ def probability_of_backtest_overfitting(
     ------
     ValueError
         If the matrix is invalid (not 2-D, NaN/inf, fewer than 2 columns), ``n_blocks``
-        is odd, smaller than 2 or too large for ``T``, ``metric`` is unknown, or a
-        column has zero volatility on an IS or OOS set with ``metric="sharpe"``.
+        is odd, smaller than 2 or too large for ``T``, ``metric`` is unknown, a
+        column has zero volatility on an IS or OOS set with ``metric="sharpe"``, or a
+        callable metric returns anything other than ``N`` finite values.
 
     References
     ----------
@@ -141,11 +151,19 @@ def probability_of_backtest_overfitting(
     >>> 0.0 <= result.pbo <= 1.0
     True
 
+    A custom metric scores all columns of a block at once:
+
+    >>> total_return = probability_of_backtest_overfitting(
+    ...     noise_strategies(1000, 20, seed=0), n_blocks=8, metric=lambda r: r.sum(axis=0)
+    ... )
+    >>> total_return.n_combinations
+    70
+
     """
     matrix = as_returns_matrix(perf_matrix, min_obs=2, min_cols=2)
     n_obs, n_configs = matrix.shape
-    if metric not in ("sharpe", "mean"):
-        raise ValueError(f"metric must be 'sharpe' or 'mean', got {metric!r}.")
+    if not callable(metric) and metric not in ("sharpe", "mean"):
+        raise ValueError(f"metric must be 'sharpe', 'mean' or a callable, got {metric!r}.")
     _check_n_blocks(n_blocks, n_obs)
 
     # Step 1: S contiguous blocks of equal size; the oldest T mod S rows are dropped.
@@ -326,8 +344,12 @@ def _check_n_blocks(n_blocks: int, n_obs: int) -> None:
         )
 
 
-def _performance(returns: npt.NDArray[np.float64], metric: PBOMetric) -> npt.NDArray[np.float64]:
+def _performance(
+    returns: npt.NDArray[np.float64], metric: PBOMetric | MetricCallable
+) -> npt.NDArray[np.float64]:
     """Column-wise performance statistic of a ``(rows, N)`` returns block."""
+    if callable(metric):
+        return _call_metric(returns, metric)
     mean = returns.mean(axis=0)
     if metric == "mean":
         return mean
@@ -342,3 +364,24 @@ def _performance(returns: npt.NDArray[np.float64], metric: PBOMetric) -> npt.NDA
             "the Sharpe ratio is undefined. Use metric='mean' or remove these columns."
         )
     return np.asarray(mean / std, dtype=np.float64)
+
+
+def _call_metric(
+    returns: npt.NDArray[np.float64], metric: MetricCallable
+) -> npt.NDArray[np.float64]:
+    """Apply a user metric to a copy of the block and validate its ``N`` scores."""
+    n_configs = returns.shape[1]
+    # A copy, so that a metric mutating its input cannot alter the other combinations.
+    scores = np.asarray(metric(returns.copy()), dtype=np.float64)
+    if scores.shape != (n_configs,):
+        raise ValueError(
+            f"the metric callable must return one score per column, shape ({n_configs},), "
+            f"got shape {scores.shape}. Reduce over axis=0."
+        )
+    if not np.all(np.isfinite(scores)):
+        bad = np.flatnonzero(~np.isfinite(scores)).tolist()
+        raise ValueError(
+            f"the metric callable returned NaN or infinite scores for columns {bad} on an "
+            "in-sample or out-of-sample set."
+        )
+    return scores

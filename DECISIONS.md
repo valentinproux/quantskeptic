@@ -211,3 +211,18 @@ makes `R²` 0/0, and ARCHITECTURE forbids silent NaN results.
 Alternatives considered: accepting `(is_perf, oos_perf)` arrays (users can build a
 `PBOResult`, or use `scipy.stats.linregress` directly); returning `R² = NaN`.
 
+### D16 — Custom PBO metric callable contract (2026-12-04, agent)
+Decision: `metric` may be a callable `f(block) -> scores` where `block` is a float64
+`(n_rows, N)` **copy** of the in-sample (or out-of-sample) rows in time order and `scores`
+has shape `(N,)`, all finite, higher meaning better. Any other output shape, or a NaN/inf
+score, raises `ValueError` naming the offending columns. `prob_loss` keeps its definition
+(`score < 0`) and is documented as a probability of loss only for metrics with break-even 0.
+Why: one call per block keeps the metric vectorized over columns (backlog M4.3, and M4.4's
+performance target); time order is needed by path-dependent metrics such as drawdowns; the
+copy prevents a metric that mutates its input from corrupting other combinations; checking
+the shape catches the common `r.mean()` (forgot `axis=0`) mistake that would otherwise
+broadcast silently; non-finite scores would make `argmax`/ranks meaningless.
+Alternatives considered: a per-column callable `f(1-D) -> float` (N Python calls per block,
+too slow for M4.4); passing a read-only view (cheaper, but surprising errors for users whose
+metric modifies its input in place).
+

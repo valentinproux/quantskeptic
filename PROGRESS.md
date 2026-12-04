@@ -14,6 +14,23 @@ Template:
 
 ---
 
+## 2026-12-04 ~night UTC — M4.3 Custom metric callable in PBO — done
+- What: `probability_of_backtest_overfitting(..., metric=callable)` alongside `"sharpe"` /
+  `"mean"`: the callable gets a copy of the `(rows, N)` IS/OOS block in time order and
+  returns `N` finite scores (shape and finiteness validated); docstring example; METHODS §8
+  + D16. 19 new tests.
+- Validation: callable mean / Sharpe reproduce the built-in metrics (identical / rel
+  1e-12); a column-by-column reference (callable applied to one column at a time) agrees for
+  a path-dependent max-drawdown metric, a quantile and the total return on 2 configurations
+  each; recorded calls show 2 calls per combination, rows strictly in time order, IS ∪ OOS =
+  kept rows; a mutating metric leaves results unchanged; total-return metric with a fixed
+  selection gives the closed-form degradation slope −1. Module line coverage 100 % (`trace`).
+- Notes: same sandbox limits as the previous entries. Self-review: an equality assertion on
+  dataclasses holding arrays would have raised instead of comparing → explicit field
+  checks; a confusing docstring example replaced by a doctest; documented that `prob_loss`
+  is a loss probability only for metrics with break-even 0.
+- Next: M4.4 (vectorized PBO performance vs naive reference).
+
 ## 2026-12-04 ~night UTC — M4.2 Performance degradation regression — done
 - What: `degradation_regression(result: PBOResult)` → frozen `DegradationResult(slope,
   intercept, r_squared, n_points)` in `overfitting/pbo.py`, exported at
