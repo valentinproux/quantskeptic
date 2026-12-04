@@ -18,7 +18,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
-| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | todo |
+| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
@@ -126,6 +126,20 @@ Also return: the λ distribution, train/test performance of `n*` per split (for 
 performance-degradation regression), and the probability of loss
 `P(test perf of n* < 0)`. Return a frozen dataclass `PBOResult`.
 Sanity tests: pure noise ⇒ PBO ≈ 0.5; one strategy with strong true edge ⇒ PBO ≈ 0.
+
+Implementation details (M4.1, D14):
+- Combinations are enumerated in the lexicographic order of
+  `itertools.combinations(range(S), S/2)` (the IS blocks); IS and OOS rows keep time order.
+- Performance statistic: per-period Sharpe ratio (`ddof = 1`, same zero-volatility rule as
+  §1; a column with zero volatility on an IS or OOS set raises) or the mean return.
+- Ties: `n*` is the first maximal column; the OOS rank is the average rank of tied values.
+  `ω̄ ∈ [1/(N+1), N/(N+1)]`, so `λ` is always finite. `N ≥ 2` is required.
+- Validity: `S` even, `2 ≤ S ≤ T`, and each half must have at least 2 rows
+  (`(S/2)·⌊T/S⌋ ≥ 2`).
+- Null expectation: for IID (exchangeable) configurations the OOS rank of `n*` is uniform on
+  `1..N`, so `E[PBO] = ⌊(N+1)/2⌋ / N` (½ for even `N`, slightly above ½ for odd `N` because
+  `λ = 0` at the median rank counts as overfit). Tested by Monte Carlo.
+- Probability of loss: share of combinations with OOS performance of `n*` strictly `< 0`.
 
 ## 9. Multiple-testing corrections and Sharpe haircut
 

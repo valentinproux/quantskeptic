@@ -99,11 +99,12 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M4 — Backtest overfitting
 
-- [ ] **M4.1** `overfitting/pbo.py`: `probability_of_backtest_overfitting(perf_matrix,
+- [x] **M4.1** `overfitting/pbo.py`: `probability_of_backtest_overfitting(perf_matrix,
   n_blocks=16, metric="sharpe")` returning `PBOResult` (pbo, logits, is/oos perf of the
   selected strategy, prob_loss). METHODS §8. size: M. deps: M0.
   Accept: noise ⇒ PBO in [0.35, 0.65] for a fixed seed; strong single edge ⇒ PBO < 0.05;
   number of combinations = C(S, S/2); invalid S (odd, > T) raises.
+  (Done; `metric` also accepts `"mean"`; ties: first IS best, average OOS rank — D14.)
 - [ ] **M4.2** Performance degradation: `degradation_regression(result)` → slope, intercept,
   R² of OOS vs IS performance of the selected strategies (Bailey et al. 2017, §
   "performance degradation"). size: S. deps: M4.1.

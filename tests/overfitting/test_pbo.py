@@ -1,0 +1,328 @@
+from __future__ import annotations
+
+import dataclasses
+import itertools
+import math
+
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import stats
+
+import quantskeptic
+from quantskeptic import PBOResult, probability_of_backtest_overfitting, sharpe_ratio
+from quantskeptic.data import noise_strategies
+from quantskeptic.overfitting.pbo import PBOMetric
+
+
+def _reference_pbo(
+    matrix: np.ndarray, n_blocks: int, metric: str
+) -> tuple[float, list[float], list[int], list[float], list[float]]:
+    """Plain-loop CSCV written directly from Bailey et al. (2017), Section 2.
+
+    Independent of the implementation: per-column statistics via `sharpe_ratio` /
+    `np.mean`, ranks counted by hand (ties: average rank), lambda <= 0 counted by hand.
+    """
+    n_obs, n_cols = matrix.shape
+    size = n_obs // n_blocks
+    start = n_obs - size * n_blocks
+    rows = [list(range(start + b * size, start + (b + 1) * size)) for b in range(n_blocks)]
+
+    def perf(sub: np.ndarray, j: int) -> float:
+        col = sub[:, j]
+        return sharpe_ratio(col) if metric == "sharpe" else float(np.mean(col))
+
+    logits: list[float] = []
+    selected: list[int] = []
+    is_perf: list[float] = []
+    oos_perf: list[float] = []
+    for train_blocks in itertools.combinations(range(n_blocks), n_blocks // 2):
+        train_rows = [r for b in train_blocks for r in rows[b]]
+        test_rows = [r for b in range(n_blocks) if b not in train_blocks for r in rows[b]]
+        r_is = [perf(matrix[train_rows], j) for j in range(n_cols)]
+        r_oos = [perf(matrix[test_rows], j) for j in range(n_cols)]
+        best = max(range(n_cols), key=lambda j: (r_is[j], -j))  # first maximum
+        below = sum(1 for v in r_oos if v < r_oos[best])
+        equal = sum(1 for v in r_oos if v == r_oos[best])  # includes `best` itself
+        rank = below + (equal + 1) / 2.0
+        w = rank / (n_cols + 1)
+        logits.append(math.log(w / (1 - w)))
+        selected.append(best)
+        is_perf.append(r_is[best])
+        oos_perf.append(r_oos[best])
+    pbo = sum(1 for lam in logits if lam <= 0) / len(logits)
+    return pbo, logits, selected, is_perf, oos_perf
+
+
+# ------------------------------------------------------------------ known values
+
+
+def test_hand_computed_example_mean_metric() -> None:
+    # S = 2 blocks of 2 rows. Block means (A, B): col0 (1, -1), col1 (0, 2), col2 (0.5, 0).
+    # IS = A: n* = col0, OOS means (-1, 2, 0) -> rank 1, w = 1/4, lambda = ln(1/3) <= 0.
+    # IS = B: n* = col1, OOS means (1, 0, 0.5) -> rank 1, w = 1/4, lambda = ln(1/3) <= 0.
+    m = np.array([[1.0, 0.0, 0.5], [1.0, 0.0, 0.5], [-1.0, 2.0, 0.0], [-1.0, 2.0, 0.0]])
+    res = probability_of_backtest_overfitting(m, n_blocks=2, metric="mean")
+    assert res.pbo == 1.0
+    np.testing.assert_allclose(res.logits, [math.log(1 / 3)] * 2)
+    np.testing.assert_allclose(res.relative_ranks, [0.25, 0.25])
+    np.testing.assert_array_equal(res.selected, [0, 1])
+    np.testing.assert_allclose(res.is_performance, [1.0, 2.0])
+    np.testing.assert_allclose(res.oos_performance, [-1.0, 0.0])
+    assert res.prob_loss == 0.5  # -1 < 0 counts, 0 does not (strict)
+    assert res.n_combinations == 2
+    assert res.n_blocks == 2
+    assert res.n_dropped == 0
+
+
+def test_hand_computed_example_sharpe_metric() -> None:
+    # S = 2, 2 configurations. col0: block A (1, 3) SR = 2/sqrt(2), block B (1, -1) SR = 0.
+    # col1: block A (0, 1) SR = 0.5/sqrt(0.5) = 1/sqrt(2), block B (2, 4) SR = 3/sqrt(2).
+    # IS = A: n* = col0 (sqrt(2) > 1/sqrt(2)); OOS (0, 3/sqrt(2)) -> rank 1, w = 1/3.
+    # IS = B: n* = col1; OOS (sqrt(2), 1/sqrt(2)) -> rank 1, w = 1/3. PBO = 1.
+    m = np.array([[1.0, 0.0], [3.0, 1.0], [1.0, 2.0], [-1.0, 4.0]])
+    res = probability_of_backtest_overfitting(m, n_blocks=2)
+    assert res.pbo == 1.0
+    np.testing.assert_array_equal(res.selected, [0, 1])
+    np.testing.assert_allclose(res.is_performance, [math.sqrt(2), 3 / math.sqrt(2)])
+    np.testing.assert_allclose(res.oos_performance, [0.0, 1 / math.sqrt(2)], atol=1e-15)
+    np.testing.assert_allclose(res.logits, [math.log(0.5)] * 2)
+    assert res.prob_loss == 0.0
+
+
+@pytest.mark.parametrize("metric", ["sharpe", "mean"])
+@pytest.mark.parametrize(
+    ("n_obs", "n_cols", "n_blocks", "seed"),
+    [(40, 2, 2, 0), (61, 5, 4, 1), (100, 7, 6, 2), (203, 10, 8, 3), (150, 3, 10, 4)],
+)
+def test_matches_plain_loop_reference(
+    metric: PBOMetric, n_obs: int, n_cols: int, n_blocks: int, seed: int
+) -> None:
+    rng = np.random.default_rng(seed)
+    # Heterogeneous drifts so that both selected columns and ranks vary across splits.
+    m = rng.normal(0.0, 0.01, (n_obs, n_cols)) + rng.normal(0.0, 0.003, n_cols)
+    res = probability_of_backtest_overfitting(m, n_blocks=n_blocks, metric=metric)
+    pbo, logits, selected, is_perf, oos_perf = _reference_pbo(m, n_blocks, metric)
+    assert res.pbo == pbo
+    np.testing.assert_allclose(res.logits, logits, rtol=1e-12)
+    np.testing.assert_array_equal(res.selected, selected)
+    np.testing.assert_allclose(res.is_performance, is_perf, rtol=1e-10)
+    np.testing.assert_allclose(res.oos_performance, oos_perf, rtol=1e-10)
+    assert res.prob_loss == np.mean(np.array(oos_perf) < 0)
+    assert res.n_combinations == math.comb(n_blocks, n_blocks // 2)
+    assert res.n_dropped == n_obs % n_blocks
+
+
+# ---------------------------------------------------------- sanity / calibration
+
+
+def test_noise_gives_pbo_near_one_half() -> None:
+    # Backlog M4.1 acceptance: pure noise => PBO in [0.35, 0.65] for a fixed seed.
+    res = probability_of_backtest_overfitting(noise_strategies(1000, 50, seed=7), n_blocks=16)
+    assert res.n_combinations == 12870
+    assert 0.35 <= res.pbo <= 0.65
+
+
+def test_strong_single_edge_gives_pbo_near_zero() -> None:
+    # One configuration with per-period SR = 0.3 among 19 noise ones: on 500-row halves the
+    # SR standard error is ~0.045, so it is selected and ranks first out of sample nearly
+    # always. Backlog M4.1 acceptance: PBO < 0.05.
+    m = noise_strategies(1000, 20, seed=11)
+    m[:, 5] += 0.003
+    res = probability_of_backtest_overfitting(m, n_blocks=16)
+    assert res.pbo < 0.05
+    assert np.mean(res.selected == 5) > 0.99
+    assert res.prob_loss < 0.01
+
+
+@pytest.mark.parametrize("n_cols", [2, 3, 4, 5])
+def test_noise_pbo_expectation_matches_closed_form(n_cols: int) -> None:
+    # With IID configurations and disjoint IS/OOS rows, the OOS rank of n* is uniform on
+    # 1..N, so E[PBO] = P(rank <= (N + 1) / 2) = floor((N + 1) / 2) / N (2/3 for N = 3,
+    # 1/2 for even N). Averaged over 300 independent seeds: the per-matrix PBO sd is
+    # 0.27-0.34 for these N (measured on this exact setting), so the standard error of the
+    # mean is <= 0.020 and the 0.07 tolerance is > 3.5 se (observed deviations <= 0.028).
+    expected = ((n_cols + 1) // 2) / n_cols
+    pbos = [
+        probability_of_backtest_overfitting(
+            noise_strategies(120, n_cols, seed=1000 * n_cols + s), n_blocks=6
+        ).pbo
+        for s in range(300)
+    ]
+    assert abs(np.mean(pbos) - expected) < 0.07
+
+
+def test_noise_oos_rank_of_selected_is_uniform() -> None:
+    # Pooled over seeds, the relative rank w = rank / (N + 1) of n* is uniform on
+    # {1..N} / (N + 1). Chi-square goodness of fit on one combination per seed
+    # (independent draws); the seed set is fixed, so the test is deterministic.
+    n_cols = 5
+    ranks = [
+        round(
+            probability_of_backtest_overfitting(
+                noise_strategies(60, n_cols, seed=s), n_blocks=4
+            ).relative_ranks[0]
+            * (n_cols + 1)
+        )
+        for s in range(500)
+    ]
+    counts = np.bincount(ranks, minlength=n_cols + 1)[1:]
+    assert counts.sum() == 500
+    assert stats.chisquare(counts).pvalue > 0.01
+
+
+# ------------------------------------------------------------------- properties
+
+
+def test_invariant_to_positive_column_scaling_for_sharpe() -> None:
+    m = noise_strategies(300, 6, seed=3) + np.linspace(-0.002, 0.002, 6)
+    scales = np.array([1.0, 2.0, 0.5, 10.0, 3.0, 0.1])
+    a = probability_of_backtest_overfitting(m, n_blocks=6)
+    b = probability_of_backtest_overfitting(m * scales, n_blocks=6)
+    assert a.pbo == b.pbo
+    np.testing.assert_array_equal(a.selected, b.selected)
+    np.testing.assert_allclose(a.logits, b.logits)
+
+
+def test_column_permutation_permutes_selection_only() -> None:
+    m = noise_strategies(240, 8, seed=4) + np.linspace(-0.001, 0.002, 8)
+    perm = np.array([3, 0, 7, 1, 6, 2, 5, 4])
+    a = probability_of_backtest_overfitting(m, n_blocks=8)
+    b = probability_of_backtest_overfitting(m[:, perm], n_blocks=8)
+    assert a.pbo == b.pbo
+    np.testing.assert_allclose(a.logits, b.logits)
+    np.testing.assert_array_equal(perm[b.selected], a.selected)
+    np.testing.assert_allclose(a.oos_performance, b.oos_performance)
+
+
+def test_logits_relative_ranks_and_pbo_are_consistent() -> None:
+    res = probability_of_backtest_overfitting(noise_strategies(200, 9, seed=5), n_blocks=8)
+    w = res.relative_ranks
+    assert np.all((w > 0) & (w < 1))
+    np.testing.assert_allclose(res.logits, np.log(w / (1 - w)))
+    # Ranks are integers 1..N without ties.
+    np.testing.assert_allclose(w * 10, np.round(w * 10))
+    assert res.pbo == np.mean(res.logits <= 0)
+    assert res.prob_loss == np.mean(res.oos_performance < 0)
+
+
+def test_remainder_rows_are_dropped_from_the_start() -> None:
+    m = noise_strategies(103, 4, seed=6)
+    full = probability_of_backtest_overfitting(m, n_blocks=10)
+    trimmed = probability_of_backtest_overfitting(m[3:], n_blocks=10)
+    assert full.n_dropped == 3
+    assert trimmed.n_dropped == 0
+    np.testing.assert_array_equal(full.logits, trimmed.logits)
+    np.testing.assert_array_equal(full.oos_performance, trimmed.oos_performance)
+    # Changing a dropped row has no effect; changing a kept row does.
+    changed = m.copy()
+    changed[0] = 1.0
+    assert np.array_equal(
+        probability_of_backtest_overfitting(changed, n_blocks=10).is_performance,
+        full.is_performance,
+    )
+    changed[-1] = 1.0
+    assert not np.array_equal(
+        probability_of_backtest_overfitting(changed, n_blocks=10).is_performance,
+        full.is_performance,
+    )
+
+
+def test_ties_first_best_selected_and_average_oos_rank() -> None:
+    # Columns 0 and 1 are identical: both tie in sample (n* = 0) and out of sample, where
+    # they share rank (k + k + 1) / 2.
+    rng = np.random.default_rng(8)
+    base = rng.normal(0.0, 0.01, (80, 3))
+    m = np.column_stack([base[:, 0] + 0.01, base[:, 0] + 0.01, base[:, 1], base[:, 2]])
+    res = probability_of_backtest_overfitting(m, n_blocks=4, metric="mean")
+    assert np.all(res.selected == 0)
+    np.testing.assert_allclose(res.relative_ranks, 3.5 / 5)  # ranks 3 and 4 tied -> 3.5
+
+
+def test_dataframe_input_equals_array_input() -> None:
+    m = noise_strategies(120, 5, seed=9)
+    df = pd.DataFrame(m, index=pd.bdate_range("2020-01-01", periods=120))
+    a = probability_of_backtest_overfitting(m, n_blocks=6)
+    b = probability_of_backtest_overfitting(df, n_blocks=6)
+    np.testing.assert_array_equal(a.logits, b.logits)
+    assert a.pbo == b.pbo
+
+
+def test_result_is_frozen_and_exported() -> None:
+    res = probability_of_backtest_overfitting(noise_strategies(40, 2, seed=0), n_blocks=2)
+    assert isinstance(res, PBOResult)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        res.pbo = 0.0  # type: ignore[misc]
+    assert quantskeptic.probability_of_backtest_overfitting is probability_of_backtest_overfitting
+    assert res.selected.dtype == np.intp
+
+
+# ------------------------------------------------------------------- edge cases
+
+
+@pytest.mark.parametrize("n_blocks", [3, 7, 0, -2, 1])
+def test_invalid_n_blocks_raises(n_blocks: int) -> None:
+    with pytest.raises(ValueError, match="even integer"):
+        probability_of_backtest_overfitting(noise_strategies(50, 3, seed=0), n_blocks=n_blocks)
+
+
+@pytest.mark.parametrize("n_blocks", [2.0, True, "4"])
+def test_non_integer_n_blocks_raises(n_blocks: object) -> None:
+    with pytest.raises(ValueError, match="must be an int"):
+        probability_of_backtest_overfitting(noise_strategies(50, 3, seed=0), n_blocks=n_blocks)  # type: ignore[arg-type]
+
+
+def test_n_blocks_larger_than_t_raises() -> None:
+    with pytest.raises(ValueError, match="cannot exceed"):
+        probability_of_backtest_overfitting(noise_strategies(10, 3, seed=0), n_blocks=12)
+
+
+def test_halves_too_small_raises() -> None:
+    # T = 3, S = 2: blocks of 1 row, each half has a single row (no Sharpe ratio).
+    with pytest.raises(ValueError, match="at least 2 are needed"):
+        probability_of_backtest_overfitting(noise_strategies(3, 3, seed=0), n_blocks=2)
+
+
+def test_single_column_raises() -> None:
+    with pytest.raises(ValueError, match="at least 2 columns"):
+        probability_of_backtest_overfitting(noise_strategies(50, 1, seed=0), n_blocks=2)
+
+
+def test_nan_raises() -> None:
+    m = noise_strategies(50, 3, seed=0)
+    m[10, 1] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        probability_of_backtest_overfitting(m, n_blocks=2)
+
+
+def test_one_dimensional_input_raises() -> None:
+    with pytest.raises(ValueError, match="2-D"):
+        probability_of_backtest_overfitting(np.zeros(20), n_blocks=2)
+
+
+def test_unknown_metric_raises() -> None:
+    with pytest.raises(ValueError, match="metric"):
+        probability_of_backtest_overfitting(
+            noise_strategies(50, 3, seed=0),
+            n_blocks=2,
+            metric="sortino",  # type: ignore[arg-type]
+        )
+
+
+def test_zero_volatility_column_raises_for_sharpe_but_not_mean() -> None:
+    # A non-representable constant (std ~1e-18, not 0) must be caught, as in M1.8.
+    m = noise_strategies(40, 3, seed=0)
+    m[:, 2] = 0.01
+    with pytest.raises(ValueError, match=r"columns \[2\] have zero volatility"):
+        probability_of_backtest_overfitting(m, n_blocks=4)
+    res = probability_of_backtest_overfitting(m, n_blocks=4, metric="mean")
+    assert np.all(res.selected == 2)  # 0.01 per period beats noise of vol 0.01 / mean 0
+
+
+def test_zero_volatility_on_one_half_only_raises() -> None:
+    # Flat (all-zero) during the first half only: the full-sample std is positive, but the
+    # Sharpe ratio is undefined on the IS/OOS sets containing only flat blocks.
+    m = noise_strategies(40, 3, seed=1)
+    m[:20, 0] = 0.0
+    with pytest.raises(ValueError, match="zero volatility"):
+        probability_of_backtest_overfitting(m, n_blocks=2)

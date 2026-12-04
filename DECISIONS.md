@@ -182,3 +182,21 @@ truncated predictions (entries swapped between splits of equal size cannot be de
 are documented as "in the order of split()").
 Alternatives considered: a separate `assemble_paths(cv, predictions, n_samples)` function
 (extra argument, redundant); `(φ, T)` output (inconsistent with the rest of the API).
+
+### D14 — `probability_of_backtest_overfitting` conventions (2026-12-04, agent)
+Decision: (1) `metric` is `"sharpe"` (default, per-period, `ddof=1`) or `"mean"`; (2) ties:
+`n*` is the first maximal IS column (as `best_index` in the DSR), the OOS rank is the
+average rank of tied values; (3) `N ≥ 2` and each IS/OOS half must have ≥ 2 rows, else
+`ValueError`; (4) a column with zero volatility on any IS/OOS set raises with
+`metric="sharpe"` (no silent NaN/inf Sharpe ratios); (5) `PBOResult` also exposes the
+relative ranks `ω̄`, the selected column per combination, `n_blocks` and the number of
+dropped leading rows, and an `n_combinations` property.
+Why: (1) the mean is the natural metric when columns are already risk-scaled and avoids
+the zero-volatility failure of sparse strategies; a general callable is M4.3. (2) average
+ranks keep `E[ω̄] = ½` under exchangeability and make duplicated configurations neutral.
+(3) `N = 1` gives `λ = 0` and PBO = 1 by construction, which is meaningless; a 1-row half
+has no Sharpe ratio. (5) the selected column and `ω̄` are needed by M4.2 (degradation) and
+to audit a result.
+Alternatives considered: ordinal ranks (break ties by column order: biased); returning NaN
+logits for degenerate splits (silent NaN propagation is forbidden by ARCHITECTURE).
+

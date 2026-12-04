@@ -14,6 +14,27 @@ Template:
 
 ---
 
+## 2026-12-04 ~night UTC — M4.1 Probability of Backtest Overfitting — done
+- What: new module `overfitting/pbo.py` with `probability_of_backtest_overfitting(perf_matrix,
+  n_blocks=16, metric="sharpe" | "mean")` → frozen `PBOResult` (pbo, logits, relative ranks,
+  selected column, IS/OOS performance of `n*`, prob_loss, n_blocks, n_dropped,
+  `n_combinations`); exported at `quantskeptic.overfitting` and top level; `test_api` covers
+  the module; METHODS §8 details + D14. 42 new tests.
+- Validation: two hand-computed examples (mean and Sharpe metrics); equals a plain-loop
+  reference written from the paper (hand-counted average ranks) on 10 configurations incl.
+  remainder rows; closed-form null expectation `E[PBO] = ⌊(N+1)/2⌋/N` checked by Monte
+  Carlo for N = 2..5 (300 seeds each, observed deviation ≤ 0.028, se ≤ 0.020); chi-square
+  test that the OOS rank of `n*` is uniform under noise; acceptance: noise PBO = 0.44
+  (S = 16, 12 870 combinations), strong single edge PBO = 0.00. Module line coverage 100 %
+  (`trace`). Slowest test 2.4 s (naive loop; M4.4 will vectorize).
+- Notes: same sandbox limits — no PyPI/stubs/pytest-cov (local gate = ruff + mypy strict
+  `--ignore-missing-imports` + pytest/doctests), GitHub API still refuses the repository
+  (renamed/transferred redirect), remote CI unchecked; `git push` works. Self-review: replaced
+  per-combination `scipy.stats.rankdata` by a direct count (same average rank, 40 % faster);
+  test-comment Monte Carlo numbers re-measured on the exact setting instead of a pilot guess;
+  removed an unneeded `type: ignore` by typing the parametrized metric.
+- Next: M4.2 (`degradation_regression`).
+
 ## 2026-12-04 ~night UTC — M3.5 Leakage demonstration test — done
 - What: `tests/cv/test_leakage.py`: three persistent AR(1) features (ρ = 0.99), labels =
   sign of the forward 20-bar sum of an independent white-noise series (true accuracy 50 %,

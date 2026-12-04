@@ -41,6 +41,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `CombinatorialPurgedCV.get_n_paths()`, `.paths()` and `.assemble_paths(predictions)`:
   stitch the out-of-sample predictions of all CPCV splits into `φ = C(N−1, k−1)`
   full-length backtest paths, returned as a `(T, φ)` array.
+- `probability_of_backtest_overfitting(perf_matrix, n_blocks=16, metric="sharpe")` →
+  `PBOResult`: Probability of Backtest Overfitting by Combinatorially Symmetric
+  Cross-Validation (Bailey, Borwein, López de Prado & Zhu 2017), with the logits, relative
+  OOS ranks, selected configuration and its IS/OOS performance per combination, and the
+  probability of loss.
 
 ### Changed
 - README feature table: leakage-free cross-validation (M3) marked complete; a statistical

@@ -10,6 +10,7 @@ from quantskeptic.data import (
     skewed_returns,
     student_t_returns,
 )
+from quantskeptic.overfitting import PBOResult, probability_of_backtest_overfitting
 from quantskeptic.stats import (
     DeflatedSharpeResult,
     HaircutSharpeResult,
@@ -34,6 +35,7 @@ __all__ = [
     "CombinatorialPurgedCV",
     "DeflatedSharpeResult",
     "HaircutSharpeResult",
+    "PBOResult",
     "PurgedKFold",
     "WalkForwardSplit",
     "__version__",
@@ -49,6 +51,7 @@ __all__ = [
     "minimum_track_record_length",
     "noise_strategies",
     "probabilistic_sharpe_ratio",
+    "probability_of_backtest_overfitting",
     "sharpe_ratio",
     "sharpe_std_error",
     "sharpe_to_tstat",
