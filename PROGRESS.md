@@ -14,6 +14,24 @@ Template:
 
 ---
 
+## 2026-12-05 ~night UTC — M5.1 Vectorized backtester — done
+- What: new module `backtest/vectorized.py` with `vectorized_backtest(positions,
+  asset_returns, cost_bps=0.0)` → frozen `BacktestResult(gross_returns, net_returns,
+  turnover, costs)`; exported at `quantskeptic.backtest` and top level; `test_api` covers the
+  module; METHODS §13 (new) + D18; README backtesting row ✅. 34 new tests.
+- Validation: two hand-computed examples (1 and 2 assets, with costs); equals an
+  independent pandas `shift`/`diff` formulation on a 250 × 4 random panel (rtol 1e-12);
+  properties: zero positions ⇒ zero, costs = bps·1e-4·turnover and net = gross − costs,
+  replacing/shuffling returns after `t` leaves P&L up to `t` unchanged (4 cut points),
+  moving the position at `t` changes gross from `t + 1` only and turnover at `t`, `t + 1`
+  only, portfolio = sum of single-asset backtests, linear in positions. Line coverage 100 %.
+- Notes: same sandbox limits as M4.4. Deviation from the backlog name: `backtest` shadowed
+  the `quantskeptic.backtest` sub-package (`import quantskeptic.backtest as bt` gave the
+  function) → `vectorized_backtest` (D18). Self-review: found and fixed that name clash;
+  a doctest printed `np.float64(...)` reprs; dropped unnecessary `type: ignore` comments from
+  the new tests (mypy does not check `tests/`).
+- Next: M5.2 (`random_signal_strategies`).
+
 ## 2026-12-05 ~night UTC — M4.4 Vectorized PBO — done
 - What: `probability_of_backtest_overfitting` computes the built-in metrics from per-block
   statistics (parallel variance decomposition, block max|r| for the zero-volatility rule)

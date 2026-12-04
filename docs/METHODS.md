@@ -23,6 +23,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
+| 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1) |
 
 ---
 
@@ -236,3 +237,25 @@ trains on `[0, s_k − gap)` (expanding) or `[s_k − gap − train_size, s_k �
 `train_size` default = the first fold's available length, and it may not exceed it), then
 purges spans overlapping the test span as in (10). No embargo: training data precede the
 test block.
+
+## 13. Vectorized backtest
+
+López de Prado, M. (2018). *Advances in Financial Machine Learning*, ch. 11 (look-ahead
+bias, transaction costs). Not a published method: the minimal convention used by the
+experiments (M5), stated here so that every number they produce can be checked.
+
+Inputs: target weights `w[t, k]` (fraction of capital in asset `k`, decided at the end of
+period `t` with information up to `t`; any sign or leverage) and simple asset returns
+`r[t, k]` over period `t`, same shape `(T, K)` (1-D means `K = 1`); cost rate `c` in basis
+points per unit of traded notional. With `w[−1, ·] = 0` (flat book before the start):
+
+- gross return `g[t] = Σ_k w[t−1, k] · r[t, k]` (one-period lag; `g[0] = 0`);
+- turnover `τ[t] = Σ_k |w[t, k] − w[t−1, k]|` (`τ[0]` = initial position, no final
+  liquidation);
+- costs `κ[t] = c · 10⁻⁴ · τ[t]`, charged in the period of the trade;
+- net return `n[t] = g[t] − κ[t]`.
+
+Weights are rebalanced to target every period: drift of the holdings between rebalances is
+ignored (turnover counts changes of targets only), there is no compounding inside the
+portfolio and no financing cost (returns are excess returns, as everywhere in the library).
+No look-ahead: `g[t]` and `n[t]` depend only on `w[≤ t]` and `r[≤ t]`.

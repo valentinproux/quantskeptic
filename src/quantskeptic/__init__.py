@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from quantskeptic.backtest import BacktestResult, vectorized_backtest
 from quantskeptic.cv import CombinatorialPurgedCV, PurgedKFold, WalkForwardSplit
 from quantskeptic.data import (
     ar1_returns,
@@ -37,6 +38,7 @@ from quantskeptic.stats import (
 __version__ = "0.0.1"
 
 __all__ = [
+    "BacktestResult",
     "CombinatorialPurgedCV",
     "DeflatedSharpeResult",
     "DegradationResult",
@@ -65,4 +67,5 @@ __all__ = [
     "skewed_returns",
     "student_t_returns",
     "tstat_to_pvalue",
+    "vectorized_backtest",
 ]

@@ -52,6 +52,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `probability_of_backtest_overfitting(..., metric=callable)`: custom performance metric
   that scores all columns of an in-sample or out-of-sample block in one call
   (`(n_rows, N)` array → `N` finite scores, higher is better).
+- `vectorized_backtest(positions, asset_returns, cost_bps=0.0)` → `BacktestResult`: minimal
+  vectorized backtester with a one-period lag between the target weights and the returns
+  they earn, turnover and proportional transaction costs (gross and net returns).
 
 ### Changed
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and

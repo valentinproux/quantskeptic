@@ -12,6 +12,7 @@ import quantskeptic
 
 SUBPACKAGES = [
     "quantskeptic.stats",
+    "quantskeptic.backtest",
     "quantskeptic.data",
     "quantskeptic.cv",
     "quantskeptic.overfitting",
@@ -25,6 +26,7 @@ MODULES = [
     "quantskeptic.cv.purged",
     "quantskeptic.cv.walk_forward",
     "quantskeptic.overfitting.pbo",
+    "quantskeptic.backtest.vectorized",
 ]
 
 

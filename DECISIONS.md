@@ -249,3 +249,23 @@ still names the columns of the first offending set in combination order (IS befo
 Alternatives considered: global-mean centring + sums of squares (fails the flat-half case);
 gathering the rows of each set in a 3-D array (O(T N) per combination, memory-heavy);
 cumulative sums over time (sets are not contiguous).
+
+### D18 — Vectorized backtest conventions and name (2026-12-05, agent)
+Decision: the M5.1 function is `vectorized_backtest(positions, asset_returns, cost_bps=0.0)`
+→ frozen `BacktestResult(gross_returns, net_returns, turnover, costs)` (all `(T,)`). Positions
+are target weights decided at the end of period `t` and earn period `t + 1`; `w[−1] = 0`, so
+the first period has zero gross return and pays for the initial position; costs are charged
+in the period of the trade; no final liquidation; weight drift between rebalances is
+ignored. 1-D inputs mean one asset; pandas inputs are used by position after checking that
+their index/columns are equal (otherwise `ValueError`).
+Why: the backlog's working name `backtest` collides with the `quantskeptic.backtest`
+sub-package once re-exported at the top level (`import quantskeptic.backtest as bt` returned
+the function — checked); `vectorized_backtest` matches the module name and is tested not to
+shadow the package. Charging costs when the trade happens keeps every cost known at the time
+it is paid (no look-ahead) and makes `net = gross − c · turnover` hold row by row. Target
+rebalancing without drift is the minimal convention needed by the experiments (VISION: "only
+as much as needed"); refusing misaligned pandas labels avoids silently pairing different
+dates.
+Alternatives considered: keeping `backtest` and not re-exporting it at the top level
+(breaks the API convention enforced by `tests/test_api.py`); charging costs in the next period
+with the lagged position; aligning pandas inputs automatically (hidden NaN handling).

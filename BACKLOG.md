@@ -120,12 +120,14 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M5 — Minimal backtester and experiments
 
-- [ ] **M5.1** `backtest/vectorized.py`: `backtest(positions, asset_returns,
+- [x] **M5.1** `backtest/vectorized.py`: `backtest(positions, asset_returns,
   cost_bps=0.0)` → dataclass with gross/net returns, turnover. Positions are applied with a
   one-period lag (document it). size: M. deps: M0.
   Accept: hand-computed small example; zero positions ⇒ zero returns; costs proportional
   to turnover; no look-ahead property test (shuffling future returns doesn't change past
   P&L).
+  (Done; named `vectorized_backtest` to avoid shadowing the sub-package, costs charged in
+  the trade period, `w[−1] = 0` — D18.)
 - [ ] **M5.2** `data/synthetic.py`: `random_signal_strategies(asset_returns, n_strategies,
   seed)` — e.g. moving-average crossovers with random windows — returning a (T, N) matrix
   of strategy returns. size: S. deps: M5.1.
