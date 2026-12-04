@@ -200,3 +200,14 @@ to audit a result.
 Alternatives considered: ordinal ranks (break ties by column order: biased); returning NaN
 logits for degenerate splits (silent NaN propagation is forbidden by ARCHITECTURE).
 
+### D15 — `degradation_regression` input and degenerate cases (2026-12-04, agent)
+Decision: `degradation_regression` takes a `PBOResult` (not raw arrays) and returns a frozen
+`DegradationResult(slope, intercept, r_squared, n_points)`; it raises `ValueError` when the
+IS or OOS performances of the selected configurations are constant (centred root mean
+square below `1000 eps · max|value|`, the M1.8 rule) or there are fewer than 2 points.
+Why: the regression is only meaningful on CSCV-selected pairs, and taking the result keeps
+the API to one argument; a constant IS series makes `β` undefined and a constant OOS series
+makes `R²` 0/0, and ARCHITECTURE forbids silent NaN results.
+Alternatives considered: accepting `(is_perf, oos_perf)` arrays (users can build a
+`PBOResult`, or use `scipy.stats.linregress` directly); returning `R² = NaN`.
+

@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-04 ~night UTC — M4.2 Performance degradation regression — done
+- What: `degradation_regression(result: PBOResult)` → frozen `DegradationResult(slope,
+  intercept, r_squared, n_points)` in `overfitting/pbo.py`, exported at
+  `quantskeptic.overfitting` and top level; METHODS §8 degradation paragraph + D15; README
+  overfitting row ✅. 12 new tests.
+- Validation: hand example (β = 0.5, α = 1, R² = 0.25); equals `scipy.stats.linregress` on
+  3 PBO results (rel 1e-10); closed form β = −1, α = 2 μ_full, R² = 1 for the mean metric
+  with a fixed selection; under noise the 40-seed mean β < −0.3 (measured mean −0.64,
+  sd 0.33 over 300 seeds). Module line coverage 100 % (`trace`).
+- Notes: same sandbox limits as the previous entry. Self-review: my first noise test
+  asserted β < 0 for every matrix and failed (one seed gave +0.02) — the degradation holds
+  only on average, so the test now checks a 40-seed mean and METHODS says β is a diagnostic,
+  not a test; replaced unverifiable paper section numbers in the PBO docstrings by section
+  titles.
+- Next: M4.3 (custom metric callable in PBO).
+
 ## 2026-12-04 ~night UTC — M4.1 Probability of Backtest Overfitting — done
 - What: new module `overfitting/pbo.py` with `probability_of_backtest_overfitting(perf_matrix,
   n_blocks=16, metric="sharpe" | "mean")` → frozen `PBOResult` (pbo, logits, relative ranks,

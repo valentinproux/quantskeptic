@@ -10,7 +10,12 @@ from quantskeptic.data import (
     skewed_returns,
     student_t_returns,
 )
-from quantskeptic.overfitting import PBOResult, probability_of_backtest_overfitting
+from quantskeptic.overfitting import (
+    DegradationResult,
+    PBOResult,
+    degradation_regression,
+    probability_of_backtest_overfitting,
+)
 from quantskeptic.stats import (
     DeflatedSharpeResult,
     HaircutSharpeResult,
@@ -34,6 +39,7 @@ __version__ = "0.0.1"
 __all__ = [
     "CombinatorialPurgedCV",
     "DeflatedSharpeResult",
+    "DegradationResult",
     "HaircutSharpeResult",
     "PBOResult",
     "PurgedKFold",
@@ -45,6 +51,7 @@ __all__ = [
     "ar1_returns",
     "deflated_sharpe_ratio",
     "deflated_sharpe_ratio_from_trials",
+    "degradation_regression",
     "expected_max_sharpe",
     "gaussian_returns",
     "haircut_sharpe",

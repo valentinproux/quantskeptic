@@ -18,7 +18,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
-| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1) |
+| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1, M4.2) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
@@ -140,6 +140,14 @@ Implementation details (M4.1, D14):
   `1..N`, so `E[PBO] = ⌊(N+1)/2⌋ / N` (½ for even `N`, slightly above ½ for odd `N` because
   `λ = 0` at the median rank counts as overfit). Tested by Monte Carlo.
 - Probability of loss: share of combinations with OOS performance of `n*` strictly `< 0`.
+
+Performance degradation (M4.2): over the combinations `c`, fit by OLS
+`R̄_{n*_c} = α + β R_{n*_c} + ε_c` (OOS on IS performance of the selected configuration) and
+report `β`, `α` and `R² = corr(R, R̄)²`. `β < 0` signals overfitting. Closed form used as a
+test: with the mean metric and the same column selected everywhere, the IS and OOS halves
+have equal size, so `R + R̄ = 2 μ_full` and `β = −1`, `α = 2 μ_full`, `R² = 1` exactly.
+Under pure noise `β` is negative on average (Monte Carlo ≈ −0.64 for N = 10, T = 500, S = 8)
+but not in every sample, so it is a diagnostic, not a test.
 
 ## 9. Multiple-testing corrections and Sharpe haircut
 

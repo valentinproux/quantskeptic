@@ -14,7 +14,9 @@ from quantskeptic._validation import ReturnsMatrixLike, as_returns_matrix
 from quantskeptic.stats.sharpe import _ZERO_VOLATILITY_RTOL
 
 __all__ = [
+    "DegradationResult",
     "PBOResult",
+    "degradation_regression",
     "probability_of_backtest_overfitting",
 ]
 
@@ -124,8 +126,9 @@ def probability_of_backtest_overfitting(
     References
     ----------
     Bailey, D. H., Borwein, J., López de Prado, M. & Zhu, Q. J. (2017). The Probability
-    of Backtest Overfitting. Journal of Computational Finance 20(4), 39-69. Section 2
-    (CSCV algorithm, steps 1-6) and Section 3 (probability of loss).
+    of Backtest Overfitting. Journal of Computational Finance 20(4), 39-69. CSCV
+    algorithm (steps 1-6) and the "performance degradation and probability of loss"
+    section.
 
     Examples
     --------
@@ -195,6 +198,115 @@ def probability_of_backtest_overfitting(
         n_blocks=n_blocks,
         n_dropped=n_dropped,
     )
+
+
+@dataclass(frozen=True)
+class DegradationResult:
+    """Result of :func:`degradation_regression`.
+
+    Attributes
+    ----------
+    slope : float
+        OLS slope ``beta`` of out-of-sample on in-sample performance of the selected
+        configurations. Negative values mean that a better in-sample optimum is followed
+        by a worse out-of-sample result (performance degradation).
+    intercept : float
+        OLS intercept ``alpha``.
+    r_squared : float
+        Coefficient of determination of the fit, in [0, 1].
+    n_points : int
+        Number of ``(IS, OOS)`` pairs used, one per CSCV combination.
+
+    """
+
+    slope: float
+    intercept: float
+    r_squared: float
+    n_points: int
+
+
+def degradation_regression(result: PBOResult) -> DegradationResult:
+    """Regress out-of-sample on in-sample performance of the CSCV-selected configurations.
+
+    Fits by ordinary least squares, over the CSCV combinations ``c``,
+
+    ``R_oos(n*_c) = alpha + beta * R_is(n*_c) + eps_c``
+
+    where ``n*_c`` is the in-sample best configuration of combination ``c`` (the
+    ``is_performance`` and ``oos_performance`` arrays of a :class:`PBOResult`). A negative
+    slope ``beta`` is the signature of overfitting: the more the in-sample optimum
+    outperforms, the more it underperforms out of sample. With ``metric="mean"`` and the
+    same configuration selected in every combination, ``beta = -1`` exactly, because the IS
+    and OOS halves average to the full-sample mean.
+
+    Parameters
+    ----------
+    result : PBOResult
+        Output of :func:`probability_of_backtest_overfitting`.
+
+    Returns
+    -------
+    DegradationResult
+        Slope, intercept, ``R^2`` and number of points.
+
+    Raises
+    ------
+    ValueError
+        If ``result`` is not a :class:`PBOResult`, has fewer than 2 combinations, or its
+        in-sample or out-of-sample performances are constant (slope or ``R^2``
+        undefined).
+
+    References
+    ----------
+    Bailey, D. H., Borwein, J., López de Prado, M. & Zhu, Q. J. (2017). The Probability
+    of Backtest Overfitting. Journal of Computational Finance 20(4), 39-69. The
+    "performance degradation and probability of loss" section (regression of OOS on IS
+    performance of the in-sample optimum).
+
+    Examples
+    --------
+    >>> from quantskeptic.data import noise_strategies
+    >>> pbo = probability_of_backtest_overfitting(noise_strategies(1000, 20, seed=0), n_blocks=8)
+    >>> fit = degradation_regression(pbo)
+    >>> fit.n_points
+    70
+    >>> 0.0 <= fit.r_squared <= 1.0
+    True
+
+    """
+    if not isinstance(result, PBOResult):
+        raise ValueError(
+            f"result must be a PBOResult from probability_of_backtest_overfitting, "
+            f"got {type(result).__name__}."
+        )
+    x = np.asarray(result.is_performance, dtype=np.float64)
+    y = np.asarray(result.oos_performance, dtype=np.float64)
+    n = int(x.shape[0])
+    if n < 2:
+        raise ValueError(f"at least 2 combinations are needed for a regression, got {n}.")
+    dx = x - x.mean()
+    dy = y - y.mean()
+    sxx = float(dx @ dx)
+    syy = float(dy @ dy)
+    # Same scale-aware zero test as the zero-volatility rule (M1.8): centred sums of
+    # squares below rounding noise of the values mean the series is constant.
+    tol = _ZERO_VOLATILITY_RTOL
+    if math.sqrt(sxx / n) <= tol * float(np.max(np.abs(x))):
+        raise ValueError(
+            "in-sample performances of the selected configurations are constant; "
+            "the regression slope is undefined."
+        )
+    if math.sqrt(syy / n) <= tol * float(np.max(np.abs(y))):
+        raise ValueError(
+            "out-of-sample performances of the selected configurations are constant; "
+            "R^2 is undefined."
+        )
+    sxy = float(dx @ dy)
+    slope = sxy / sxx
+    intercept = float(y.mean()) - slope * float(x.mean())
+    # R^2 = corr(x, y)^2 for a simple regression with intercept; clip rounding excess.
+    r_squared = min(1.0, sxy * sxy / (sxx * syy))
+    return DegradationResult(slope=slope, intercept=intercept, r_squared=r_squared, n_points=n)
 
 
 def _check_n_blocks(n_blocks: int, n_obs: int) -> None:

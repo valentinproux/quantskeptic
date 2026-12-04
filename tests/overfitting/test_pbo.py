@@ -10,7 +10,13 @@ import pytest
 from scipy import stats
 
 import quantskeptic
-from quantskeptic import PBOResult, probability_of_backtest_overfitting, sharpe_ratio
+from quantskeptic import (
+    DegradationResult,
+    PBOResult,
+    degradation_regression,
+    probability_of_backtest_overfitting,
+    sharpe_ratio,
+)
 from quantskeptic.data import noise_strategies
 from quantskeptic.overfitting.pbo import PBOMetric
 
@@ -18,7 +24,7 @@ from quantskeptic.overfitting.pbo import PBOMetric
 def _reference_pbo(
     matrix: np.ndarray, n_blocks: int, metric: str
 ) -> tuple[float, list[float], list[int], list[float], list[float]]:
-    """Plain-loop CSCV written directly from Bailey et al. (2017), Section 2.
+    """Plain-loop CSCV written directly from the CSCV steps of Bailey et al. (2017).
 
     Independent of the implementation: per-column statistics via `sharpe_ratio` /
     `np.mean`, ranks counted by hand (ties: average rank), lambda <= 0 counted by hand.
@@ -326,3 +332,96 @@ def test_zero_volatility_on_one_half_only_raises() -> None:
     m[:20, 0] = 0.0
     with pytest.raises(ValueError, match="zero volatility"):
         probability_of_backtest_overfitting(m, n_blocks=2)
+
+
+# ------------------------------------------------------- degradation_regression
+
+
+def _result_from_pairs(is_perf: list[float], oos_perf: list[float]) -> PBOResult:
+    n = len(is_perf)
+    return PBOResult(
+        pbo=0.5,
+        logits=np.zeros(n),
+        relative_ranks=np.full(n, 0.5),
+        selected=np.zeros(n, dtype=np.intp),
+        is_performance=np.asarray(is_perf, dtype=np.float64),
+        oos_performance=np.asarray(oos_perf, dtype=np.float64),
+        prob_loss=0.0,
+        n_blocks=2,
+        n_dropped=0,
+    )
+
+
+def test_degradation_hand_computed_example() -> None:
+    # x = (1, 2, 3), y = (1, 3, 2): Sxx = 2, Sxy = 1, Syy = 2 -> beta = 0.5,
+    # alpha = 2 - 0.5 * 2 = 1, R^2 = 1 / (2 * 2) = 0.25.
+    fit = degradation_regression(_result_from_pairs([1.0, 2.0, 3.0], [1.0, 3.0, 2.0]))
+    assert fit == DegradationResult(slope=0.5, intercept=1.0, r_squared=0.25, n_points=3)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_degradation_matches_scipy_linregress(seed: int) -> None:
+    m = noise_strategies(400, 12, seed=seed) + np.linspace(-0.001, 0.001, 12)
+    res = probability_of_backtest_overfitting(m, n_blocks=8)
+    fit = degradation_regression(res)
+    ref = stats.linregress(res.is_performance, res.oos_performance)
+    assert fit.slope == pytest.approx(ref.slope, rel=1e-10)
+    assert fit.intercept == pytest.approx(ref.intercept, rel=1e-10, abs=1e-14)
+    assert fit.r_squared == pytest.approx(ref.rvalue**2, rel=1e-10)
+    assert fit.n_points == 70
+
+
+def test_degradation_slope_is_minus_one_for_a_fixed_selection_with_mean_metric() -> None:
+    # Closed form: IS and OOS halves have the same size, so for any fixed column
+    # mean_IS + mean_OOS = 2 * mean_full, i.e. y = 2 * mean_full - x exactly.
+    m = noise_strategies(803, 10, seed=12)
+    m[:, 4] += 0.005
+    res = probability_of_backtest_overfitting(m, n_blocks=10, metric="mean")
+    assert np.all(res.selected == 4)
+    fit = degradation_regression(res)
+    assert fit.slope == pytest.approx(-1.0, rel=1e-10)
+    assert fit.intercept == pytest.approx(2.0 * m[res.n_dropped :, 4].mean(), rel=1e-10)
+    assert fit.r_squared == pytest.approx(1.0, rel=1e-10)
+
+
+def test_degradation_slope_negative_on_average_under_noise() -> None:
+    # Overfitting signature (Bailey et al. 2017): selecting on noise, a higher IS optimum
+    # tends to be followed by a lower OOS value. It holds on average, not for every matrix
+    # (one 30-column matrix gave beta = +0.02). Measured on this exact setting (N = 10,
+    # T = 500, S = 8): mean beta = -0.64, per-matrix sd 0.33 over 300 seeds, so the 40-seed
+    # mean has se ~0.055 and the -0.3 threshold is > 6 se away.
+    fits = [
+        degradation_regression(
+            probability_of_backtest_overfitting(noise_strategies(500, 10, seed=100 + s), 8)
+        )
+        for s in range(40)
+    ]
+    assert np.mean([f.slope for f in fits]) < -0.3
+    assert all(0.0 <= f.r_squared <= 1.0 for f in fits)
+
+
+def test_degradation_rejects_non_result() -> None:
+    with pytest.raises(ValueError, match="must be a PBOResult"):
+        degradation_regression((np.zeros(3), np.zeros(3)))  # type: ignore[arg-type]
+
+
+def test_degradation_needs_two_points() -> None:
+    with pytest.raises(ValueError, match="at least 2 combinations"):
+        degradation_regression(_result_from_pairs([1.0], [2.0]))
+
+
+@pytest.mark.parametrize(
+    ("is_perf", "oos_perf", "match"),
+    [
+        ([0.1, 0.1, 0.1], [0.0, 1.0, 2.0], "in-sample"),
+        ([0.1] * 3, [0.3, 0.2, 0.1], "in-sample"),
+        ([1.0, 2.0, 3.0], [0.1, 0.1, 0.1], "out-of-sample"),
+        ([1.0, 2.0, 3.0], [0.0, 0.0, 0.0], "out-of-sample"),
+    ],
+)
+def test_degradation_constant_series_raise(
+    is_perf: list[float], oos_perf: list[float], match: str
+) -> None:
+    # 0.1 is not representable: centred sums of squares are ~1e-34, not 0 (cf. M1.8).
+    with pytest.raises(ValueError, match=match):
+        degradation_regression(_result_from_pairs(is_perf, oos_perf))

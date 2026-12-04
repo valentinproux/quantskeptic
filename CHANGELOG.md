@@ -46,6 +46,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   Cross-Validation (Bailey, Borwein, López de Prado & Zhu 2017), with the logits, relative
   OOS ranks, selected configuration and its IS/OOS performance per combination, and the
   probability of loss.
+- `degradation_regression(result)` → `DegradationResult`: OLS slope, intercept and `R²` of
+  the out-of-sample on the in-sample performance of the CSCV-selected configurations
+  (performance degradation, Bailey et al. 2017).
 
 ### Changed
 - README feature table: leakage-free cross-validation (M3) marked complete; a statistical
