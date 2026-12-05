@@ -163,10 +163,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   problem, methods (with equations), the three Monte Carlo studies, limitations,
   references. size: L (split into: outline + methods; experiments section; discussion).
   deps: M5.3–M5.5. (Split into M6.2a–M6.2c below, 2026-12-05.)
-- [ ] **M6.2a** Report outline, introduction (the problem) and methods section with the
+- [x] **M6.2a** Report outline, introduction (the problem) and methods section with the
   equations of METHODS §1–§13, each with its reference; placeholders for later sections.
   size: M. deps: M5.3–M5.5. Accept: every equation matches METHODS.md symbol by symbol
   (units, `T − 1`, non-excess kurtosis); every method cites its paper.
+  (Done; `docs/report/report.md` §1–§2, sections 3–5 are placeholders.)
 - [ ] **M6.2b** Report section "Monte Carlo validation": the three experiments (setup,
   table, figure, interpretation), numbers copied from `experiments/results/*.md`.
   size: M. deps: M6.2a.

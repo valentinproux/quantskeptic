@@ -14,6 +14,19 @@ Template:
 
 ---
 
+## 2026-12-05 UTC (session 2, on maintainer request) — M6.2 split + M6.2a Report methods — done
+- What: M6.2 (size L) split into M6.2a (intro + methods), M6.2b (Monte Carlo section),
+  M6.2c (limitations, conclusion, references), M6.2 marked `[-]`. New
+  `docs/report/report.md`: abstract, contents, §1 the problem, §2 methods (Sharpe
+  inference, DSR, multiple testing, CSCV/PBO, purged CV, backtest convention); §3–§5
+  placeholders.
+- Validation: every equation compared symbol by symbol with METHODS §1–§13 (`T − 1`,
+  non-excess kurtosis, per-period units, two-sided p-value, embargo rounding up).
+- Notes: done on the maintainer's live request. Self-review: "best of N expected near
+  σ√(2 ln N)" was wrong as a value (2.5σ exact vs 3.0σ for N = 100) → stated as the growth
+  rate with the N = 100 value.
+- Next: M6.2b (Monte Carlo section of the report).
+
 ## 2026-12-05 UTC (session 2, on maintainer request) — M6.1 Examples — done
 - What: `examples/deflated_sharpe.py` (best of 100 noise variants vs one skilled strategy:
   same SR ≈ 1.4 and PSR ≈ 0.99, DSR 0.48 vs —, BHY haircut, MinTRL), `purged_cv_sklearn.py`
