@@ -72,6 +72,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   bias of cross-validated accuracy on unpredictable overlapping labels — shuffled K-fold
   overstates a no-skill model's accuracy by 0.13 (5-bar labels) to 0.23 (20-bar labels),
   while purged K-fold, CPCV and walk-forward stay at 0.50.
+- README: "Why quantskeptic" section with the mining-noise figure, quickstarts for
+  leakage-free cross-validation and backtest overfitting (PBO, vectorized backtester), and
+  a table of the experiments with their headline results.
 
 ### Changed
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and

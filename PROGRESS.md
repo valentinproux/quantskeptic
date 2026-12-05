@@ -14,6 +14,19 @@ Template:
 
 ---
 
+## 2026-12-05 UTC (session 2, on maintainer request) — M5.6 README "Why quantskeptic" — done
+- What: README "Why quantskeptic" section (mining-noise figure and headline numbers),
+  quickstarts "Leakage-free cross-validation" and "Backtest overfitting", "Experiments" table
+  linking the three result files. Fourth task of the session, done because the maintainer
+  asked live for more work to be pushed.
+- Validation: every Python block of the README extracted and executed; printed outputs pasted
+  verbatim (PSR/DSR block unchanged).
+- Notes: same sandbox limits as M5.3. Self-review: my first CV snippet used `cv=5`, which is
+  *unshuffled* K-fold in scikit-learn (accuracy 0.48, no visible leak) → explicit
+  `KFold(5, shuffle=True)`; the single-market PBO (0.79) could read as a typical noise value
+  → added the 50-market average (≈ 0.5) next to it.
+- Next: M6.1 (`examples/` scripts). M5 is complete.
+
 ## 2026-12-05 ~night UTC (session 2) — M5.5 CV leakage experiment — done
 - What: `experiments/cv_leakage.py` (`LeakageConfig`, `default_splitters`, `no_skill_data`,
   `run`, `summarize`, `main`); published table in `experiments/results/cv_leakage.md`;

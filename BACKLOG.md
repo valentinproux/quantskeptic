@@ -147,8 +147,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   PurgedKFold vs. CPCV vs. walk-forward on synthetic overlapping-label data. size: M.
   deps: M3.4, M3.5.
   (Done; 6 CV schemes × H ∈ {1, 5, 20}, 100 replications, 1-NN — D22.)
-- [ ] **M5.6** README: "Why quantskeptic" section with the mining-noise figure, quickstart
+- [x] **M5.6** README: "Why quantskeptic" section with the mining-noise figure, quickstart
   for each module, link to experiments. size: S. deps: M5.3.
+  (Done; "Why quantskeptic" with the mining-noise figure, CV and PBO/backtest quickstarts,
+  experiments table; every code block executed and its output pasted.)
 
 ## M6 — Documentation and release readiness
 

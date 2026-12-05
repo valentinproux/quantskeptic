@@ -13,6 +13,20 @@ time series. It implements the tools quant researchers use to detect backtest
 overfitting, selection bias and look-ahead leakage, each one traceable to its paper and
 validated against closed forms, published values or Monte Carlo experiments.
 
+## Why quantskeptic
+
+Search long enough and noise will hand you a great backtest. In the
+[mining-noise experiment](experiments/results/mining_noise.md), every market is pure noise
+and every moving-average rule has a true Sharpe ratio of 0. Yet the best of 1 000 rules
+shows an annualized in-sample Sharpe ratio of about 1.0, and a naive significance test
+(PSR against 0) calls it real in 66 % of the markets. Out of sample, the same rule earns
+nothing. The Deflated Sharpe Ratio, which accounts for the 1 000 trials, flags none of
+them:
+
+![Best in-sample vs out-of-sample Sharpe ratio of the best of N noise rules](experiments/results/mining_noise_sharpe.png)
+
+quantskeptic gives you the tools to tell the two apart before capital is at risk.
+
 ## Features
 
 | Area | Tools | Status |
@@ -84,6 +98,90 @@ DSR of the best: 0.301
 
 A PSR of 0.98 for the best noise strategy is pure selection bias; the DSR (0.30) is not
 fooled. See [`docs/METHODS.md`](docs/METHODS.md) §4–7 for the formulas.
+
+### Leakage-free cross-validation
+
+With overlapping labels (here: the sign of a 20-bar forward return), shuffled K-fold
+leaks the test labels into the training set. The splitters purge overlapping labels and
+plug into scikit-learn (requires the `sklearn` extra):
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import KFold, cross_val_score
+from sklearn.neighbors import KNeighborsClassifier
+
+from quantskeptic import CombinatorialPurgedCV, PurgedKFold, ar1_returns
+
+rng = np.random.default_rng(0)
+x = np.column_stack([ar1_returns(2000, rho=0.99, vol=1.0, seed=rng) for _ in range(3)])
+noise = ar1_returns(2020, rho=0.0, seed=rng)  # independent of x: nothing to predict
+y = np.array([noise[t + 1 : t + 21].sum() > 0 for t in range(2000)]).astype(int)
+t1 = pd.Series(np.arange(2000) + 20)  # label t is known at bar t + 20
+
+model = KNeighborsClassifier(n_neighbors=1)
+for name, cv in [
+    ("PurgedKFold", PurgedKFold(n_splits=5, t1=t1, embargo=0.01)),
+    ("CombinatorialPurgedCV", CombinatorialPurgedCV(n_groups=6, n_test_groups=2, t1=t1)),
+]:
+    print(f"{name:22s} accuracy: {cross_val_score(model, x, y, cv=cv).mean():.2f}")
+shuffled = KFold(5, shuffle=True, random_state=0)
+print(f"{'shuffled KFold':22s} accuracy: {cross_val_score(model, x, y, cv=shuffled).mean():.2f}")
+```
+
+```text
+PurgedKFold            accuracy: 0.48
+CombinatorialPurgedCV  accuracy: 0.51
+shuffled KFold         accuracy: 0.75
+```
+
+The true accuracy is 0.50; shuffled K-fold reports 0.75.
+
+### Backtest overfitting
+
+Backtest a search space of strategies with the vectorized backtester, then measure how
+often the in-sample winner underperforms out of sample (CSCV, Bailey et al. 2017):
+
+```python
+from quantskeptic import (
+    degradation_regression,
+    gaussian_returns,
+    probability_of_backtest_overfitting,
+    random_signal_strategies,
+    vectorized_backtest,
+)
+
+market = gaussian_returns(1500, vol=0.01, seed=0)  # a market with no edge to find
+search = random_signal_strategies(market, n_strategies=200, seed=1)  # (T, 200) returns
+pbo = probability_of_backtest_overfitting(search, n_blocks=16)
+print(f"PBO: {pbo.pbo:.2f} over {pbo.n_combinations} CSCV splits")
+print(f"OOS-on-IS slope: {degradation_regression(pbo).slope:.2f}")
+
+# The backtester behind it: weights decided at t earn the returns of t + 1, minus costs.
+bt = vectorized_backtest([0, 1, 1, -1, 0], [0.0, 0.01, 0.02, -0.01, 0.03], cost_bps=10)
+print(bt.net_returns)
+```
+
+```text
+PBO: 0.79 over 12870 CSCV splits
+OOS-on-IS slope: -0.96
+[ 0.    -0.001  0.02  -0.012 -0.031]
+```
+
+On this market the in-sample winner ranks below the out-of-sample median in 79 % of the
+splits, and the negative slope says that a better in-sample result predicts a worse one out
+of sample. Across 50 noise markets the PBO averages about 0.5 (see the experiments below).
+
+## Experiments
+
+Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
+`python experiments/<name>.py`; each takes under two minutes):
+
+| Study | Question | Headline |
+|-------|----------|----------|
+| [Mining noise](experiments/results/mining_noise.md) | What does searching over N strategies do to the best backtest? | Best IS Sharpe ≈ 1.0 for N = 1 000, OOS ≈ 0; naive PSR fooled in 66 % of markets, DSR in 0 % |
+| [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew and autocorrelation? | PSR size ≈ 5 % under IID returns, ≈ 9–10 % under AR(1) ρ = 0.2; DSR conservative |
+| [CV leakage](experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
 
 ## Design principles
 
