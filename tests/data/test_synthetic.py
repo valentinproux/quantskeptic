@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import itertools
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import pytest
 from scipy import integrate, stats
 
@@ -11,6 +13,7 @@ from quantskeptic.data import (
     ar1_returns,
     gaussian_returns,
     noise_strategies,
+    random_signal_strategies,
     skewed_returns,
     student_t_returns,
 )
@@ -237,3 +240,132 @@ def test_skewed_returns_reproducible_and_constant_when_vol_zero() -> None:
 def test_skewed_returns_rejects_invalid(kwargs: dict[str, Any], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         skewed_returns(**kwargs)
+
+
+# ------------------------------------------------------- random_signal_strategies (M5.2)
+
+
+def test_random_signal_strategies_hand_computed_crossover() -> None:
+    # Only the pair (fast, slow) = (2, 3). Prices 1.1, 0.99, 1.188, 1.188, 1.1286, 1.24146.
+    # MA2 - MA3 at t = 2..5: 1.089 - 1.09267 < 0, 1.188 - 1.122 > 0, 1.1583 - 1.1682 < 0,
+    # 1.18503 - 1.18602 < 0 -> positions (0, 0, -1, 1, -1, -1).
+    # Net (lagged): t4 = +1 * -0.05, t5 = -1 * 0.1; turnover (0, 0, 1, 2, 2, 0).
+    r = [0.1, -0.1, 0.2, 0.0, -0.05, 0.1]
+    out = random_signal_strategies(r, 1, min_window=2, max_window=3, seed=0)
+    np.testing.assert_allclose(out[:, 0], [0.0, 0.0, 0.0, 0.0, -0.05, -0.1], atol=1e-15)
+    costly = random_signal_strategies(r, 1, min_window=2, max_window=3, cost_bps=10, seed=0)
+    np.testing.assert_allclose(costly[:, 0], [0.0, 0.0, -0.001, -0.002, -0.052, -0.1], atol=1e-15)
+
+
+def test_random_signal_strategies_constant_uptrend_closed_form() -> None:
+    # Constant +1 % returns: prices rise geometrically, so the fast MA is above the slow MA
+    # as soon as both exist (t = slow - 1) and every rule is long from then on: the strategy
+    # earns exactly 1 % from t = slow onwards and 0 before.
+    out = random_signal_strategies(np.full(60, 0.01), 40, min_window=2, max_window=30, seed=1)
+    leading = []
+    for col in out.T:
+        start = int(np.flatnonzero(col)[0])
+        np.testing.assert_array_equal(col[:start], 0.0)
+        np.testing.assert_allclose(col[start:], 0.01, rtol=1e-15)
+        leading.append(start)
+    assert min(leading) >= 3  # slow >= min_window + 1 = 3
+    assert max(leading) <= 30
+
+
+def test_random_signal_strategies_cover_every_pair_and_match_pandas_rolling() -> None:
+    # Independent reference: pandas rolling means of the price, one column per window pair.
+    # With n_strategies = all 10 pairs of windows 2..6, the output columns must be exactly
+    # the 10 reference strategies (in the random draw order).
+    r = gaussian_returns(300, mean=0.0, vol=0.02, seed=7)
+    out = random_signal_strategies(r, 10, min_window=2, max_window=6, seed=3)
+    price = pd.Series(np.cumprod(1.0 + r))
+    references = []
+    for fast, slow in itertools.combinations(range(2, 7), 2):
+        signal = np.sign(price.rolling(fast).mean() - price.rolling(slow).mean()).fillna(0.0)
+        references.append((signal.shift(1).fillna(0.0) * r).to_numpy())
+    matched = []
+    for col in out.T:
+        hits = [k for k, ref in enumerate(references) if np.allclose(col, ref, rtol=0, atol=1e-15)]
+        assert len(hits) == 1
+        matched.append(hits[0])
+    assert sorted(matched) == list(range(10))
+
+
+def test_random_signal_strategies_no_look_ahead() -> None:
+    r = gaussian_returns(200, vol=0.01, seed=8)
+    base = random_signal_strategies(r, 30, min_window=2, max_window=40, seed=4)
+    rng = np.random.default_rng(9)
+    for t in (0, 39, 120, 198):
+        future = r.copy()
+        future[t + 1 :] = rng.normal(0.0, 0.03, 200 - t - 1)
+        res = random_signal_strategies(future, 30, min_window=2, max_window=40, seed=4)
+        np.testing.assert_array_equal(res[: t + 1], base[: t + 1])
+
+
+def test_random_signal_strategies_are_no_skill_on_a_random_walk() -> None:
+    # Zero-mean IID market: the position at t - 1 is independent of r[t], so every rule has
+    # expected return 0. Average return over the 50 columns on 40 independent markets; the
+    # 40 averages are IID, so their t-statistic is ~N(0, 1): |t| < 4 fails with p < 1e-4.
+    averages = [
+        random_signal_strategies(gaussian_returns(400, vol=0.01, seed=s), 50, seed=s).mean()
+        for s in range(40)
+    ]
+    t_stat = np.mean(averages) / (np.std(averages, ddof=1) / np.sqrt(40))
+    assert abs(t_stat) < 4.0
+
+
+def test_random_signal_strategies_are_reproducible() -> None:
+    r = gaussian_returns(250, vol=0.01, seed=10)
+    a = random_signal_strategies(r, 100, seed=11)
+    b = random_signal_strategies(r, 100, seed=11)
+    c = random_signal_strategies(r, 100, seed=12)
+    np.testing.assert_array_equal(a, b)
+    assert not np.array_equal(a, c)
+    assert a.shape == (250, 100)
+    # Columns are distinct configurations (draw without replacement, checked exhaustively in
+    # the pandas test), but neighbouring windows can trade identically on a short sample:
+    # here 80 of the 100 columns are unique, so no uniqueness of the returns is asserted.
+
+
+def test_random_signal_strategies_costs_only_reduce_returns() -> None:
+    r = gaussian_returns(150, vol=0.01, seed=13)
+    free = random_signal_strategies(r, 20, max_window=50, seed=14)
+    costly = random_signal_strategies(r, 20, max_window=50, cost_bps=5, seed=14)
+    assert np.all(costly <= free)
+    assert np.all((free - costly).sum(axis=0) > 0)  # every rule trades at least once
+
+
+def test_random_signal_strategies_accepts_all_pairs_and_list_input() -> None:
+    out = random_signal_strategies([0.01, -0.02, 0.03, 0.0], 6, min_window=1, max_window=4)
+    assert out.shape == (4, 6)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"asset_returns": np.ones((10, 2)) * 0.01}, "1-D"),
+        ({"asset_returns": [0.01, np.nan] * 5}, "NaN"),
+        ({"asset_returns": [0.01, -1.0] * 5}, "> -1"),
+        ({"min_window": 0}, "1 <= min_window"),
+        ({"min_window": 5, "max_window": 5}, "min_window < max_window"),
+        ({"max_window": 11}, "max_window <= n_obs"),
+        ({"min_window": 2.0}, "min_window must be an integer"),
+        ({"max_window": True}, "max_window must be an integer"),
+        # Windows 2..9: C(8, 2) = 28 pairs.
+        ({"n_strategies": 0}, r"n_strategies must be an integer in \[1, 28\]"),
+        ({"n_strategies": 29}, r"\[1, 28\]"),
+        ({"n_strategies": 2.5}, "n_strategies"),
+        ({"n_strategies": True}, "n_strategies"),
+        ({"cost_bps": -1.0}, "cost_bps"),
+    ],
+)
+def test_random_signal_strategies_rejects_invalid(kwargs: dict[str, Any], match: str) -> None:
+    args: dict[str, Any] = {
+        "asset_returns": gaussian_returns(10, vol=0.01, seed=0),
+        "n_strategies": 3,
+        "min_window": 2,
+        "max_window": 9,
+    }
+    args.update(kwargs)
+    with pytest.raises(ValueError, match=match):
+        random_signal_strategies(**args)

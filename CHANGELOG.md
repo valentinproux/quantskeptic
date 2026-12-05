@@ -55,6 +55,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `vectorized_backtest(positions, asset_returns, cost_bps=0.0)` → `BacktestResult`: minimal
   vectorized backtester with a one-period lag between the target weights and the returns
   they earn, turnover and proportional transaction costs (gross and net returns).
+- Synthetic data: `random_signal_strategies(asset_returns, n_strategies, min_window=2,
+  max_window=100, cost_bps=0.0, seed=None)`: returns of randomly parametrized long/short
+  moving-average crossover rules on one asset, a realistic search space for
+  overfitting experiments.
 
 ### Changed
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and

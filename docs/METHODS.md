@@ -259,3 +259,11 @@ Weights are rebalanced to target every period: drift of the holdings between reb
 ignored (turnover counts changes of targets only), there is no compounding inside the
 portfolio and no financing cost (returns are excess returns, as everywhere in the library).
 No look-ahead: `g[t]` and `n[t]` depend only on `w[≤ t]` and `r[≤ t]`.
+
+Random signal strategies (M5.2, `data/synthetic.py`, D19): the search space of the
+mining-noise experiment. On one asset with returns `r`, price `P[t] = Π_{u≤t}(1 + r[u])`;
+for a window pair `fast < slow` drawn without replacement among
+`min_window ≤ fast < slow ≤ max_window`, the target weight is
+`w[t] = sign(MA_fast(P)[t] − MA_slow(P)[t])` for `t ≥ slow − 1` (0 before; exact ties give 0),
+with `MA_n(P)[t]` the mean of `P[t−n+1..t]`, then run through the backtest above. On an IID
+zero-mean market `w[t−1]` is independent of `r[t]`, so every rule has zero expected return.

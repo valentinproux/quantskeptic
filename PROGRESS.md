@@ -14,6 +14,23 @@ Template:
 
 ---
 
+## 2026-12-05 ~night UTC — M5.2 Random signal strategies — done
+- What: `random_signal_strategies(asset_returns, n_strategies, min_window=2, max_window=100,
+  cost_bps=0.0, seed=None)` in `data/synthetic.py` (MA crossovers on the compounded price,
+  window pairs without replacement, run through `vectorized_backtest`); exported at
+  `quantskeptic.data` and top level; METHODS §13 paragraph + D19. 21 new tests.
+- Validation: hand-computed crossover (windows 2/3, with and without costs); closed form on
+  a constant +1 % market (0 until `slow`, then exactly 1 %); with all 10 pairs of windows
+  2..6 the columns are exactly the 10 strategies of an independent pandas `rolling`
+  reference; no look-ahead (returns after `t` replaced, 4 cut points); zero-mean market:
+  t-statistic of the average return over 40 IID markets |t| < 4; costs only lower returns.
+  Line coverage 100 % (`trace`). 1 000 strategies × 2 000 periods in 0.03 s.
+- Notes: same sandbox limits as M4.4. Self-review: my uniqueness assertion was wrong —
+  distinct window pairs can trade identically (80/100 unique columns on T = 250) → removed
+  and documented in the docstring/D19 (relevant for PBO ties, which use average ranks);
+  fixed a wrong pair count (C(8, 2) = 28) in the invalid-input test.
+- Next: M5.3 (mining-noise experiment).
+
 ## 2026-12-05 ~night UTC — M5.1 Vectorized backtester — done
 - What: new module `backtest/vectorized.py` with `vectorized_backtest(positions,
   asset_returns, cost_bps=0.0)` → frozen `BacktestResult(gross_returns, net_returns,

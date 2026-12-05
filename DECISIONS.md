@@ -269,3 +269,21 @@ dates.
 Alternatives considered: keeping `backtest` and not re-exporting it at the top level
 (breaks the API convention enforced by `tests/test_api.py`); charging costs in the next period
 with the lagged position; aligning pandas inputs automatically (hidden NaN handling).
+
+### D19 — `random_signal_strategies` design (2026-12-05, agent)
+Decision: `random_signal_strategies(asset_returns, n_strategies, min_window=2,
+max_window=100, cost_bps=0.0, seed=None)` returns the `(T, N)` net returns of long/short
+moving-average crossovers on the asset's compounded price, window pairs drawn without
+replacement among all `fast < slow` pairs (so `N ≤ C(max_window − min_window + 1, 2)`,
+otherwise `ValueError`), each run through `vectorized_backtest` (lag and costs of D18). It
+returns only the matrix (the backlog contract); the windows are not exposed. Requires
+`max_window ≤ T` and returns `> −1`.
+Why: crossovers are the canonical "parameter search" of the overfitting literature and
+produce realistic, correlated trials, unlike `noise_strategies`; drawing without replacement
+avoids duplicated configurations by construction (equal columns can still occur when
+neighbouring windows trade identically on a short sample — tested and documented); routing
+through the backtester guarantees the same no-look-ahead convention as the rest of M5;
+`max_window ≤ T` prevents columns that never trade.
+Alternatives considered: returning a dataclass with the windows (useful for audits; can be
+added later without breaking the matrix output via a new function); MAs of log prices
+(same signs only for `fast = 1`); long-only rules.

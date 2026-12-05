@@ -8,6 +8,7 @@ from quantskeptic.data import (
     ar1_returns,
     gaussian_returns,
     noise_strategies,
+    random_signal_strategies,
     skewed_returns,
     student_t_returns,
 )
@@ -61,6 +62,7 @@ __all__ = [
     "noise_strategies",
     "probabilistic_sharpe_ratio",
     "probability_of_backtest_overfitting",
+    "random_signal_strategies",
     "sharpe_ratio",
     "sharpe_std_error",
     "sharpe_to_tstat",

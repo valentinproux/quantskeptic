@@ -128,9 +128,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   P&L).
   (Done; named `vectorized_backtest` to avoid shadowing the sub-package, costs charged in
   the trade period, `w[−1] = 0` — D18.)
-- [ ] **M5.2** `data/synthetic.py`: `random_signal_strategies(asset_returns, n_strategies,
+- [x] **M5.2** `data/synthetic.py`: `random_signal_strategies(asset_returns, n_strategies,
   seed)` — e.g. moving-average crossovers with random windows — returning a (T, N) matrix
   of strategy returns. size: S. deps: M5.1.
+  (Done; long/short MA crossovers, window pairs without replacement — D19.)
 - [ ] **M5.3** Experiment `experiments/mining_noise.py`: generate pure-noise markets, search
   over N ∈ {1, 10, 100, 1000} strategies, report best in-sample Sharpe vs. DSR vs. PBO, and
   out-of-sample Sharpe. Writes `experiments/results/mining_noise.md` and two PNG figures.

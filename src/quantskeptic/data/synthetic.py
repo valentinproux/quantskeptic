@@ -8,12 +8,14 @@ import numpy as np
 import numpy.typing as npt
 from scipy import signal
 
-from quantskeptic._validation import SeedLike, check_seed
+from quantskeptic._validation import ReturnsLike, SeedLike, as_returns_array, check_seed
+from quantskeptic.backtest.vectorized import vectorized_backtest
 
 __all__ = [
     "ar1_returns",
     "gaussian_returns",
     "noise_strategies",
+    "random_signal_strategies",
     "skewed_returns",
     "student_t_returns",
 ]
@@ -306,3 +308,117 @@ def skewed_returns(
     rng = check_seed(seed)
     is_jump = rng.random(int(n_obs)) < jump_prob
     return base_mean + jump * is_jump + component_vol * rng.standard_normal(int(n_obs))
+
+
+def random_signal_strategies(
+    asset_returns: ReturnsLike,
+    n_strategies: int,
+    min_window: int = 2,
+    max_window: int = 100,
+    cost_bps: float = 0.0,
+    seed: SeedLike = None,
+) -> npt.NDArray[np.float64]:
+    """Simulate the returns of random moving-average crossover strategies on one asset.
+
+    The typical search space of a strategy-mining exercise: each column is a long/short
+    crossover rule with its own pair of windows ``fast < slow``, drawn without replacement
+    among all pairs with ``min_window <= fast < slow <= max_window``. On the price path
+    ``P[t] = prod_{u <= t} (1 + r[u])``, the position decided at the end of period ``t`` is
+
+    ``w[t] = sign(MA_fast(P)[t] - MA_slow(P)[t])``  (``0`` while ``t < slow - 1``)
+
+    where ``MA_n(P)[t]`` is the mean of ``P[t - n + 1], ..., P[t]``. The positions are run
+    through :func:`~quantskeptic.backtest.vectorized_backtest` (one-period lag, so no
+    look-ahead, and ``cost_bps`` per unit of turnover). On a market without predictability
+    (e.g. :func:`gaussian_returns` with zero mean) every column is a no-skill strategy, but
+    the columns are correlated, unlike :func:`noise_strategies`; neighbouring window pairs
+    can even trade identically on a short sample, giving equal columns.
+
+    Parameters
+    ----------
+    asset_returns : array-like of shape (n_obs,)
+        Simple per-period returns of the traded asset, all ``> -1``.
+    n_strategies : int
+        Number of strategies (columns), between 1 and the number of window pairs
+        ``C(max_window - min_window + 1, 2)``.
+    min_window : int, default 2
+        Smallest moving-average window (>= 1; a window of 1 is the price itself).
+    max_window : int, default 100
+        Largest moving-average window, ``> min_window`` and ``<= n_obs``.
+    cost_bps : float, default 0.0
+        Transaction cost per unit of turnover, in basis points.
+    seed : int, numpy.random.Generator or None
+        Source of randomness for the choice of the window pairs.
+
+    Returns
+    -------
+    numpy.ndarray of shape (n_obs, n_strategies)
+        Net per-period returns of each strategy (gross returns when ``cost_bps = 0``).
+
+    Raises
+    ------
+    ValueError
+        If ``asset_returns`` is not 1-D, has NaN/inf or values ``<= -1``; the windows are
+        not integers with ``1 <= min_window < max_window <= n_obs``; ``n_strategies`` is not
+        an integer in ``[1, C(max_window - min_window + 1, 2)]``; or ``cost_bps`` is invalid.
+
+    References
+    ----------
+    Bailey, D. H., Borwein, J., López de Prado, M. & Zhu, Q. J. (2014). Pseudo-Mathematics
+    and Financial Charlatanism: The Effects of Backtest Overfitting on Out-of-Sample
+    Performance. Notices of the American Mathematical Society 61(5), 458-471 (searching
+    over the parameters of a simple trading rule on random data).
+
+    Examples
+    --------
+    >>> market = gaussian_returns(500, vol=0.01, seed=0)
+    >>> strategies = random_signal_strategies(market, n_strategies=50, seed=1)
+    >>> strategies.shape
+    (500, 50)
+
+    """
+    returns = as_returns_array(asset_returns, min_obs=2)
+    n_obs = returns.shape[0]
+    if np.any(returns <= -1.0):
+        raise ValueError("asset_returns must all be > -1 (a price cannot drop to 0 or below).")
+    for name, value in (("min_window", min_window), ("max_window", max_window)):
+        if isinstance(value, bool) or not isinstance(value, int | np.integer):
+            raise ValueError(f"{name} must be an integer, got {value!r}.")
+    if not 1 <= min_window < max_window <= n_obs:
+        raise ValueError(
+            "windows must satisfy 1 <= min_window < max_window <= n_obs, got "
+            f"min_window={min_window}, max_window={max_window}, n_obs={n_obs}."
+        )
+    n_pairs = math.comb(max_window - min_window + 1, 2)
+    if (
+        isinstance(n_strategies, bool)
+        or not isinstance(n_strategies, int | np.integer)
+        or not 1 <= n_strategies <= n_pairs
+    ):
+        raise ValueError(
+            f"n_strategies must be an integer in [1, {n_pairs}] (the number of window pairs "
+            f"for windows {min_window}..{max_window}), got {n_strategies!r}."
+        )
+    rng = check_seed(seed)
+    # Pairs in lexicographic order of (fast, slow); a draw without replacement keeps every
+    # column a distinct configuration.
+    fast_all, slow_all = np.triu_indices(max_window - min_window + 1, k=1)
+    chosen = rng.choice(n_pairs, size=int(n_strategies), replace=False)
+    fast = fast_all[chosen] + min_window
+    slow = slow_all[chosen] + min_window
+
+    prices = np.cumprod(1.0 + returns)
+    moving_averages: dict[int, npt.NDArray[np.float64]] = {}
+    for window in np.union1d(fast, slow).tolist():
+        ma = np.full(n_obs, np.nan)
+        # Direct mean of each window (no running-sum drift): ma[t] uses P[t - w + 1 .. t].
+        ma[window - 1 :] = np.lib.stride_tricks.sliding_window_view(prices, window).mean(axis=1)
+        moving_averages[window] = ma
+
+    out = np.empty((n_obs, int(n_strategies)))
+    for j, (f, s) in enumerate(zip(fast.tolist(), slow.tolist(), strict=True)):
+        positions = np.zeros(n_obs)
+        # Both averages exist from t = slow - 1 on (fast < slow); flat before.
+        positions[s - 1 :] = np.sign(moving_averages[f][s - 1 :] - moving_averages[s][s - 1 :])
+        out[:, j] = vectorized_backtest(positions, returns, cost_bps=cost_bps).net_returns
+    return out
