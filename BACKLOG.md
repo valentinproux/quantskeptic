@@ -172,8 +172,9 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   table, figure, interpretation), numbers copied from `experiments/results/*.md`.
   size: M. deps: M6.2a.
   (Done; tables cross-checked by script against the three result files.)
-- [ ] **M6.2c** Report sections "Limitations and discussion", "Conclusion", reference
+- [x] **M6.2c** Report sections "Limitations and discussion", "Conclusion", reference
   list; final read-through for consistency and length (6–10 pages). size: M. deps: M6.2b.
+  (Done; ≈ 3 800 words, 15 references, linked from the README.)
 - [ ] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation
   (NaN, inf, empty, wrong shapes). size: M. deps: M1–M4.
 - [ ] **M6.4** Release checklist for v0.1.0 in `docs/RELEASE.md` (version bump, changelog,

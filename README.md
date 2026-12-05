@@ -184,7 +184,8 @@ Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
 | [CV leakage](experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
 
 Short runnable walkthroughs of each module are in [`examples/`](examples/)
-(`python examples/deflated_sharpe.py`, `purged_cv_sklearn.py`, `pbo.py`).
+(`python examples/deflated_sharpe.py`, `purged_cv_sklearn.py`, `pbo.py`). The methods and
+the three studies are written up in the [technical report](docs/report/report.md).
 
 ## Design principles
 

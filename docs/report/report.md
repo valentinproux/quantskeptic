@@ -1,6 +1,7 @@
 # quantskeptic: tested implementations of backtest-overfitting diagnostics
 
-_Technical report — draft. Sections 4–5 are written in task M6.2c._
+_Technical report, December 2026. Reproduce every number with the scripts in
+`experiments/`._
 
 **Abstract.** Searching over many strategy configurations on one historical sample makes
 the best backtest look skilful even when no configuration has an edge, and
@@ -17,8 +18,8 @@ they behave as claimed.
 1. [The problem](#1-the-problem)
 2. [Methods](#2-methods)
 3. [Monte Carlo validation](#3-monte-carlo-validation)
-4. Limitations and discussion _(M6.2c)_
-5. Conclusion and references _(M6.2c)_
+4. [Limitations and discussion](#4-limitations-and-discussion)
+5. [Conclusion](#5-conclusion) and [references](#references)
 
 ## 1. The problem
 
@@ -121,8 +122,7 @@ function takes the $(T, N)$ matrix of trial returns, selects the best column and
 $V$ by the sample variance of the column Sharpe ratios. Two properties of this
 construction matter in practice: treating correlated trials as independent overstates
 the effective $N$, and because $SR_0$ is the *expected* maximum, the DSR of a no-skill
-winner is centred near 0.5 rather than uniform — the test is conservative (§3 of this
-report).
+winner is centred near 0.5 rather than uniform — the test is conservative (section 3.2).
 
 ### 2.3 Multiple testing and the Sharpe haircut
 
@@ -308,10 +308,90 @@ on it being small.
 
 ## 4. Limitations and discussion
 
-_To be written in M6.2c._
+**Independent trials and the effective N.** The DSR and the multiple-testing corrections
+take the number of trials $N$ as given and treat the trials as independent. Real searches
+produce strongly correlated variants (section 3.1), so $N$ overstates the effective number
+of trials and the corrections are conservative; conversely, a researcher who reports fewer
+trials than were actually run makes them anti-conservative, and no statistic can detect
+it. Estimating an effective $N$ from the correlation matrix of the trials is planned
+(backlog M7.4).
 
-## 5. Conclusion and references
+**The DSR is a probability, not a p-value.** Its benchmark is the expected maximum of the
+null Sharpe ratios, so under the null it is centred near 0.5 and exceeds 0.95 far less
+often than 5 % of the time (section 3.2). It answers "is the winner better than the
+typical luckiest no-skill strategy?", which is the paper's intent; used as a 5 % test it
+has low power against small true edges.
 
-_To be written in M6.2c. References so far: Bailey & López de Prado (2012, 2014); Bailey,
-Borwein, López de Prado & Zhu (2017); Chan, Golub & LeVeque (1983); Harvey & Liu (2015);
-Harvey, Liu & Zhu (2016); Lo (2002); López de Prado (2018); Mertens (2002); Opdyke (2007)._
+**Serial correlation.** The PSR, the MinTRL and the DSR use the IID variance of the
+Sharpe ratio. Positive autocorrelation, common in returns of slow strategies or of
+smoothed (illiquid, marked-to-model) assets, inflates their false positive rate (8–10 %
+instead of 5 % for $\rho = 0.2$). The library offers Lo's annualization but not yet an
+autocorrelation-robust standard error; block-bootstrap intervals are planned (M7.2).
+
+**Multiple-testing haircut.** Without the p-values of the other tests, the haircut uses
+the most conservative adjusted p-value instead of the Harvey, Liu & Zhu simulation of the
+paper. It never understates the haircut but can be much harsher than the published
+numbers for BH and BHY (DECISIONS D9, open question Q1).
+
+**PBO in practice.** CSCV needs the full return matrix of every configuration tried,
+which is rarely kept, and assumes the blocks are exchangeable (no regime change between
+them). On a single market the PBO of a no-skill search is itself noisy: across the 50
+markets of section 3.1 its 5 %–95 % range was about 0.12–0.88 around a mean of 0.5. A single
+PBO value is evidence, not a verdict.
+
+**Purging depends on the label spans.** Purged CV removes leakage only if `t1` truly
+records when each label is known; a wrong span silently brings the leak back. The size of
+the embargo is a heuristic (1 % of the sample here). The leakage study uses a
+nearest-neighbour model and synthetic features designed to expose the leak; other models
+and real features leak by different amounts, but the direction of the bias is the same.
+
+**Scope of the experiments.** All studies use simulated data, by design: the truth is
+known, and the project does not depend on data vendors or network access. The backtester
+is deliberately minimal — proportional costs, rebalancing to target every period, no
+financing, slippage or capacity — and is meant for these experiments, not for production
+strategy evaluation.
+
+## 5. Conclusion
+
+On pure noise, a search over 1 000 trading rules produces a winner with an annualized
+in-sample Sharpe ratio near 1 and a naive significance test that calls it real two times
+out of three; the Deflated Sharpe Ratio rejects every such winner, and the Probability of
+Backtest Overfitting sits at its no-information value of 0.5. On unpredictable labels,
+shuffled cross-validation reports 73 % accuracy where the truth is 50 %; purged schemes
+report 50 %. The Probabilistic Sharpe Ratio keeps its nominal size under fat tails and
+skewness but not under autocorrelation. These results are what the papers predict; the
+contribution of quantskeptic is to make them reproducible from small, typed, tested
+functions whose every convention is written down (`docs/METHODS.md`, `DECISIONS.md`) and
+whose behaviour has been measured rather than assumed.
+
+## References
+
+- Bailey, D. H. & López de Prado, M. (2012). The Sharpe Ratio Efficient Frontier.
+  *Journal of Risk* 15(2).
+- Bailey, D. H. & López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting for
+  Selection Bias, Backtest Overfitting and Non-Normality. *Journal of Portfolio Management*
+  40(5).
+- Bailey, D. H., Borwein, J., López de Prado, M. & Zhu, Q. J. (2017). The Probability of
+  Backtest Overfitting. *Journal of Computational Finance* 20(4).
+- Benjamini, Y. & Hochberg, Y. (1995). Controlling the False Discovery Rate: A Practical
+  and Powerful Approach to Multiple Testing. *Journal of the Royal Statistical Society,
+  Series B* 57(1).
+- Benjamini, Y. & Yekutieli, D. (2001). The Control of the False Discovery Rate in
+  Multiple Testing under Dependency. *Annals of Statistics* 29(4).
+- Chan, T. F., Golub, G. H. & LeVeque, R. J. (1983). Algorithms for Computing the Sample
+  Variance: Analysis and Recommendations. *The American Statistician* 37(3).
+- Harvey, C. R. & Liu, Y. (2015). Backtesting. *Journal of Portfolio Management* 42(1).
+- Harvey, C. R., Liu, Y. & Zhu, H. (2016). … and the Cross-Section of Expected Returns.
+  *Review of Financial Studies* 29(1).
+- Holm, S. (1979). A Simple Sequentially Rejective Multiple Test Procedure. *Scandinavian
+  Journal of Statistics* 6(2).
+- Lo, A. W. (2002). The Statistics of Sharpe Ratios. *Financial Analysts Journal* 58(4).
+- López de Prado, M. (2018). *Advances in Financial Machine Learning.* Wiley.
+- Mertens, E. (2002). Comments on Variance of the IID Estimator in Lo (2002). Working
+  paper, University of Basel.
+- Newcombe, R. G. (1998). Two-Sided Confidence Intervals for the Single Proportion:
+  Comparison of Seven Methods. *Statistics in Medicine* 17(8).
+- Opdyke, J. D. (2007). Comparing Sharpe Ratios: So Where Are the p-Values? *Journal of
+  Asset Management* 8(5).
+- Wilson, E. B. (1927). Probable Inference, the Law of Succession, and Statistical
+  Inference. *Journal of the American Statistical Association* 22(158).

@@ -14,6 +14,19 @@ Template:
 
 ---
 
+## 2026-12-05 UTC (session 2, on maintainer request) — M6.2c Report discussion and references — done
+- What: `docs/report/report.md` §4 limitations (independent trials, DSR as probability,
+  serial correlation, haircut bound, PBO in practice, label spans, synthetic scope), §5
+  conclusion, 15 references; header and contents finalized; README link. ≈ 3 800 words.
+- Validation: every number in §4–§5 traced to `experiments/results/*.md` (66 %, 0.727,
+  8–10 %, PBO 5–95 % range 0.12–0.88); references checked against the docstrings and
+  METHODS (no page numbers, as elsewhere in the repo).
+- Notes: done on the maintainer's live request. Self-review: I first wrote the PBO range as
+  "0.15 to 0.85" from memory → replaced with the table's 5 %–95 % bounds; fixed a dangling
+  "§3 of this report" cross-reference.
+- Next: M6.3 (hypothesis fuzzing pass) — needs `hypothesis`, not installable in this
+  sandbox (no network); otherwise M6.4 (release checklist).
+
 ## 2026-12-05 UTC (session 2, on maintainer request) — M6.2b Report Monte Carlo section — done
 - What: `docs/report/report.md` §3 "Monte Carlo validation": setup, table, figures and
   findings of the mining-noise, PSR/DSR calibration and CV-leakage studies.
