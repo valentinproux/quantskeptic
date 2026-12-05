@@ -23,7 +23,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
-| 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1) |
+| 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
 
 ---
 
@@ -267,3 +267,10 @@ for a window pair `fast < slow` drawn without replacement among
 `w[t] = sign(MA_fast(P)[t] − MA_slow(P)[t])` for `t ≥ slow − 1` (0 before; exact ties give 0),
 with `MA_n(P)[t]` the mean of `P[t−n+1..t]`, then run through the backtest above. On an IID
 zero-mean market `w[t−1]` is independent of `r[t]`, so every rule has zero expected return.
+
+Mining-noise experiment (M5.3, `experiments/mining_noise.py`, D20): on each IID zero-mean
+Gaussian market, 1 000 such rules (windows 2..100) are backtested; the first `max_window − 1`
+rows (warm-up) are dropped, the next 1 000 are in sample and the last 500 out of sample. For
+N ∈ {1, 10, 100, 1000} the best IS rule among the first N columns is selected; reported:
+annualized (`√252`, §1) IS and OOS Sharpe ratios, PSR against 0 (§4), DSR with N columns as
+independent trials (§7), PBO on the IS matrix with S = 16 (§8, N ≥ 2).

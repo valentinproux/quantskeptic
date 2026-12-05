@@ -59,6 +59,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   max_window=100, cost_bps=0.0, seed=None)`: returns of randomly parametrized long/short
   moving-average crossover rules on one asset, a realistic search space for
   overfitting experiments.
+- Experiment `experiments/mining_noise.py` (results in `experiments/results/mining_noise.md`
+  and two figures): on pure-noise markets, the best in-sample Sharpe ratio of a search over
+  N ∈ {1, 10, 100, 1000} moving-average rules grows with N while its out-of-sample Sharpe
+  ratio stays ≈ 0; the naive PSR flags up to 66 % of these winners, the DSR none; PBO ≈ 0.5.
 
 ### Changed
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and

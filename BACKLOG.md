@@ -132,10 +132,12 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   seed)` — e.g. moving-average crossovers with random windows — returning a (T, N) matrix
   of strategy returns. size: S. deps: M5.1.
   (Done; long/short MA crossovers, window pairs without replacement — D19.)
-- [ ] **M5.3** Experiment `experiments/mining_noise.py`: generate pure-noise markets, search
+- [x] **M5.3** Experiment `experiments/mining_noise.py`: generate pure-noise markets, search
   over N ∈ {1, 10, 100, 1000} strategies, report best in-sample Sharpe vs. DSR vs. PBO, and
   out-of-sample Sharpe. Writes `experiments/results/mining_noise.md` and two PNG figures.
   Runs < 2 min on CPU. size: M. deps: M1.6, M4.1, M5.2. Uses matplotlib (plot extra).
+  (Done; 50 markets, nested search spaces, PBO on the IS block, ≈ 90 s; tested from
+  `tests/experiments/` — D20.)
 - [ ] **M5.4** Experiment `experiments/dsr_calibration.py`: Monte Carlo study of PSR/DSR
   calibration under Gaussian vs. fat-tailed vs. autocorrelated returns (false positive
   rate at 5 % level). Results table in markdown. size: M. deps: M1.6, M1.4.

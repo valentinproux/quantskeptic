@@ -14,6 +14,25 @@ Template:
 
 ---
 
+## 2026-12-05 ~night UTC (session 2) — M5.3 Mining-noise experiment — done
+- What: `experiments/mining_noise.py` (`MiningNoiseConfig`, `run`, `summarize`, `plot`,
+  `main`, `--quick`); published run in `experiments/results/mining_noise.md` +
+  `mining_noise_sharpe.png` + `mining_noise_diagnostics.png`; METHODS §13 paragraph, D20,
+  CHANGELOG. New `tests/experiments/test_mining_noise.py` (11 tests, script loaded by path).
+- Validation: one market recomputed independently with the library calls (argmax, PSR, DSR,
+  PBO); nested-search invariant (best IS Sharpe non-decreasing in N), DSR = PSR at N = 1;
+  seeds per market independent of the number of markets. Results (50 markets): best IS
+  annualized SR 0.53 → 0.99 for N = 10 → 1000, OOS ≈ 0 (−0.09..0.02), naive PSR > 0.95 in
+  4 % (N = 1, ≈ α as expected) → 66 % (N = 1000), DSR > 0.95 in 0 % for N ≥ 10, PBO 0.48–0.53.
+  Runtime 82–88 s (< 2 min).
+- Notes: same sandbox limits as M4.4 (no network: local gate = ruff + format + mypy strict
+  `--ignore-missing-imports` + pytest/doctests with `PYTHONPATH=src`; GitHub API refuses the
+  repository, remote CI unchecked; `git push` works). Self-review: a hard-coded reading of
+  the table ("SR₀ exceeds the best IS Sharpe") was not guaranteed by the data → reworded;
+  "-0.00" printed for tiny negatives → fixed and tested; legend overlapped the boxes →
+  moved; removed `type: ignore` comments from the new tests.
+- Next: M5.4 (DSR calibration experiment).
+
 ## 2026-12-05 ~night UTC — M5.2 Random signal strategies — done
 - What: `random_signal_strategies(asset_returns, n_strategies, min_window=2, max_window=100,
   cost_bps=0.0, seed=None)` in `data/synthetic.py` (MA crossovers on the compounded price,

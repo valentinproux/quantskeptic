@@ -287,3 +287,23 @@ through the backtester guarantees the same no-look-ahead convention as the rest 
 Alternatives considered: returning a dataclass with the windows (useful for audits; can be
 added later without breaking the matrix output via a new function); MAs of log prices
 (same signs only for `fast = 1`); long-only rules.
+
+### D20 — Mining-noise experiment protocol (2026-12-05, agent)
+Decision: `experiments/mining_noise.py` simulates 50 IID Gaussian zero-mean markets (daily
+vol 1 %), backtests 1 000 random crossover rules (`random_signal_strategies`, windows 2..100,
+no costs) on each, drops the `max_window − 1` warm-up rows (every rule is flat there), uses
+the next 1 000 rows in sample and the last 500 out of sample, and for N ∈ {1, 10, 100, 1000}
+keeps the best IS Sharpe ratio among the **first N columns** (nested random search spaces,
+since pairs are drawn in random order). Reported per N: annualized best IS and OOS Sharpe
+ratios, naive PSR against 0, DSR (`deflated_sharpe_ratio_from_trials`, columns as independent
+trials), PBO (CSCV on the IS matrix, S = 16; undefined for N = 1) and the share of markets
+where PSR / DSR > 0.95. One `SeedSequence` child per market, so a market's result does not
+depend on how many markets are run. Runtime ≈ 90 s locally (< 2 min budget).
+Why: the warm-up rows would otherwise add zero returns that depend on the windows; nesting
+makes the N columns comparable market by market (the best IS Sharpe ratio is monotone in N);
+PBO is computed on the IS block only, as a researcher would without the OOS data. The
+experiment is tested from `tests/experiments/` by loading the script from its path (tiny
+configurations; an independent re-computation of one market with the library calls); this
+test directory has no `src/` counterpart because experiments are not part of the package.
+Alternatives considered: independent search spaces per N (noisier comparison); PBO on the
+full IS+OOS matrix (mixes the held-out period into the selection diagnostic).
