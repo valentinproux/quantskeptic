@@ -307,3 +307,22 @@ configurations; an independent re-computation of one market with the library cal
 test directory has no `src/` counterpart because experiments are not part of the package.
 Alternatives considered: independent search spaces per N (noisier comparison); PBO on the
 full IS+OOS matrix (mixes the held-out period into the selection diagnostic).
+
+### D21 — DSR calibration experiment protocol (2026-12-05, agent)
+Decision: `experiments/dsr_calibration.py` measures `P(PSR > 0.95)` of one zero-mean strategy
+(4 000 replications per cell) and `P(DSR > 0.95)` of the best of N ∈ {10, 100} (1 000
+replications) for T ∈ {250, 1000} under four null models: Gaussian, standardized Student-t
+(df = 5), skewed jump mixture (skewness −1, `jump_prob = 0.05`) and AR(1) (ρ = 0.2), all with
+vol 1 %. The N strategies of one DSR replication are N consecutive segments of one simulated
+path (for the AR(1), segments of a stationary path are stationary, and the dependence across
+a boundary, ρ^lag, is negligible). The PSR rows carry a large-T theoretical rate: α for IID
+returns, `1 − Φ(z_α √((1 − ρ)/(1 + ρ)))` for the AR(1) (Lo 2002 variance factor at SR = 0).
+Intervals are 95 % Wilson score intervals (informative at a rate of 0, unlike the normal
+approximation). One `SeedSequence` child per (model, T) cell.
+Why: the backlog asks for false positive rates at the 5 % level; at SR = 0 the PSR
+denominator is 1, so non-normality should not change the size while autocorrelation should,
+which gives two closed-form predictions to check (the Gaussian size is re-checked in the
+tests with 2 000 replications, and the AR(1) variance factor by Monte Carlo). The DSR has no
+closed-form size (D8), so its rows report the rate, the median and `P(DSR > 0.5)`.
+Alternatives considered: N independent `simulate` calls per replication (10–100× more
+generator calls for the same distribution); normal-approximation intervals (degenerate at 0).

@@ -138,9 +138,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   Runs < 2 min on CPU. size: M. deps: M1.6, M4.1, M5.2. Uses matplotlib (plot extra).
   (Done; 50 markets, nested search spaces, PBO on the IS block, ≈ 90 s; tested from
   `tests/experiments/` — D20.)
-- [ ] **M5.4** Experiment `experiments/dsr_calibration.py`: Monte Carlo study of PSR/DSR
+- [x] **M5.4** Experiment `experiments/dsr_calibration.py`: Monte Carlo study of PSR/DSR
   calibration under Gaussian vs. fat-tailed vs. autocorrelated returns (false positive
   rate at 5 % level). Results table in markdown. size: M. deps: M1.6, M1.4.
+  (Done; 4 null models × T ∈ {250, 1000}, PSR and DSR (N = 10, 100), Wilson intervals,
+  closed-form PSR size under AR(1) — D21.)
 - [ ] **M5.5** Experiment `experiments/cv_leakage.py`: CV estimate bias of KFold vs.
   PurgedKFold vs. CPCV vs. walk-forward on synthetic overlapping-label data. size: M.
   deps: M3.4, M3.5.

@@ -17,7 +17,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
-| 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6) |
+| 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6; calibration study M5.4) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
@@ -109,6 +109,13 @@ maximum is much smaller than `σ(SR̂)`, `P(DSR > 0.95)` is far below 5 % for N 
 N = 1 (DSR = PSR against 0) is `P(DSR > 0.95) ≈ 5 %`. Tests check: N = 1 calibrated at
 5 %; N = 100 rate ≤ 2 %, median ≈ 0.5, and the undeflated PSR of the best trial > 0.95 in
 most replications (the selection bias the DSR removes).
+
+Calibration study (M5.4, `experiments/dsr_calibration.py`, D21): rates of `PSR > 0.95`
+(N = 1) and `DSR > 0.95` (best of N ∈ {10, 100}) under zero-mean Gaussian, Student-t (df = 5),
+skewed (skewness −1) and AR(1) (ρ = 0.2) returns, T ∈ {250, 1000}. Large-T prediction for the
+PSR: at `SR = 0` its denominator is 1, so the size is α for any IID distribution, and
+`1 − Φ(z_α √((1 − ρ)/(1 + ρ)))` (≈ 9.0 % for ρ = 0.2, α = 5 %) for an AR(1), whose Sharpe
+ratio variance is `(1 + ρ)/(1 − ρ)` times the IID one (§2).
 
 ## 8. Probability of Backtest Overfitting (CSCV)
 

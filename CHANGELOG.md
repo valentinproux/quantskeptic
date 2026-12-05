@@ -63,6 +63,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   and two figures): on pure-noise markets, the best in-sample Sharpe ratio of a search over
   N ∈ {1, 10, 100, 1000} moving-average rules grows with N while its out-of-sample Sharpe
   ratio stays ≈ 0; the naive PSR flags up to 66 % of these winners, the DSR none; PBO ≈ 0.5.
+- Experiment `experiments/dsr_calibration.py` (results in
+  `experiments/results/dsr_calibration.md`): false positive rates of the PSR and of the DSR
+  under Gaussian, fat-tailed, skewed and AR(1) null returns. The PSR keeps its 5 % size under
+  IID non-normal returns but not under positive autocorrelation (≈ 9–10 % for ρ = 0.2); the
+  DSR of the best of 10 or 100 strategies exceeds 0.95 in well under 1 % of cases.
 
 ### Changed
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and

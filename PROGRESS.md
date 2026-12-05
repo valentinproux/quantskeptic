@@ -14,6 +14,23 @@ Template:
 
 ---
 
+## 2026-12-05 ~night UTC (session 2) — M5.4 DSR calibration experiment — done
+- What: `experiments/dsr_calibration.py` (`Scenario`, `CalibrationConfig`, `simulate`,
+  `expected_psr_rate`, `wilson_interval`, `run`, `summarize`, `main`); published table in
+  `experiments/results/dsr_calibration.md`; METHODS §7 paragraph, D21, CHANGELOG.
+  `tests/experiments/test_dsr_calibration.py` (10 tests).
+- Validation: Wilson interval against Newcombe (1998) Table I (0/10, 81/263); AR(1) Sharpe
+  variance factor (1 + ρ)/(1 − ρ) = 3 at ρ = 0.5 by Monte Carlo (±12 %, 4 SE); PSR size
+  Gaussian 5 % and AR(1) ρ = 0.5 17.1 % by Monte Carlo (2 000 reps). Results: PSR size
+  4.1–5.3 % under IID Gaussian / t(5) / skewed, 8.0–10.1 % under AR(1) ρ = 0.2 (theory
+  9.0 %); DSR > 0.95 in 0–0.4 % of cases for N = 10, 100, median ≈ 0.5. Runtime 73 s.
+- Notes: same sandbox limits as M5.3. Self-review: Gaussian PSR cells came out at 4.1–4.3 %
+  (CI excluding 5 % at T = 1000) → checked the library independently on 2 × 20 000 reps
+  (5.0 %, 5.4 %): sampling noise, documented in the report instead of re-seeding; the Wilson
+  upper bound at p = 1 was 0.99999… (test caught it) → clamped; normal-approximation
+  intervals were degenerate at 0 → switched to Wilson.
+- Next: M5.5 (CV leakage experiment).
+
 ## 2026-12-05 ~night UTC (session 2) — M5.3 Mining-noise experiment — done
 - What: `experiments/mining_noise.py` (`MiningNoiseConfig`, `run`, `summarize`, `plot`,
   `main`, `--quick`); published run in `experiments/results/mining_noise.md` +
