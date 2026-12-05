@@ -79,7 +79,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   haircut), `purged_cv_sklearn.py` (leakage-free CV and CPCV backtest paths) and `pbo.py`
   (vectorized backtester and PBO on a noise vs a momentum market).
 - Technical report draft `docs/report/report.md`: the problem and the methods with their
-  equations and references (Monte Carlo and discussion sections to follow).
+  equations and references, and the Monte Carlo validation section (mining noise,
+  PSR/DSR calibration, CV leakage); discussion section to follow.
 
 ### Changed
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and

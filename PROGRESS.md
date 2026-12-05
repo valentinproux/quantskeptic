@@ -14,6 +14,16 @@ Template:
 
 ---
 
+## 2026-12-05 UTC (session 2, on maintainer request) — M6.2b Report Monte Carlo section — done
+- What: `docs/report/report.md` §3 "Monte Carlo validation": setup, table, figures and
+  findings of the mining-noise, PSR/DSR calibration and CV-leakage studies.
+- Validation: every number of the three report tables parsed and compared by script with
+  `experiments/results/*.md` (all equal); DSR median range 0.47–0.53 checked by hand.
+- Notes: done on the maintainer's live request. Self-review: a sentence said SR₀ "largely
+  offsets" the correlation of the trials — SR₀ is in fact above the realized best Sharpe
+  ratio at every N ≥ 100 → restated with the numbers and the consequence (conservative DSR).
+- Next: M6.2c (limitations, conclusion, references).
+
 ## 2026-12-05 UTC (session 2, on maintainer request) — M6.2 split + M6.2a Report methods — done
 - What: M6.2 (size L) split into M6.2a (intro + methods), M6.2b (Monte Carlo section),
   M6.2c (limitations, conclusion, references), M6.2 marked `[-]`. New

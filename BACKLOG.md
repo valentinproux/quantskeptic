@@ -168,9 +168,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   size: M. deps: M5.3–M5.5. Accept: every equation matches METHODS.md symbol by symbol
   (units, `T − 1`, non-excess kurtosis); every method cites its paper.
   (Done; `docs/report/report.md` §1–§2, sections 3–5 are placeholders.)
-- [ ] **M6.2b** Report section "Monte Carlo validation": the three experiments (setup,
+- [x] **M6.2b** Report section "Monte Carlo validation": the three experiments (setup,
   table, figure, interpretation), numbers copied from `experiments/results/*.md`.
   size: M. deps: M6.2a.
+  (Done; tables cross-checked by script against the three result files.)
 - [ ] **M6.2c** Report sections "Limitations and discussion", "Conclusion", reference
   list; final read-through for consistency and length (6–10 pages). size: M. deps: M6.2b.
 - [ ] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation

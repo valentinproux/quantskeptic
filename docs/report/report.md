@@ -1,6 +1,6 @@
 # quantskeptic: tested implementations of backtest-overfitting diagnostics
 
-_Technical report — draft. Sections 3–5 are written in tasks M6.2b and M6.2c._
+_Technical report — draft. Sections 4–5 are written in task M6.2c._
 
 **Abstract.** Searching over many strategy configurations on one historical sample makes
 the best backtest look skilful even when no configuration has an edge, and
@@ -16,7 +16,7 @@ they behave as claimed.
 
 1. [The problem](#1-the-problem)
 2. [Methods](#2-methods)
-3. Monte Carlo validation _(M6.2b)_
+3. [Monte Carlo validation](#3-monte-carlo-validation)
 4. Limitations and discussion _(M6.2c)_
 5. Conclusion and references _(M6.2c)_
 
@@ -200,8 +200,111 @@ without replacement. On an IID zero-mean market every such rule has a true Sharp
 
 ## 3. Monte Carlo validation
 
-_To be written in M6.2b: mining noise, PSR/DSR calibration, CV leakage
-(`experiments/results/`)._
+Every function has unit tests against closed forms or published values (for example the
+DSR example of Bailey & López de Prado 2014, $DSR \approx 0.9004$). This section reports
+three larger studies whose purpose is different: to show what the tools do on a realistic
+search, and how far their nominal behaviour survives non-Gaussian and autocorrelated
+data. Each study is a script in `experiments/` with a fixed seed; the tables below are
+copied from its generated report in `experiments/results/`.
+
+### 3.1 Mining noise
+
+**Setup** (`experiments/mining_noise.py`). 50 independent markets of IID Gaussian
+returns with zero mean and 1 % daily volatility. On each, 1 000 moving-average crossover
+rules with random windows between 2 and 100 days are backtested (no costs); after a
+99-day warm-up, 1 000 days are in sample and the next 500 out of sample. For
+$N \in \{1, 10, 100, 1000\}$ the best IS rule among the first $N$ is selected (nested
+search spaces). Every rule has a true Sharpe ratio of 0.
+
+| N | best IS Sharpe (ann.) | $SR_0$ (ann.) | OOS Sharpe (ann.) | naive PSR > 0.95 | DSR > 0.95 | mean PBO |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | −0.05 | 0.00 | −0.04 | 4 % | 4 % | — |
+| 10 | 0.53 | 0.55 | 0.00 | 20 % | 0 % | 0.48 |
+| 100 | 0.78 | 0.87 | 0.02 | 46 % | 0 % | 0.53 |
+| 1000 | 0.99 | 1.12 | −0.09 | 66 % | 0 % | 0.52 |
+
+![Best in-sample and out-of-sample Sharpe ratio against the number of rules searched](../../experiments/results/mining_noise_sharpe.png)
+
+**Findings.** The best in-sample Sharpe ratio grows with the size of the search, from 0
+to about 1.0 per year for 1 000 rules, while the same rule earns nothing out of sample.
+A PSR against 0 — the test a researcher would run on "the" strategy — declares the
+winner significant in 66 % of the markets at $N = 1000$; for $N = 1$, where there is no
+search, it is correctly calibrated (4 % at the 5 % level). The DSR declares no winner
+significant for any $N \ge 10$. $SR_0$ assumes independent trials, while the crossover
+rules on one market are strongly correlated; it still lands close to, and slightly above,
+the realized best Sharpe ratio (0.87 vs 0.78 at $N = 100$, 1.12 vs 0.99 at $N = 1000$):
+the smaller cross-sectional variance $V$ of correlated trials partly offsets the
+overstated $N$, and the remainder makes the DSR conservative. The PBO of the search is about 0.5, as expected when the IS ranking
+carries no information about the OOS ranking.
+
+![Naive PSR, DSR and PBO against the number of rules searched](../../experiments/results/mining_noise_diagnostics.png)
+
+### 3.2 Calibration of the PSR and the DSR
+
+**Setup** (`experiments/dsr_calibration.py`). Strategies with a true Sharpe ratio of 0
+under four return models with 1 % volatility: Gaussian; standardized Student-t with 5
+degrees of freedom (excess kurtosis 6); a two-Gaussian jump mixture with skewness −1; and
+a Gaussian AR(1) with $\rho = 0.2$. For $T \in \{250, 1000\}$ we record how often
+$PSR(0) > 0.95$ for one strategy (4 000 replications) and $DSR > 0.95$ for the best of
+$N \in \{10, 100\}$ strategies (1 000 replications). Intervals are 95 % Wilson score
+intervals.
+
+The PSR has a closed-form prediction. At $SR = 0$ its denominator is 1, so under IID
+returns its size is $\alpha$ whatever the distribution. Under an AR(1) the variance of
+$\widehat{SR}$ is $(1+\rho)/(1-\rho)$ times the IID one, so the false positive rate
+becomes $1 - \Phi(z_\alpha\sqrt{(1-\rho)/(1+\rho)}) \approx 9.0\,\%$ for $\rho = 0.2$.
+
+| returns | T | PSR > 0.95 (N = 1) | theory | DSR > 0.95, N = 10 | DSR > 0.95, N = 100 |
+|---|---:|---:|---:|---:|---:|
+| Gaussian | 250 | 4.3 % [3.7, 5.0] | 5.0 % | 0.1 % | 0.1 % |
+| Gaussian | 1000 | 4.1 % [3.5, 4.8] | 5.0 % | 0.0 % | 0.1 % |
+| Student-t, df = 5 | 250 | 5.3 % [4.6, 6.0] | 5.0 % | 0.0 % | 0.0 % |
+| Student-t, df = 5 | 1000 | 5.0 % [4.4, 5.7] | 5.0 % | 0.2 % | 0.1 % |
+| Skewed, skewness −1 | 250 | 5.0 % [4.3, 5.7] | 5.0 % | 0.4 % | 0.1 % |
+| Skewed, skewness −1 | 1000 | 4.7 % [4.1, 5.4] | 5.0 % | 0.0 % | 0.1 % |
+| AR(1), ρ = 0.2 | 250 | 8.0 % [7.2, 8.9] | 9.0 % | 0.2 % | 0.3 % |
+| AR(1), ρ = 0.2 | 1000 | 10.1 % [9.2, 11.0] | 9.0 % | 0.3 % | 0.3 % |
+
+**Findings.** Under IID returns the PSR has its nominal size, including with fat tails
+and negative skewness, as the theory predicts. The two Gaussian cells sit slightly below
+5 %; an independent check with 2 × 20 000 replications gives 5.0 % and 5.4 %, so we read
+them as sampling noise (one or two of 24 cell-wise 95 % intervals missing the truth is
+expected). Under positive autocorrelation the PSR is anti-conservative — 8–10 % instead of
+5 %, in line with the 9.0 % prediction — because it uses the IID variance of the Sharpe
+ratio; returns should be tested at a sampling frequency where they are close to
+uncorrelated, or the Sharpe ratio adjusted first (§2.1). The DSR exceeds 0.95 in at most
+0.4 % of the no-skill searches under every model: its median is close to 0.5 (0.47–0.53),
+so as a test at the 5 % level it is very conservative. This is a property of the
+construction — the benchmark $SR_0$ is the *expected* maximum, and the best of $N$ null
+Sharpe ratios is concentrated around it — not of the implementation (DECISIONS D8).
+
+### 3.3 Leakage in cross-validation
+
+**Setup** (`experiments/cv_leakage.py`). 100 replications of $T = 2\,000$ observations
+with three AR(1) features ($\rho = 0.99$) and labels equal to the sign of the sum of the
+next $H$ returns of an *independent* white noise, so the true accuracy of any model is
+exactly 0.50. A 1-nearest-neighbour classifier, which exploits temporal neighbours most
+directly, is scored by six CV schemes on the same data sets.
+
+| CV scheme | H = 1 | H = 5 | H = 20 |
+|---|---:|---:|---:|
+| KFold(5), shuffled | 0.500 | 0.632 | 0.727 |
+| KFold(5), contiguous | 0.501 | 0.501 | 0.502 |
+| PurgedKFold(5), embargo 1 % | 0.501 | 0.500 | 0.499 |
+| CombinatorialPurgedCV(6, 2), embargo 1 % | 0.502 | 0.499 | 0.502 |
+| WalkForwardSplit(5), not purged | 0.501 | 0.497 | 0.502 |
+| WalkForwardSplit(5), purged | 0.502 | 0.498 | 0.497 |
+
+Mean CV accuracy; standard errors 0.001–0.003.
+
+**Findings.** Without overlapping labels ($H = 1$) every scheme is unbiased: persistent
+features alone do not leak. With overlap, shuffled K-fold overstates the accuracy of a
+model with no skill by 0.13 ($H = 5$) and 0.23 ($H = 20$), enough to make noise look like
+a strong signal. Purged K-fold, CPCV and purged walk-forward are unbiased. Contiguous
+K-fold and unpurged walk-forward leak only across the few fold boundaries; at this fold
+size (400 observations) the effect is within the standard error. The leak grows with $H$
+relative to the fold size, and purging removes it by construction rather than by relying
+on it being small.
 
 ## 4. Limitations and discussion
 
