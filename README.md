@@ -183,6 +183,9 @@ Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
 | [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew and autocorrelation? | PSR size ≈ 5 % under IID returns, ≈ 9–10 % under AR(1) ρ = 0.2; DSR conservative |
 | [CV leakage](experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
 
+Short runnable walkthroughs of each module are in [`examples/`](examples/)
+(`python examples/deflated_sharpe.py`, `purged_cv_sklearn.py`, `pbo.py`).
+
 ## Design principles
 
 1. **Correctness first** — every statistic has known-value, property and calibration tests.

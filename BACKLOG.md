@@ -154,9 +154,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M6 — Documentation and release readiness
 
-- [ ] **M6.1** `examples/`: one short runnable script per module (`examples/deflated_sharpe.py`,
+- [x] **M6.1** `examples/`: one short runnable script per module (`examples/deflated_sharpe.py`,
   `examples/purged_cv_sklearn.py`, `examples/pbo.py`). Each < 80 lines, no network. size: M.
   deps: M5.
+  (Done; 47–58 lines each, PSR/DSR/haircut/MinTRL, CV + CPCV paths, backtester + PBO on a
+  noise vs momentum market; smoke-tested from `tests/examples/`.)
 - [ ] **M6.2** `docs/report/report.md`: technical report (≈ 6–10 pages in markdown):
   problem, methods (with equations), the three Monte Carlo studies, limitations,
   references. size: L (split into: outline + methods; experiments section; discussion).

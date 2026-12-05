@@ -14,6 +14,20 @@ Template:
 
 ---
 
+## 2026-12-05 UTC (session 2, on maintainer request) — M6.1 Examples — done
+- What: `examples/deflated_sharpe.py` (best of 100 noise variants vs one skilled strategy:
+  same SR ≈ 1.4 and PSR ≈ 0.99, DSR 0.48 vs —, BHY haircut, MinTRL), `purged_cv_sklearn.py`
+  (shuffled KFold 0.75 vs purged schemes ≈ 0.5, 5 CPCV paths), `pbo.py` (toy backtest; PBO
+  0.62 on an IID market vs 0.18 on an AR(1) ρ = 0.2 market built from the same shocks).
+  `tests/examples/test_examples.py` runs each script and checks its key numbers. README link.
+- Validation: scripts run in < 2 s each; toy backtest numbers match the hand computation of
+  METHODS §13 (turnover 0,1,0,2,1; net 0, −0.001, 0.02, −0.012, −0.031).
+- Notes: sandbox limits as before; done on the maintainer's live request. Self-review: the
+  first PBO example used ρ = 0.1, windows up to 100 and the same seed — both markets gave
+  PBO ≈ 0.87, demonstrating nothing → windows 2..30 and ρ = 0.2 (seed 1 kept, not searched);
+  added a comment that the OOS-on-IS slope is negative in both markets by construction.
+- Next: M6.2 (technical report; size L → first split it into M tasks).
+
 ## 2026-12-05 UTC (session 2, on maintainer request) — M5.6 README "Why quantskeptic" — done
 - What: README "Why quantskeptic" section (mining-noise figure and headline numbers),
   quickstarts "Leakage-free cross-validation" and "Backtest overfitting", "Experiments" table
