@@ -159,10 +159,19 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   deps: M5.
   (Done; 47–58 lines each, PSR/DSR/haircut/MinTRL, CV + CPCV paths, backtester + PBO on a
   noise vs momentum market; smoke-tested from `tests/examples/`.)
-- [ ] **M6.2** `docs/report/report.md`: technical report (≈ 6–10 pages in markdown):
+- [-] **M6.2** `docs/report/report.md`: technical report (≈ 6–10 pages in markdown):
   problem, methods (with equations), the three Monte Carlo studies, limitations,
   references. size: L (split into: outline + methods; experiments section; discussion).
-  deps: M5.3–M5.5.
+  deps: M5.3–M5.5. (Split into M6.2a–M6.2c below, 2026-12-05.)
+- [ ] **M6.2a** Report outline, introduction (the problem) and methods section with the
+  equations of METHODS §1–§13, each with its reference; placeholders for later sections.
+  size: M. deps: M5.3–M5.5. Accept: every equation matches METHODS.md symbol by symbol
+  (units, `T − 1`, non-excess kurtosis); every method cites its paper.
+- [ ] **M6.2b** Report section "Monte Carlo validation": the three experiments (setup,
+  table, figure, interpretation), numbers copied from `experiments/results/*.md`.
+  size: M. deps: M6.2a.
+- [ ] **M6.2c** Report sections "Limitations and discussion", "Conclusion", reference
+  list; final read-through for consistency and length (6–10 pages). size: M. deps: M6.2b.
 - [ ] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation
   (NaN, inf, empty, wrong shapes). size: M. deps: M1–M4.
 - [ ] **M6.4** Release checklist for v0.1.0 in `docs/RELEASE.md` (version bump, changelog,
