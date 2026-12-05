@@ -326,3 +326,22 @@ tests with 2 000 replications, and the AR(1) variance factor by Monte Carlo). Th
 closed-form size (D8), so its rows report the rate, the median and `P(DSR > 0.5)`.
 Alternatives considered: N independent `simulate` calls per replication (10–100× more
 generator calls for the same distribution); normal-approximation intervals (degenerate at 0).
+
+### D22 — CV leakage experiment protocol (2026-12-05, agent)
+Decision: `experiments/cv_leakage.py` reuses the no-skill setting of `tests/cv/test_leakage.py`
+(M3.5) at three label horizons H ∈ {1, 5, 20}, 100 replications of T = 2 000, a
+1-nearest-neighbour classifier, and six CV schemes: shuffled and contiguous scikit-learn
+`KFold(5)`, `PurgedKFold(5)` and `CombinatorialPurgedCV(6, 2)` with a 1 % embargo, and
+`WalkForwardSplit(5)` without and with `t1`. Bias = mean CV accuracy − 0.5 (the true accuracy
+is known exactly); the report gives its standard error and the per-replication sd. Within a
+replication all schemes score the same data set (paired comparison). scikit-learn (optional
+`sklearn` extra) is imported inside the functions; the tests use `pytest.importorskip`.
+Why: H = 1 is the control (no overlap, so no scheme should be biased), H = 5 and 20 show
+the leakage growing with the overlap; contiguous K-fold and unpurged walk-forward isolate the
+boundary leak. Result: shuffled K-fold +0.13 (H = 5) and +0.23 (H = 20); every other scheme
+within ±0.003 — the boundary leak is real but not measurable at this fold size, which the
+report states instead of claiming a bias.
+Alternatives considered: several models (1-NN is the model that exploits temporal
+neighbours most directly; others would only dilute the demonstration within the runtime
+budget); a "true skill" scenario (would need a data-generating process with a known
+accuracy, left for the report M6.2 if useful).

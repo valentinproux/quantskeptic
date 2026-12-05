@@ -24,7 +24,7 @@ validated against closed forms, published values or Monte Carlo experiments.
 | Cross-validation | **Purged K-fold with embargo**, Combinatorial Purged CV with path reconstruction, walk-forward (scikit-learn compatible) | ✅ |
 | Overfitting | **Probability of Backtest Overfitting** (CSCV), performance degradation | ✅ |
 | Backtesting | Minimal vectorized backtester (one-period lag, turnover, proportional costs) | ✅ |
-| Experiments | "Mining noise", DSR calibration, CV leakage Monte Carlo studies | 🚧 |
+| Experiments | "Mining noise", DSR calibration, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
 
 See [`BACKLOG.md`](BACKLOG.md) for the roadmap and [`docs/METHODS.md`](docs/METHODS.md)
 for the mathematical specification of every method.

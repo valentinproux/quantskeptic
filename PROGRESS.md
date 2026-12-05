@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-05 ~night UTC (session 2) — M5.5 CV leakage experiment — done
+- What: `experiments/cv_leakage.py` (`LeakageConfig`, `default_splitters`, `no_skill_data`,
+  `run`, `summarize`, `main`); published table in `experiments/results/cv_leakage.md`;
+  METHODS §12 paragraph, D22, CHANGELOG, README experiments row ✅.
+  `tests/experiments/test_cv_leakage.py` (5 tests, `importorskip("sklearn")`).
+- Validation: labels recomputed with an explicit loop over the same random stream; one cell
+  recomputed with a direct `cross_val_score(PurgedKFold)`; reproducibility. Results (100
+  reps, T = 2 000): shuffled KFold bias +0.000 (H = 1), +0.132 (H = 5), +0.227 (H = 20, matches
+  the 0.729 of the M3.5 test study); all purged / contiguous / walk-forward schemes within
+  ±0.003 (SE 0.001–0.003). Runtime 42 s.
+- Notes: same sandbox limits as M5.3. Self-review: my draft reading claimed a "small but
+  positive" bias for contiguous K-fold and unpurged walk-forward; 100 replications show none
+  measurable → reworded (the leak is real but too small at this fold size), recorded in D22;
+  raised replications 30 → 100 (cheap) so that SEs are ≤ 0.003.
+- Next: M5.6 (README "Why quantskeptic" section with the mining-noise figure).
+
 ## 2026-12-05 ~night UTC (session 2) — M5.4 DSR calibration experiment — done
 - What: `experiments/dsr_calibration.py` (`Scenario`, `CalibrationConfig`, `simulate`,
   `expected_psr_rate`, `wilson_interval`, `run`, `summarize`, `main`); published table in

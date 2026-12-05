@@ -68,6 +68,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   under Gaussian, fat-tailed, skewed and AR(1) null returns. The PSR keeps its 5 % size under
   IID non-normal returns but not under positive autocorrelation (≈ 9–10 % for ρ = 0.2); the
   DSR of the best of 10 or 100 strategies exceeds 0.95 in well under 1 % of cases.
+- Experiment `experiments/cv_leakage.py` (results in `experiments/results/cv_leakage.md`):
+  bias of cross-validated accuracy on unpredictable overlapping labels — shuffled K-fold
+  overstates a no-skill model's accuracy by 0.13 (5-bar labels) to 0.23 (20-bar labels),
+  while purged K-fold, CPCV and walk-forward stay at 0.50.
 
 ### Changed
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and

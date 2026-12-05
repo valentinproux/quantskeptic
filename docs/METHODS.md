@@ -20,7 +20,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6; calibration study M5.4) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
-| 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1) |
+| 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1; leakage study M5.5) |
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 | 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
@@ -244,6 +244,13 @@ trains on `[0, s_k − gap)` (expanding) or `[s_k − gap − train_size, s_k �
 `train_size` default = the first fold's available length, and it may not exceed it), then
 purges spans overlapping the test span as in (10). No embargo: training data precede the
 test block.
+
+Leakage study (M5.5, `experiments/cv_leakage.py`, D22): 100 replications of T = 2 000
+observations with three AR(1) features (ρ = 0.99) and labels `y_t = 1{r_{t+1} + … + r_{t+H} > 0}`
+of an independent white noise `r` (true accuracy 0.5, label span `[t, t + H]`), H ∈ {1, 5, 20};
+1-nearest-neighbour model; mean `cross_val_score` accuracy of shuffled / contiguous `KFold(5)`,
+`PurgedKFold(5)` and `CombinatorialPurgedCV(6, 2)` (embargo 1 %), and `WalkForwardSplit(5)`
+without / with `t1`. Every scheme scores the same data sets within a replication.
 
 ## 13. Vectorized backtest
 
