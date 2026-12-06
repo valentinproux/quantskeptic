@@ -154,6 +154,30 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M6 — Documentation and release readiness
 
+- [ ] **R2026-49.1** PBO tie handling on rounded data. size: M. deps: M4.4.
+  The tie rule of D14 (first IS best, average OOS rank) only sees bit-identical floats:
+  on returns rounded to 0.001 (160 × 6, S = 8), built-in `"mean"` and the equivalent
+  callable disagree in 41 of 200 matrices, and both differ from an exact integer reference.
+  Accept: decide (DECISIONS) between documenting the limitation and a relative tolerance in
+  the argmax and ranking; test on grid-valued data against an exact reference; built-in and
+  callable metrics give the same PBO on that data.
+- [ ] **R2026-49.2** Bias-corrected vs plug-in moments in the Sharpe SE, PSR and MinTRL.
+  size: M. deps: M1.2. `_sharpe_moments` uses `bias=False` skewness/kurtosis, a choice
+  recorded nowhere; the corrected kurtosis can fall below `1 + skew²`, which is the only way
+  the "non-positive variance term" error fires (0.4 % of samples at T = 4, 0.8 % of t(3)
+  samples at T = 6; impossible with plug-in moments). Accept: Monte Carlo comparison of SE
+  accuracy and PSR size at small T for both estimators; decision in DECISIONS and METHODS
+  §3; if switching, hard-coded test values updated with a written justification.
+- [ ] **R2026-49.3** Experiment smoke runs must not overwrite published results. size: S.
+  deps: M5.5. `--quick` in the three `experiments/*.py` writes to `experiments/results/`,
+  whose `.md` and `.png` files are committed. Accept: `--quick` writes to a temporary
+  directory unless `--out-dir` is given; test that a quick run leaves `experiments/results/`
+  untouched.
+- [ ] **R2026-49.4** Independent check of the minimum track record length. size: S.
+  deps: M1.2. Every MinTRL test goes through the module's own PSR. Accept: Monte Carlo
+  test with known population moments (e.g. skewed or t returns, true SR > SR*): at
+  T = MinTRL computed from those moments, the share of samples with `SR̂ ≤ SR*` is ≈ α
+  (tolerance justified by the Monte Carlo SE), i.e. SR* lies z_α standard errors below SR.
 - [x] **M6.1** `examples/`: one short runnable script per module (`examples/deflated_sharpe.py`,
   `examples/purged_cv_sklearn.py`, `examples/pbo.py`). Each < 80 lines, no network. size: M.
   deps: M5.

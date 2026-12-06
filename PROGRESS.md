@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-06 UTC — Weekly retro 2026-W49 — done
+- What: audited the week's 30 commits (M1.1–M6.2c) with the 4b checklist; fixed four small
+  issues in separate commits: datetime-unit mismatch in CV label times (`fix(cv)`),
+  non-finite `sr_benchmark` / `annualize_sharpe` inputs (`fix(stats)`), input checks of
+  `gaussian_returns` / `noise_strategies` (`fix(data)`), degradation-slope wording and
+  report/README details (`docs`). New retro tasks R2026-49.1–4 at the top of M6.
+- Validation: each fix has tests that fail on the old code; brute-force references for
+  purging/CPCV/CSCV and a rerun of the mining-noise study reproduced the published numbers.
+- Notes: review in `reviews/2026-W49.md`. The repository moved to
+  `valentinproux/quantskeptic`; push works via redirect but the GitHub API (CI status) is
+  refused for both names → remote CI unchecked again. Sandbox lacks pandas-/scipy-stubs,
+  pytest-cov, hypothesis (no network): ran ruff, `mypy --ignore-missing-imports`, and
+  pytest + doctests (947 passed) without coverage.
+- Next: R2026-49.3, then R2026-49.4.
+
 ## 2026-12-05 UTC (session 2, on maintainer request) — M6.2c Report discussion and references — done
 - What: `docs/report/report.md` §4 limitations (independent trials, DSR as probability,
   serial correlation, haircut bound, PBO in practice, label spans, synthetic scope), §5
