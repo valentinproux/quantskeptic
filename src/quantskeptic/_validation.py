@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import TypeAlias
 
 import numpy as np
@@ -19,6 +20,7 @@ __all__ = [
     "SeedLike",
     "as_returns_array",
     "as_returns_matrix",
+    "check_finite_float",
     "check_seed",
 ]
 
@@ -119,3 +121,23 @@ def check_seed(seed: SeedLike) -> np.random.Generator:
     if seed is None or isinstance(seed, int | np.integer):
         return np.random.default_rng(seed)
     raise ValueError(f"seed must be an int, a numpy Generator or None, got {type(seed)!r}.")
+
+
+def check_finite_float(value: float, name: str) -> float:
+    """Return ``value`` as a finite ``float``; reject bools, NaN, infinities and non-numbers.
+
+    Examples
+    --------
+    >>> check_finite_float(2, "n_periods")
+    2.0
+
+    """
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a real number, got a bool.")
+    try:
+        x = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a real number, got {value!r}.") from exc
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {value!r}.")
+    return x

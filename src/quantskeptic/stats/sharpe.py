@@ -11,7 +11,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import stats
 
-from quantskeptic._validation import ReturnsLike, as_returns_array
+from quantskeptic._validation import ReturnsLike, as_returns_array, check_finite_float
 
 __all__ = [
     "annualize_sharpe",
@@ -105,9 +105,11 @@ def annualize_sharpe(sharpe: float, periods_per_year: float) -> float:
     True
 
     """
-    if not periods_per_year > 0:
+    sr = check_finite_float(sharpe, "sharpe")
+    q = check_finite_float(periods_per_year, "periods_per_year")
+    if not q > 0:
         raise ValueError(f"periods_per_year must be positive, got {periods_per_year}.")
-    return float(sharpe) * float(np.sqrt(periods_per_year))
+    return sr * math.sqrt(q)
 
 
 def _eta(q: int, rho: npt.ArrayLike) -> float:
@@ -262,9 +264,10 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     True
 
     """
+    benchmark = check_finite_float(sr_benchmark, "sr_benchmark")
     r = as_returns_array(returns, min_obs=3)
     sr, skew, kurt = _sharpe_moments(r)
-    return _psr_from_moments(sr, sr_benchmark, r.shape[0], skew, kurt)
+    return _psr_from_moments(sr, benchmark, r.shape[0], skew, kurt)
 
 
 def _psr_from_moments(
@@ -419,10 +422,11 @@ def minimum_track_record_length(
     """
     if not 0.0 < alpha < 1.0:
         raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+    benchmark = check_finite_float(sr_benchmark, "sr_benchmark")
     r = as_returns_array(returns, min_obs=3)
     sr, skew, kurt = _sharpe_moments(r)
     variance_term = _sharpe_variance_term(sr, skew, kurt)
-    if sr <= sr_benchmark:
+    if sr <= benchmark:
         return math.inf
     z_alpha = float(stats.norm.ppf(1.0 - alpha))
-    return 1.0 + variance_term * (z_alpha / (sr - sr_benchmark)) ** 2
+    return 1.0 + variance_term * (z_alpha / (sr - benchmark)) ** 2

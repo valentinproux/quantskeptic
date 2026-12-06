@@ -10,6 +10,8 @@ import numpy as np
 import numpy.typing as npt
 from scipy import special, stats
 
+from quantskeptic._validation import check_finite_float
+
 __all__ = [
     "HaircutSharpeResult",
     "adjust_pvalues",
@@ -150,8 +152,8 @@ def sharpe_to_tstat(sharpe_ratio: float, n_periods: float) -> float:
     3.3541
 
     """
-    sr = _finite_float(sharpe_ratio, "sharpe_ratio")
-    n = _finite_float(n_periods, "n_periods")
+    sr = check_finite_float(sharpe_ratio, "sharpe_ratio")
+    n = check_finite_float(n_periods, "n_periods")
     if n <= 0.0:
         raise ValueError(f"n_periods must be positive, got {n_periods!r}.")
     return sr * math.sqrt(n)
@@ -196,7 +198,7 @@ def tstat_to_pvalue(tstat: float, two_sided: bool = True) -> float:
     0.05
 
     """
-    t = _finite_float(tstat, "tstat")
+    t = check_finite_float(tstat, "tstat")
     if two_sided:
         return min(1.0, 2.0 * float(stats.norm.sf(abs(t))))
     return float(stats.norm.sf(t))
@@ -205,18 +207,6 @@ def tstat_to_pvalue(tstat: float, two_sided: bool = True) -> float:
 def _pvalue_to_tstat(pvalue: float) -> float:
     """Inverse of the two-sided :func:`tstat_to_pvalue` (non-negative t)."""
     return float(stats.norm.isf(pvalue / 2.0))
-
-
-def _finite_float(value: float, name: str) -> float:
-    if isinstance(value, bool):
-        raise ValueError(f"{name} must be a real number, got a bool.")
-    try:
-        x = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a real number, got {value!r}.") from exc
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}.")
-    return x
 
 
 @dataclass(frozen=True)
@@ -331,10 +321,10 @@ def haircut_sharpe(
     (0.000796, 0.3148, 0.5803)
 
     """
-    sr = _finite_float(sr_annual, "sr_annual")
+    sr = check_finite_float(sr_annual, "sr_annual")
     if sr <= 0.0:
         raise ValueError(f"sr_annual must be positive to define a haircut, got {sr_annual!r}.")
-    n_years = _finite_float(years, "years")
+    n_years = check_finite_float(years, "years")
     if n_years <= 0.0:
         raise ValueError(f"years must be positive, got {years!r}.")
     t = sr * math.sqrt(n_years)  # sharpe_to_tstat, Harvey & Liu (2015) footnote 21

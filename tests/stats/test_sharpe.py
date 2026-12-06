@@ -131,6 +131,27 @@ def test_annualize_sharpe_rejects_non_positive_periods(periods: float) -> None:
         annualize_sharpe(0.1, periods)
 
 
+@pytest.mark.parametrize(
+    ("sharpe", "periods", "match"),
+    [(math.nan, 252, "sharpe"), (0.1, math.inf, "periods_per_year"), (True, 252, "bool")],
+)
+def test_annualize_sharpe_rejects_non_finite_inputs(
+    sharpe: float, periods: float, match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        annualize_sharpe(sharpe, periods)
+
+
+@pytest.mark.parametrize("benchmark", [math.nan, math.inf, -math.inf])
+def test_psr_and_mintrl_reject_non_finite_benchmark(benchmark: float) -> None:
+    # A NaN benchmark used to return NaN, and -inf made MinTRL return 1 observation.
+    r = np.random.default_rng(0).normal(0.001, 0.01, 500)
+    with pytest.raises(ValueError, match="sr_benchmark"):
+        probabilistic_sharpe_ratio(r, benchmark)
+    with pytest.raises(ValueError, match="sr_benchmark"):
+        minimum_track_record_length(r, benchmark)
+
+
 # ---------------------------------------------------------------- annualize_sharpe_lo
 
 
