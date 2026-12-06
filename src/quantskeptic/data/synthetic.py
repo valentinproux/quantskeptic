@@ -60,10 +60,7 @@ def gaussian_returns(
     (5,)
 
     """
-    if n_obs < 1:
-        raise ValueError(f"n_obs must be >= 1, got {n_obs}.")
-    if vol < 0:
-        raise ValueError(f"vol must be non-negative, got {vol}.")
+    _check_n_obs_and_vol(n_obs, vol)
     rng = check_seed(seed)
     return rng.normal(loc=mean, scale=vol, size=n_obs)
 
@@ -103,10 +100,13 @@ def noise_strategies(
     (250, 10)
 
     """
-    if n_obs < 1 or n_strategies < 1:
-        raise ValueError(f"n_obs and n_strategies must be >= 1, got {n_obs} and {n_strategies}.")
-    if vol < 0:
-        raise ValueError(f"vol must be non-negative, got {vol}.")
+    _check_n_obs_and_vol(n_obs, vol)
+    if (
+        isinstance(n_strategies, bool)
+        or not isinstance(n_strategies, int | np.integer)
+        or n_strategies < 1
+    ):
+        raise ValueError(f"n_strategies must be an integer >= 1, got {n_strategies!r}.")
     rng = check_seed(seed)
     return rng.normal(loc=0.0, scale=vol, size=(n_obs, n_strategies))
 

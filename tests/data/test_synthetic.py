@@ -33,7 +33,9 @@ def test_gaussian_returns_is_reproducible() -> None:
     np.testing.assert_array_equal(gaussian_returns(10, seed=rng), gaussian_returns(10, seed=1))
 
 
-@pytest.mark.parametrize(("n_obs", "vol"), [(0, 0.01), (10, -0.01)])
+@pytest.mark.parametrize(
+    ("n_obs", "vol"), [(0, 0.01), (10, -0.01), (10, float("nan")), (2.5, 0.01), (True, 0.01)]
+)
 def test_gaussian_returns_rejects_invalid(n_obs: int, vol: float) -> None:
     with pytest.raises(ValueError, match="must be"):
         gaussian_returns(n_obs, vol=vol)
@@ -48,7 +50,15 @@ def test_noise_strategies_shape_and_independence() -> None:
 
 
 @pytest.mark.parametrize(
-    ("n_obs", "n_strategies", "vol"), [(0, 3, 0.01), (10, 0, 0.01), (10, 3, -1.0)]
+    ("n_obs", "n_strategies", "vol"),
+    [
+        (0, 3, 0.01),
+        (10, 0, 0.01),
+        (10, 3, -1.0),
+        (10, 3, float("nan")),
+        (10, 2.0, 0.01),
+        (10.0, 3, 0.01),
+    ],
 )
 def test_noise_strategies_rejects_invalid(n_obs: int, n_strategies: int, vol: float) -> None:
     with pytest.raises(ValueError, match="must be"):

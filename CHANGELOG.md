@@ -107,3 +107,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `probabilistic_sharpe_ratio` and `minimum_track_record_length` reject a NaN or infinite
   `sr_benchmark` (previously NaN, or a MinTRL of 1 for `-inf`); `annualize_sharpe` rejects
   a NaN Sharpe ratio and an infinite `periods_per_year`.
+- `gaussian_returns` and `noise_strategies` validate their inputs like the other
+  generators: a NaN `vol` or a non-integer `n_obs` / `n_strategies` raises `ValueError`
+  instead of returning NaNs or a NumPy `TypeError`.
