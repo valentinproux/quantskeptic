@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-07 UTC — R2026-49.1 PBO tie handling on rounded data — done
+- What: `probability_of_backtest_overfitting` treats scores within `1e-9 · max|score|` of an
+  IS/OOS set as tied (new helper `_select_and_rank`); D23, METHODS §8, docstring, CHANGELOG.
+- Validation: new exact-arithmetic CSCV reference (integer sums, Sharpe ranked by the
+  rational `sign(s) s²/(nq − s²)`) on 0.001-grid returns: built-in and callable mean and
+  Sharpe match it exactly on 25 matrices each (both tests fail on the old code); before the
+  fix 41/200 mismatches for the mean. Same PBO and no slowdown on continuous data.
+- Notes: remote CI unchecked (GitHub API refuses the renamed repo, no add_repo tool);
+  sandbox still lacks stubs/pytest-cov/hypothesis → ruff, `mypy --ignore-missing-imports`,
+  951 tests + doctests without coverage. Self-review: the first tie-count assertion tested
+  the wrong parity of `2(N+1)w` and the Sharpe case had too few ties at 160 × 6 → fixed the
+  parity, coarser grid (64 × 10) for Sharpe; added unit tests of the tolerance and of an
+  all-zero set.
+- Next: R2026-49.2.
+
 ## 2026-12-06 UTC — Weekly retro 2026-W49 — done
 - What: audited the week's 30 commits (M1.1–M6.2c) with the 4b checklist; fixed four small
   issues in separate commits: datetime-unit mismatch in CV label times (`fix(cv)`),

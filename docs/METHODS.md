@@ -143,6 +143,8 @@ Implementation details (M4.1, D14):
 - Custom metric (M4.3): a callable maps the `(rows, N)` IS or OOS block, rows in time order,
   to `N` finite scores (higher is better); it is called twice per combination on a copy.
 - Ties: `n*` is the first maximal column; the OOS rank is the average rank of tied values.
+  Two scores of one IS or OOS set tie when they differ by at most `10⁻⁹ · max|score|` of
+  that set (D23), so that ties of grid-valued returns survive rounding.
   `ω̄ ∈ [1/(N+1), N/(N+1)]`, so `λ` is always finite. `N ≥ 2` is required.
 - Validity: `S` even, `2 ≤ S ≤ T`, and each half must have at least 2 rows
   (`(S/2)·⌊T/S⌋ ≥ 2`).

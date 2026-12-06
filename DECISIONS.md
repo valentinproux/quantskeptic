@@ -345,3 +345,24 @@ Alternatives considered: several models (1-NN is the model that exploits tempora
 neighbours most directly; others would only dilute the demonstration within the runtime
 budget); a "true skill" scenario (would need a data-generating process with a known
 accuracy, left for the report M6.2 if useful).
+
+### D23 — Tie tolerance in the PBO selection and ranking (2026-12-07, agent, R2026-49.1)
+Decision: in `probability_of_backtest_overfitting`, two scores of the same IS or OOS set are
+tied when `|a − b| ≤ 10⁻⁹ · max|score|` over that set. `n*` is the first column within this
+tolerance of the IS maximum; the OOS rank counts values below `score(n*) − tol` and averages
+over values within `tol` (D14 otherwise unchanged).
+Why: with exact float comparison, ties of rounded returns were only seen when both sums
+happened to round identically. On returns on a 0.001 grid (160 × 6, S = 8), the built-in
+mean disagreed with an exact integer reference on 41 of 200 matrices and with the
+equivalent callable on 36; after the change, 0 of 200 (mean) and 0 of 100 (Sharpe). Rounding
+error of a per-set mean or Sharpe ratio is ~10⁻¹⁵ relative (pairwise summation), while
+distinct values on a 0.001 grid are ~10⁻³ apart relative to the set's scale, so 10⁻⁹ leaves
+six orders of margin on each side. On continuous data a spurious tie needs two scores
+within 10⁻⁹ relative, which changes a rank by ½ at most.
+Limitation: the scale is the largest |score| in the set, so if every score of a set is at
+rounding-noise level around 0 (e.g. all exact means 0) the noise is not recognized as a tie;
+a set of exactly-zero scores does tie. The tolerance is not exposed as a parameter.
+Alternatives considered: documenting the limitation only (built-in and callable metrics
+would keep giving different PBOs on the same data); an absolute tolerance (not unit-free for
+callable metrics); exact rational scores (only possible for the built-in metrics).
+

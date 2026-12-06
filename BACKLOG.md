@@ -154,13 +154,15 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M6 — Documentation and release readiness
 
-- [ ] **R2026-49.1** PBO tie handling on rounded data. size: M. deps: M4.4.
+- [x] **R2026-49.1** PBO tie handling on rounded data. size: M. deps: M4.4.
   The tie rule of D14 (first IS best, average OOS rank) only sees bit-identical floats:
   on returns rounded to 0.001 (160 × 6, S = 8), built-in `"mean"` and the equivalent
   callable disagree in 41 of 200 matrices, and both differ from an exact integer reference.
   Accept: decide (DECISIONS) between documenting the limitation and a relative tolerance in
   the argmax and ranking; test on grid-valued data against an exact reference; built-in and
   callable metrics give the same PBO on that data.
+  (Done; relative tie tolerance 1e-9 · max|score| per set, D23; exact integer reference test
+  for mean and Sharpe, 0 mismatches.)
 - [ ] **R2026-49.2** Bias-corrected vs plug-in moments in the Sharpe SE, PSR and MinTRL.
   size: M. deps: M1.2. `_sharpe_moments` uses `bias=False` skewness/kurtosis, a choice
   recorded nowhere; the corrected kurtosis can fall below `1 + skew²`, which is the only way

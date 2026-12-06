@@ -44,7 +44,7 @@ class PBOResult:
         of the selected configuration.
     relative_ranks : numpy.ndarray of shape (n_combinations,)
         ``w_c = rank / (N + 1)`` in ``(0, 1)``, ranks ``1..N`` ascending (average rank on
-        ties).
+        ties, scores within ``1e-9`` relative of each other counting as tied).
     selected : numpy.ndarray of shape (n_combinations,)
         Column index ``n*`` of the in-sample best configuration (first one on ties).
     is_performance : numpy.ndarray of shape (n_combinations,)
@@ -101,7 +101,9 @@ def probability_of_backtest_overfitting(
 
     When ``T`` is not a multiple of ``S`` the first ``T mod S`` rows (the oldest) are
     dropped. On ties, ``n*`` is the first best column and the OOS rank is the average
-    rank of the tied values.
+    rank of the tied values. Two scores of the same IS or OOS set are tied when they
+    differ by at most ``1e-9`` times the largest absolute score of that set, so that ties
+    of rounded (grid-valued) returns are not broken by floating-point rounding.
 
     Parameters
     ----------
@@ -192,11 +194,12 @@ def probability_of_backtest_overfitting(
     for rows, r_train, r_test in chunks:
         # Step 4: IS optimum (first maximum on ties) and its relative OOS rank, ranks 1..N
         # ascending, average rank on ties: (#values below) + (#equal incl. itself + 1) / 2.
-        best = np.argmax(r_train, axis=1)
+        # Scores closer than `_TIE_RTOL` times the largest |score| of the set count as tied
+        # (D23): sums of the same values in a different order differ by rounding, so on
+        # grid-valued returns bit equality misses most ties.
+        best, below, equal = _select_and_rank(r_train, r_test)
         picked = np.arange(best.shape[0])
         best_oos = r_test[picked, best]
-        below = np.count_nonzero(r_test < best_oos[:, None], axis=1)
-        equal = np.count_nonzero(r_test == best_oos[:, None], axis=1)
         w = (below + (equal + 1) / 2.0) / (n_configs + 1)
         # Step 5: logit; w is in [1/(N+1), N/(N+1)] so the logit is always finite.
         selected[rows] = best
@@ -346,6 +349,32 @@ def _check_n_blocks(n_blocks: int, n_obs: int) -> None:
             f"with {n_obs} observations and n_blocks={n_blocks}, each in-sample/out-of-sample "
             f"half has {half_rows} row(s); at least 2 are needed. Use fewer blocks."
         )
+
+
+#: Relative tolerance under which two scores of one IS or OOS set are tied, as a fraction of
+#: the largest |score| of that set (D23). Rounding of the per-set statistics is around
+#: 1e-15 relative; distinct values of grid-valued returns are about 1e-3 relative apart.
+_TIE_RTOL = 1e-9
+
+
+def _select_and_rank(
+    r_train: npt.NDArray[np.float64], r_test: npt.NDArray[np.float64]
+) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.intp], npt.NDArray[np.intp]]:
+    """IS optimum and OOS counts below / equal to it, ties within ``_TIE_RTOL``.
+
+    For each row (combination) returns the first column whose IS score is within the tie
+    tolerance of the row maximum, the number of OOS scores strictly below the OOS score of
+    that column (beyond the tolerance) and the number tied with it (itself included).
+    """
+    tol_train = _TIE_RTOL * np.abs(r_train).max(axis=1)
+    near_max = r_train >= (r_train.max(axis=1) - tol_train)[:, None]
+    best = np.argmax(near_max, axis=1)
+    best_oos = r_test[np.arange(best.shape[0]), best]
+    tol_test = (_TIE_RTOL * np.abs(r_test).max(axis=1))[:, None]
+    diff = r_test - best_oos[:, None]
+    below = np.count_nonzero(diff < -tol_test, axis=1)
+    equal = np.count_nonzero(np.abs(diff) <= tol_test, axis=1)
+    return best.astype(np.intp), below, equal
 
 
 #: Upper bound on the number of ``(combination, block, configuration)`` statistics gathered

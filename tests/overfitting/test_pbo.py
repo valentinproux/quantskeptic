@@ -4,6 +4,7 @@ import dataclasses
 import itertools
 import math
 from collections.abc import Callable
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -348,6 +349,95 @@ def test_ties_first_best_selected_and_average_oos_rank() -> None:
     res = probability_of_backtest_overfitting(m, n_blocks=4, metric="mean")
     assert np.all(res.selected == 0)
     np.testing.assert_allclose(res.relative_ranks, 3.5 / 5)  # ranks 3 and 4 tied -> 3.5
+
+
+def _exact_grid_pbo(ticks: np.ndarray, n_blocks: int, metric: PBOMetric) -> list[Fraction]:
+    """Relative ranks of CSCV computed in exact integer arithmetic (R2026-49.1).
+
+    ``ticks`` are integer returns in units of the grid step. Within one IS or OOS set all
+    columns have the same number of rows ``n``, so the mean ranks like the integer sum
+    ``s`` and the Sharpe ratio ``s / sqrt(n q - s^2)`` (``q`` = sum of squares) ranks like
+    the exact rational ``sign(s) s^2 / (n q - s^2)``. No floating point is involved, so
+    every tie is detected exactly; selection and ranks follow D14 (first IS best, average
+    OOS rank).
+    """
+    n_obs, n_cols = ticks.shape
+    size = n_obs // n_blocks
+    start = n_obs - size * n_blocks
+    blocks = [ticks[start + b * size : start + (b + 1) * size] for b in range(n_blocks)]
+
+    def keys(side: list[int]) -> list[Fraction]:
+        rows = np.concatenate([blocks[b] for b in side])
+        n = rows.shape[0]
+        out = []
+        for j in range(n_cols):
+            col = [int(v) for v in rows[:, j]]
+            s, q = sum(col), sum(v * v for v in col)
+            if metric == "mean":
+                out.append(Fraction(s))
+            else:
+                sign = (s > 0) - (s < 0)
+                out.append(sign * Fraction(s * s, n * q - s * s))
+        return out
+
+    ranks = []
+    for train in itertools.combinations(range(n_blocks), n_blocks // 2):
+        r_is = keys(list(train))
+        r_oos = keys([b for b in range(n_blocks) if b not in train])
+        best = max(range(n_cols), key=lambda j: (r_is[j], -j))
+        below = sum(v < r_oos[best] for v in r_oos)
+        equal = sum(v == r_oos[best] for v in r_oos)
+        ranks.append(Fraction(2 * below + equal + 1, 2 * (n_cols + 1)))
+    return ranks
+
+
+@pytest.mark.parametrize(
+    ("metric", "n_obs", "n_cols", "ticks_std"),
+    # Coarser grid for the Sharpe ratio: its ties need equal sums *and* sums of squares.
+    [("mean", 160, 6, 10.0), ("sharpe", 64, 10, 2.0)],
+)
+def test_grid_valued_returns_match_exact_integer_reference(
+    metric: PBOMetric, n_obs: int, n_cols: int, ticks_std: float
+) -> None:
+    # R2026-49.1: returns on a 0.001 grid tie often in rational arithmetic, but sums taken
+    # in a different order differ by rounding. Before the tie tolerance (D23), the built-in
+    # mean disagreed with this exact reference on 41 of 200 matrices of 160 x 6. The
+    # relative ranks are k / (2 (N + 1)), so they must match the exact values to rounding.
+    rng = np.random.default_rng(2026)
+    callables: dict[str, Callable[[np.ndarray], np.ndarray]] = {
+        "mean": lambda r: r.mean(axis=0),
+        "sharpe": lambda r: r.mean(axis=0) / r.std(axis=0, ddof=1),
+    }
+    n_even_ties = 0
+    for _ in range(25):
+        ticks = np.rint(rng.normal(0.0, ticks_std, (n_obs, n_cols))).astype(np.int64)
+        exact = np.array([float(w) for w in _exact_grid_pbo(ticks, 8, metric)])
+        # 2 (N + 1) w = 2 below + equal + 1 is odd when an even number of OOS scores tie.
+        n_even_ties += int(np.count_nonzero(np.rint(exact * 2 * (n_cols + 1)) % 2 == 1))
+        builtin = probability_of_backtest_overfitting(ticks * 0.001, 8, metric)
+        custom = probability_of_backtest_overfitting(ticks * 0.001, 8, callables[metric])
+        np.testing.assert_allclose(builtin.relative_ranks, exact, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(custom.relative_ranks, exact, rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(builtin.selected, custom.selected)
+        assert builtin.pbo == custom.pbo == float(np.mean(exact <= 0.5))
+    assert n_even_ties >= 5  # the data does exercise OOS ties
+
+
+def test_tie_tolerance_is_relative_to_the_largest_score() -> None:
+    # Scores within 1e-9 x max|score| of each other tie; a gap of 1e-6 relative does not.
+    r_train = np.array([[1.0, 1.0 + 1e-12, 0.5], [1.0, 1.0 + 1e-6, 0.5]])
+    r_test = np.array([[2e-3, 2e-3 * (1 - 1e-12), -1e-3], [2e-3, 2e-3 * (1 - 1e-6), -1e-3]])
+    best, below, equal = pbo_module._select_and_rank(r_train, r_test)
+    np.testing.assert_array_equal(best, [0, 1])  # first column within tolerance of the max
+    np.testing.assert_array_equal(below, [1, 1])
+    np.testing.assert_array_equal(equal, [2, 1])
+
+
+def test_tie_tolerance_handles_all_zero_scores() -> None:
+    # A set where every score is exactly 0 has scale 0: all columns tie (n* = first).
+    zeros = np.zeros((1, 4))
+    best, below, equal = pbo_module._select_and_rank(zeros, zeros)
+    assert (int(best[0]), int(below[0]), int(equal[0])) == (0, 0, 4)
 
 
 def test_dataframe_input_equals_array_input() -> None:

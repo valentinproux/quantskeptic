@@ -100,6 +100,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   PSR check; README AR(1) PSR size 8–10 %.
 
 ### Fixed
+- `probability_of_backtest_overfitting`: scores within `1e-9 · max|score|` of each other
+  now tie in the in-sample selection and the out-of-sample rank, so built-in and callable
+  metrics give the same PBO on rounded (grid-valued) returns.
 - `sharpe_ratio` (and every function built on it) now rejects constant series whose value
   is not exactly representable, e.g. `[0.01] * 20`, instead of returning ~1e15: volatility
   below `1000 * eps * max|r|` is treated as zero.
