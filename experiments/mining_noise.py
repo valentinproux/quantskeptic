@@ -15,7 +15,7 @@ rules for ``N`` in {1, 10, 100, 1000}, and report
 Run from the repository root::
 
     python experiments/mining_noise.py            # full study, about a minute
-    python experiments/mining_noise.py --quick    # smoke run
+    python experiments/mining_noise.py --quick    # smoke run, to a temporary directory
 
 It writes ``experiments/results/mining_noise.md`` and two figures,
 ``mining_noise_sharpe.png`` and ``mining_noise_diagnostics.png``. Conventions are those of
@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import tempfile
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -285,19 +286,35 @@ def plot(results: MiningNoiseResults, out_dir: Path) -> list[Path]:
     return paths
 
 
+def _output_dir(out_dir: Path | None, quick: bool) -> Path:
+    """``--out-dir`` if given; else a new temporary directory for ``--quick`` smoke runs, so
+    that they never overwrite the published results; else ``RESULTS_DIR``."""
+    if out_dir is not None:
+        return out_dir
+    if quick:
+        return Path(tempfile.mkdtemp(prefix="mining_noise-"))
+    return RESULTS_DIR
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--quick", action="store_true", help="small smoke run (5 markets)")
-    parser.add_argument("--out-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="output directory (default: experiments/results/, or a temporary one with --quick)",
+    )
     args = parser.parse_args(argv)
     config = MiningNoiseConfig(n_markets=5) if args.quick else MiningNoiseConfig()
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = _output_dir(args.out_dir, args.quick)
+    out_dir.mkdir(parents=True, exist_ok=True)
     start = time.perf_counter()
     results = run(config)
     elapsed = time.perf_counter() - start
-    report = args.out_dir / "mining_noise.md"
+    report = out_dir / "mining_noise.md"
     report.write_text(summarize(results, elapsed), encoding="utf-8")
-    figures = plot(results, args.out_dir)
+    figures = plot(results, out_dir)
     for path in (report, *figures):
         print(f"wrote {path}")
 

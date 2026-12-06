@@ -172,11 +172,12 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   §3; if switching, hard-coded test values updated with a written justification.
   (Done; kept bias-corrected moments — PSR size closer to nominal in all 30 Monte Carlo
   cells — D24, METHODS §3, docstrings, clearer error; no numerical change.)
-- [ ] **R2026-49.3** Experiment smoke runs must not overwrite published results. size: S.
+- [x] **R2026-49.3** Experiment smoke runs must not overwrite published results. size: S.
   deps: M5.5. `--quick` in the three `experiments/*.py` writes to `experiments/results/`,
   whose `.md` and `.png` files are committed. Accept: `--quick` writes to a temporary
   directory unless `--out-dir` is given; test that a quick run leaves `experiments/results/`
   untouched.
+  (Done; `_output_dir` in the three scripts, `--out-dir` default `None`; one test per script.)
 - [ ] **R2026-49.4** Independent check of the minimum track record length. size: S.
   deps: M1.2. Every MinTRL test goes through the module's own PSR. Accept: Monte Carlo
   test with known population moments (e.g. skewed or t returns, true SR > SR*): at

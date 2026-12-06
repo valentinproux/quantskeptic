@@ -11,6 +11,7 @@ import functools
 import importlib.util
 import math
 import sys
+import tempfile
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -160,3 +161,30 @@ def test_plot_and_main_write_outputs(
 )
 def test_format_number(mining: ModuleType, value: float, expected: str) -> None:
     assert mining._fmt(value) == expected
+
+
+def test_quick_run_without_out_dir_leaves_results_untouched(
+    mining: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # R2026-49.3: a smoke run must not overwrite the committed results. RESULTS_DIR is
+    # redirected to a stand-in holding a "published" report, and temporary directories
+    # are created under tmp_path, so the test never writes outside it.
+    pytest.importorskip("matplotlib")
+    tiny = functools.partial(
+        mining.MiningNoiseConfig, n_values=(1, 5), n_is=120, n_oos=60, max_window=10, n_blocks=4
+    )
+    monkeypatch.setattr(mining, "MiningNoiseConfig", tiny)
+    published = tmp_path / "results"
+    published.mkdir()
+    (published / "mining_noise.md").write_text("published", encoding="utf-8")
+    monkeypatch.setattr(mining, "RESULTS_DIR", published)
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    mining.main(["--quick"])
+    assert [p.name for p in published.iterdir()] == ["mining_noise.md"]
+    assert (published / "mining_noise.md").read_text(encoding="utf-8") == "published"
+    (written,) = (tmp_path / "tmp").glob("mining_noise-*/mining_noise.md")
+    assert written.read_text(encoding="utf-8").startswith("# Mining noise")
+    # A full run still defaults to RESULTS_DIR; an explicit --out-dir always wins.
+    assert mining._output_dir(None, False) == published
+    assert mining._output_dir(tmp_path, True) == tmp_path

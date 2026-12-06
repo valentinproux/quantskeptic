@@ -14,6 +14,20 @@ Template:
 
 ---
 
+## 2026-12-07 UTC — R2026-49.3 Quick experiment runs keep published results — done
+- What: `experiments/{mining_noise,cv_leakage,dsr_calibration}.py`: `--out-dir` defaults to
+  `None`; `_output_dir` picks `--out-dir`, else a new `tempfile.mkdtemp` for `--quick`, else
+  `experiments/results/`. Docstrings and `--help` say so.
+- Validation: one test per script runs `main(["--quick"])` with `RESULTS_DIR` redirected to a
+  stand-in holding a "published" report and temp dirs under `tmp_path`: the stand-in is
+  unchanged and the report lands in the temp dir; the three tests fail on the old scripts.
+  Full local gate: 956 tests + doctests (same sandbox limits as above, CI unchecked).
+- Notes: Self-review: my first scripted import insertion dropped the `from ...` import lines
+  (caught by ruff F821) → re-inserted against the committed import blocks; tests redirect
+  `RESULTS_DIR` rather than writing near the real results (ARCHITECTURE: tests stay in
+  `tmp_path`). The three `_output_dir` copies are deliberate: the scripts are standalone.
+- Next: R2026-49.4.
+
 ## 2026-12-07 UTC — R2026-49.2 Bias-corrected vs plug-in Sharpe moments — done
 - What: decision D24 keeps the bias-corrected skewness/kurtosis; METHODS §3, docstrings of
   PSR / SE / MinTRL / DSR state it; the non-positive-variance error now names its cause.

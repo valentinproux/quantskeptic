@@ -10,6 +10,7 @@ import functools
 import importlib.util
 import math
 import sys
+import tempfile
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -149,3 +150,29 @@ def test_main_writes_report(
     cal.main(["--quick", "--out-dir", str(tmp_path)])
     text = (tmp_path / "dsr_calibration.md").read_text(encoding="utf-8")
     assert text.startswith("# DSR calibration")
+
+
+def test_quick_run_without_out_dir_leaves_results_untouched(
+    cal: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # R2026-49.3: a smoke run must not overwrite the committed results. RESULTS_DIR is
+    # redirected to a stand-in holding a "published" report, and temporary directories
+    # are created under tmp_path, so the test never writes outside it.
+    tiny = functools.partial(
+        cal.CalibrationConfig, n_obs_values=(40,), n_trials_values=(3,), seed=1
+    )
+    monkeypatch.setattr(cal, "CalibrationConfig", tiny)
+    published = tmp_path / "results"
+    published.mkdir()
+    (published / "dsr_calibration.md").write_text("published", encoding="utf-8")
+    monkeypatch.setattr(cal, "RESULTS_DIR", published)
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    cal.main(["--quick"])
+    assert [p.name for p in published.iterdir()] == ["dsr_calibration.md"]
+    assert (published / "dsr_calibration.md").read_text(encoding="utf-8") == "published"
+    (written,) = (tmp_path / "tmp").glob("dsr_calibration-*/dsr_calibration.md")
+    assert written.read_text(encoding="utf-8").startswith("# DSR calibration")
+    # A full run still defaults to RESULTS_DIR; an explicit --out-dir always wins.
+    assert cal._output_dir(None, False) == published
+    assert cal._output_dir(tmp_path, True) == tmp_path

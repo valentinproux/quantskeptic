@@ -16,7 +16,7 @@ variance ``(1 + rho) / (1 - rho)`` times larger than the IID formula assumes (Lo
 Run from the repository root::
 
     python experiments/dsr_calibration.py           # full study, about a minute
-    python experiments/dsr_calibration.py --quick   # smoke run
+    python experiments/dsr_calibration.py --quick   # smoke run, to a temporary directory
 
 It writes ``experiments/results/dsr_calibration.md``. Conventions are those of
 ``docs/METHODS.md`` (§2, §4, §6, §7).
@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import tempfile
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -241,17 +242,33 @@ def summarize(
     return "\n".join(lines) + "\n"
 
 
+def _output_dir(out_dir: Path | None, quick: bool) -> Path:
+    """``--out-dir`` if given; else a new temporary directory for ``--quick`` smoke runs, so
+    that they never overwrite the published results; else ``RESULTS_DIR``."""
+    if out_dir is not None:
+        return out_dir
+    if quick:
+        return Path(tempfile.mkdtemp(prefix="dsr_calibration-"))
+    return RESULTS_DIR
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--quick", action="store_true", help="small smoke run")
-    parser.add_argument("--out-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="output directory (default: experiments/results/, or a temporary one with --quick)",
+    )
     args = parser.parse_args(argv)
     config = CalibrationConfig(n_reps_psr=400, n_reps_dsr=50) if args.quick else CalibrationConfig()
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = _output_dir(args.out_dir, args.quick)
+    out_dir.mkdir(parents=True, exist_ok=True)
     start = time.perf_counter()
     rows = run(config)
     elapsed = time.perf_counter() - start
-    report = args.out_dir / "dsr_calibration.md"
+    report = out_dir / "dsr_calibration.md"
     report.write_text(summarize(rows, config, elapsed), encoding="utf-8")
     print(f"wrote {report}")
 

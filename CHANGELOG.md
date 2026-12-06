@@ -103,6 +103,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   PSR check; README AR(1) PSR size 8–10 %.
 
 ### Fixed
+- Experiments: `--quick` smoke runs write to a new temporary directory unless `--out-dir`
+  is given, so they no longer overwrite the published `experiments/results/`.
 - `probability_of_backtest_overfitting`: scores within `1e-9 · max|score|` of each other
   now tie in the in-sample selection and the out-of-sample rank, so built-in and callable
   metrics give the same PBO on rounded (grid-valued) returns.

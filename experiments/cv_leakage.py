@@ -16,7 +16,7 @@ is scored with
 Run from the repository root (needs the ``sklearn`` extra)::
 
     python experiments/cv_leakage.py            # full study, under a minute
-    python experiments/cv_leakage.py --quick    # smoke run
+    python experiments/cv_leakage.py --quick    # smoke run, to a temporary directory
 
 It writes ``experiments/results/cv_leakage.md``. Conventions: ``docs/METHODS.md`` §10-§12.
 """
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -185,17 +186,33 @@ def summarize(
     return "\n".join(lines) + "\n"
 
 
+def _output_dir(out_dir: Path | None, quick: bool) -> Path:
+    """``--out-dir`` if given; else a new temporary directory for ``--quick`` smoke runs, so
+    that they never overwrite the published results; else ``RESULTS_DIR``."""
+    if out_dir is not None:
+        return out_dir
+    if quick:
+        return Path(tempfile.mkdtemp(prefix="cv_leakage-"))
+    return RESULTS_DIR
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--quick", action="store_true", help="small smoke run (3 replications)")
-    parser.add_argument("--out-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="output directory (default: experiments/results/, or a temporary one with --quick)",
+    )
     args = parser.parse_args(argv)
     config = LeakageConfig(n_reps=3) if args.quick else LeakageConfig()
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = _output_dir(args.out_dir, args.quick)
+    out_dir.mkdir(parents=True, exist_ok=True)
     start = time.perf_counter()
     rows = run(config)
     elapsed = time.perf_counter() - start
-    report = args.out_dir / "cv_leakage.md"
+    report = out_dir / "cv_leakage.md"
     report.write_text(summarize(rows, config, elapsed), encoding="utf-8")
     print(f"wrote {report}")
 

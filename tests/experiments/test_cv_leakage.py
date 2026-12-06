@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import importlib.util
 import sys
+import tempfile
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -106,3 +107,27 @@ def test_main_writes_report(
     leak.main(["--quick", "--out-dir", str(tmp_path)])
     text = (tmp_path / "cv_leakage.md").read_text(encoding="utf-8")
     assert text.startswith("# CV leakage")
+
+
+def test_quick_run_without_out_dir_leaves_results_untouched(
+    leak: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # R2026-49.3: a smoke run must not overwrite the committed results. RESULTS_DIR is
+    # redirected to a stand-in holding a "published" report, and temporary directories
+    # are created under tmp_path, so the test never writes outside it.
+    tiny = functools.partial(leak.LeakageConfig, horizons=(3,), n_obs=200)
+    monkeypatch.setattr(leak, "LeakageConfig", tiny)
+    published = tmp_path / "results"
+    published.mkdir()
+    (published / "cv_leakage.md").write_text("published", encoding="utf-8")
+    monkeypatch.setattr(leak, "RESULTS_DIR", published)
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    leak.main(["--quick"])
+    assert [p.name for p in published.iterdir()] == ["cv_leakage.md"]
+    assert (published / "cv_leakage.md").read_text(encoding="utf-8") == "published"
+    (written,) = (tmp_path / "tmp").glob("cv_leakage-*/cv_leakage.md")
+    assert written.read_text(encoding="utf-8").startswith("# CV leakage")
+    # A full run still defaults to RESULTS_DIR; an explicit --out-dir always wins.
+    assert leak._output_dir(None, False) == published
+    assert leak._output_dir(tmp_path, True) == tmp_path
