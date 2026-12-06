@@ -100,3 +100,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `sharpe_ratio` (and every function built on it) now rejects constant series whose value
   is not exactly representable, e.g. `[0.01] * 20`, instead of returning ~1e15: volatility
   below `1000 * eps * max|r|` is treated as zero.
+- `PurgedKFold`, `WalkForwardSplit` and `CombinatorialPurgedCV` accept `t1` whose datetime
+  unit differs from its index (e.g. pandas 3 `date_range` in µs with ns label ends); they
+  previously rejected such inputs with a misleading error. Integer label times are compared
+  as int64 instead of float64, so large epoch-nanosecond integers are no longer merged.

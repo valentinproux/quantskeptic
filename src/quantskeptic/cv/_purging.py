@@ -31,10 +31,16 @@ def _label_times(t1: pd.Series | None, n_samples: int) -> tuple[npt.NDArray[Any]
         values = pd.DatetimeIndex(t1)
         if (index.tz is None) != (values.tz is None):
             raise ValueError("t1 values and index must be both timezone-aware or both naive.")
-        t0_arr, t1_arr = index.asi8, values.asi8
+        # asi8 is in each array's own unit (s, ms, us or ns; pandas 3 defaults to us), so
+        # both sides are converted to ns before their integers are compared.
+        t0_arr, t1_arr = index.as_unit("ns").asi8, values.as_unit("ns").asi8
     elif pd.api.types.is_numeric_dtype(index) and pd.api.types.is_numeric_dtype(t1):
-        t0_arr = index.to_numpy(dtype=np.float64)
-        t1_arr = t1.to_numpy(dtype=np.float64)
+        # Keep integers exact: float64 merges neighbouring int64 times above 2**53
+        # (e.g. epoch nanoseconds), which would purge spans that do not overlap.
+        both_int = pd.api.types.is_integer_dtype(index) and pd.api.types.is_integer_dtype(t1)
+        dtype = np.int64 if both_int else np.float64
+        t0_arr = index.to_numpy(dtype=dtype)
+        t1_arr = t1.to_numpy(dtype=dtype)
         if not (np.all(np.isfinite(t0_arr)) and np.all(np.isfinite(t1_arr))):
             raise ValueError("t1 and its index (t0) must be finite.")
     else:

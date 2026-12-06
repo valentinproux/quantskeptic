@@ -209,6 +209,29 @@ def test_irregular_datetime_spacing_uses_times_not_positions() -> None:
     assert splits[1] == ([0], [2, 3])  # 1 ends 2024-01-03, inside [2024-01-03, 2024-03-02]
 
 
+@pytest.mark.parametrize(("index_unit", "values_unit"), [("us", "ns"), ("s", "us"), ("us", "s")])
+def test_datetime_units_of_index_and_values_may_differ(index_unit: str, values_unit: str) -> None:
+    # pandas 3 date_range defaults to microseconds; label ends often come from ns arrays.
+    n = 30
+    t1_int = _random_spans(n, max_len=3, seed=5)
+    days = pd.date_range("2024-01-01", periods=n + 10, freq="D")
+    t1_dt = pd.Series(
+        days[t1_int.to_numpy()].as_unit(values_unit), index=days[:n].as_unit(index_unit)
+    )
+    expected = _as_lists(PurgedKFold(3, t1=t1_int, embargo=0.05), np.zeros(n))
+    assert _as_lists(PurgedKFold(3, t1=t1_dt, embargo=0.05), np.zeros(n)) == expected
+
+
+def test_large_integer_times_are_not_rounded() -> None:
+    # Epoch-nanosecond integers 100 ns apart: float64 (53-bit mantissa) would merge them.
+    n = 20
+    start = 1_700_000_000_000_000_000
+    t0 = start + 100 * np.arange(n, dtype=np.int64)
+    t1 = pd.Series(t0, index=t0)
+    expected = _as_lists(PurgedKFold(5), np.zeros(n))
+    assert _as_lists(PurgedKFold(5, t1=t1), np.zeros(n)) == expected
+
+
 def test_range_index_and_float_index() -> None:
     t1 = pd.Series(np.arange(10) + 1.5, index=pd.RangeIndex(10))
     t1f = pd.Series(np.arange(10) + 1.5, index=np.arange(10, dtype=float))
