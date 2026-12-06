@@ -31,8 +31,9 @@ strategy will be.
 **Selection bias.** The maximum of N noisy estimates is biased upwards. If N
 configurations with no edge each have an estimated Sharpe ratio $\widehat{SR}_n$ with
 standard deviation $\sigma$, the expected value of the best one is not 0 but grows like
-$\sigma\sqrt{2 \ln N}$ (about $2.5\,\sigma$ for $N = 100$). A significance test applied to the winner as if it were the
-only strategy tried (the "naive" PSR or t-test) ignores this and declares noise
+$\sigma\sqrt{2 \ln N}$; the exact expected maximum is about $2.5\,\sigma$ for $N = 100$
+(the asymptotic $\sqrt{2 \ln N}$ gives $3.0\,\sigma$). A significance test applied to the
+winner as if it were the only strategy tried (the "naive" PSR or t-test) ignores this and declares noise
 significant. Two families of corrections exist: deflating the winner's Sharpe ratio by the
 expected maximum under the null (Bailey & López de Prado 2014), and adjusting its p-value
 for the number of tests (Harvey & Liu 2015).
@@ -156,10 +157,12 @@ where the IS winner ranks at or below the OOS median. For exchangeable no-skill
 configurations it equals $\lfloor (N+1)/2 \rfloor / N$ in expectation (½ for even $N$);
 with a real edge it tends to 0. The same splits give the probability of an OOS loss of
 the IS winner and the **performance degradation** regression of OOS on IS performance
-of $n^*$ across splits, whose slope is negative under overfitting. The built-in metrics
-are computed from per-block statistics (parallel variance decomposition, Chan, Golub &
-LeVeque 1983), so the 12 870 splits of $S = 16$ cost little more than one pass over the
-data.
+of $n^*$ across splits. Its slope is a diagnostic, not a test: the IS and OOS halves of one
+sample are mechanically anti-correlated, so the slope is negative even with a genuine edge
+($\beta = -1$ exactly for the mean metric when the same configuration wins every split).
+The built-in metrics are computed from per-block statistics (parallel variance
+decomposition, Chan, Golub & LeVeque 1983), so each of the 12 870 splits of $S = 16$
+combines $S$ block statistics per configuration instead of re-reading the $T$ rows.
 
 ### 2.5 Leakage-free cross-validation
 
@@ -267,9 +270,10 @@ becomes $1 - \Phi(z_\alpha\sqrt{(1-\rho)/(1+\rho)}) \approx 9.0\,\%$ for $\rho =
 
 **Findings.** Under IID returns the PSR has its nominal size, including with fat tails
 and negative skewness, as the theory predicts. The two Gaussian cells sit slightly below
-5 %; an independent check with 2 × 20 000 replications gives 5.0 % and 5.4 %, so we read
-them as sampling noise (one or two of 24 cell-wise 95 % intervals missing the truth is
-expected). Under positive autocorrelation the PSR is anti-conservative — 8–10 % instead of
+5 %; a separate development check with 2 × 20 000 replications (not one of the scripts in
+`experiments/`) gave 5.0 % and 5.4 %, so we read them as sampling noise (eight PSR cells
+have a theoretical rate, and with cell-wise 95 % intervals a miss among them is not
+unusual). Under positive autocorrelation the PSR is anti-conservative — 8–10 % instead of
 5 %, in line with the 9.0 % prediction — because it uses the IID variance of the Sharpe
 ratio; returns should be tested at a sampling frequency where they are close to
 uncorrelated, or the Sharpe ratio adjusted first (§2.1). The DSR exceeds 0.95 in at most
@@ -336,7 +340,8 @@ numbers for BH and BHY (DECISIONS D9, open question Q1).
 **PBO in practice.** CSCV needs the full return matrix of every configuration tried,
 which is rarely kept, and assumes the blocks are exchangeable (no regime change between
 them). On a single market the PBO of a no-skill search is itself noisy: across the 50
-markets of section 3.1 its 5 %–95 % range was about 0.12–0.88 around a mean of 0.5. A single
+markets of section 3.1 its 5 %–95 % range was about 0.12–0.88 (N = 10) to 0.17–0.84
+(N = 1 000) around a mean of 0.5. A single
 PBO value is evidence, not a verdict.
 
 **Purging depends on the label spans.** Purged CV removes leakage only if `t1` truly

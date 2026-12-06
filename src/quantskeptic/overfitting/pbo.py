@@ -254,11 +254,12 @@ def degradation_regression(result: PBOResult) -> DegradationResult:
     ``R_oos(n*_c) = alpha + beta * R_is(n*_c) + eps_c``
 
     where ``n*_c`` is the in-sample best configuration of combination ``c`` (the
-    ``is_performance`` and ``oos_performance`` arrays of a :class:`PBOResult`). A negative
-    slope ``beta`` is the signature of overfitting: the more the in-sample optimum
-    outperforms, the more it underperforms out of sample. With ``metric="mean"`` and the
-    same configuration selected in every combination, ``beta = -1`` exactly, because the IS
-    and OOS halves average to the full-sample mean.
+    ``is_performance`` and ``oos_performance`` arrays of a :class:`PBOResult`). The slope
+    is a diagnostic, not a test of overfitting: the IS and OOS halves of one sample are
+    mechanically anti-correlated, so ``beta`` is negative even for a genuine edge. With
+    ``metric="mean"`` and the same configuration selected in every combination,
+    ``beta = -1`` exactly, because the IS and OOS halves average to the full-sample mean.
+    Compare slopes across searches on the same data rather than reading the sign alone.
 
     Parameters
     ----------

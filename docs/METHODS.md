@@ -161,7 +161,8 @@ Implementation details (M4.1, D14):
 
 Performance degradation (M4.2): over the combinations `c`, fit by OLS
 `R̄_{n*_c} = α + β R_{n*_c} + ε_c` (OOS on IS performance of the selected configuration) and
-report `β`, `α` and `R² = corr(R, R̄)²`. `β < 0` signals overfitting. Closed form used as a
+report `β`, `α` and `R² = corr(R, R̄)²`. Overfitting gives `β < 0`, but so does a genuine
+edge, because the IS and OOS halves of one sample are anti-correlated. Closed form used as a
 test: with the mean metric and the same column selected everywhere, the IS and OOS halves
 have equal size, so `R + R̄ = 2 μ_full` and `β = −1`, `α = 2 μ_full`, `R² = 1` exactly.
 Under pure noise `β` is negative on average (Monte Carlo ≈ −0.64 for N = 10, T = 500, S = 8)

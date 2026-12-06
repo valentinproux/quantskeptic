@@ -90,11 +90,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - README feature table: leakage-free cross-validation (M3) marked complete; a statistical
   test now demonstrates that shuffled K-fold inflates a no-skill model's accuracy
   (≈ 0.73) while `PurgedKFold` and `CombinatorialPurgedCV` give chance (≈ 0.50).
-
-### Changed
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated
   Sharpe Ratio on a "best of 200 noise strategies" example; `gaussian_returns` and
   `noise_strategies` docstrings now cite their references.
+- `degradation_regression` docstring, METHODS §8, the report and the README no longer
+  present a negative slope as the signature of overfitting: it is negative even for a
+  genuine edge, so it is a diagnostic. Report corrections: exact vs asymptotic expected
+  maximum, cost of the vectorized CSCV, PBO range across N, provenance of the 2 × 20 000
+  PSR check; README AR(1) PSR size 8–10 %.
 
 ### Fixed
 - `sharpe_ratio` (and every function built on it) now rejects constant series whose value

@@ -169,8 +169,8 @@ OOS-on-IS slope: -0.96
 ```
 
 On this market the in-sample winner ranks below the out-of-sample median in 79 % of the
-splits, and the negative slope says that a better in-sample result predicts a worse one out
-of sample. Across 50 noise markets the PBO averages about 0.5 (see the experiments below).
+splits. The degradation slope is negative, as it is even for a genuine edge (the two halves
+of one sample are mechanically anti-correlated), so read it as a diagnostic, not a test. Across 50 noise markets the PBO averages about 0.5 (see the experiments below).
 
 ## Experiments
 
@@ -180,7 +180,7 @@ Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
 | Study | Question | Headline |
 |-------|----------|----------|
 | [Mining noise](experiments/results/mining_noise.md) | What does searching over N strategies do to the best backtest? | Best IS Sharpe ≈ 1.0 for N = 1 000, OOS ≈ 0; naive PSR fooled in 66 % of markets, DSR in 0 % |
-| [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew and autocorrelation? | PSR size ≈ 5 % under IID returns, ≈ 9–10 % under AR(1) ρ = 0.2; DSR conservative |
+| [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew and autocorrelation? | PSR size ≈ 5 % under IID returns, ≈ 8–10 % under AR(1) ρ = 0.2; DSR conservative |
 | [CV leakage](experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
 
 Short runnable walkthroughs of each module are in [`examples/`](examples/)
