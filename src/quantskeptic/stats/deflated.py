@@ -120,7 +120,8 @@ def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: floa
     ``DSR = Phi((SR - SR_0) * sqrt(T - 1) / sqrt(1 - g3 * SR + (g4 - 1) / 4 * SR^2))``
 
     where ``SR``, ``g3`` (skewness) and ``g4`` (non-excess kurtosis) are the sample
-    statistics of ``returns`` and ``T`` its length. It thus corrects the PSR for
+    statistics of ``returns`` (bias-corrected moments, DECISIONS.md D24) and ``T`` its
+    length. It thus corrects the PSR for
     selection bias (multiple trials) as well as for non-normality and sample length.
 
     Because ``SR_0`` is the *expected* maximum, under the null (all trials without

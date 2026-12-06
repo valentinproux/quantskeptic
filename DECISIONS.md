@@ -366,3 +366,35 @@ Alternatives considered: documenting the limitation only (built-in and callable 
 would keep giving different PBOs on the same data); an absolute tolerance (not unit-free for
 callable metrics); exact rational scores (only possible for the built-in metrics).
 
+
+### D24 — Bias-corrected moments in the Sharpe SE, PSR, MinTRL and DSR (2026-12-07, agent, R2026-49.2)
+Decision: keep the bias-corrected sample skewness and non-excess kurtosis
+(`scipy.stats.skew(bias=False)`, `kurtosis(fisher=False, bias=False)`, Joanes & Gill's G1 and
+G2 + 3) in `_sharpe_moments`, used by `sharpe_std_error`, `probabilistic_sharpe_ratio`,
+`minimum_track_record_length` and the DSR. No numerical output changes. The choice is now
+stated in METHODS §3 and the docstrings, and the "non-positive variance term" error names its
+cause (corrected kurtosis below `1 + skewness²`).
+Study: 20 000 replications per cell (seed 20261207), IID Gaussian, Student t(5) and
+standardized negative χ²(4) returns (skew ≈ −1.41), true per-period SR ∈ {0.1, 0.3},
+T ∈ {6, 12, 24, 60, 250}. "True SE" = Monte Carlo sd of SR̂; PSR size = share of samples with
+PSR(SR* = true SR) > 0.95 (nominal 5 %). Selected cells (corrected / plug-in):
+
+| returns, T, SR | true SE | mean SE | RMSE of SE | PSR size | errors |
+|---|---|---|---|---|---|
+| Gaussian, 12, 0.3 | 0.329 | 0.314 / 0.311 | 0.047 / 0.042 | 5.7 % / 6.0 % | 0 / 0 |
+| t(5), 12, 0.3 | 0.333 | 0.306 / 0.303 | 0.057 / 0.055 | 8.9 % / 9.4 % | 0 / 0 |
+| skewed, 6, 0.3 | 0.818 | 0.552 / 0.522 | 0.345 / 0.332 | 11.2 % / 13.2 % | 0.41 % / 0 |
+| skewed, 24, 0.3 | 0.282 | 0.253 / 0.250 | 0.051 / 0.051 | 7.4 % / 7.9 % | 0 / 0 |
+| any, 250 | — | equal to 3 digits | equal | equal ± 0.02 pt | 0 / 0 |
+
+Both estimators understate the SE at small T; the corrected moments understate it less, so
+the PSR size is closer to nominal in all 30 cells (by 0.1–2 points at T ≤ 24). The plug-in
+moments have a slightly lower RMSE of the SE (less variance) and never trigger the error, which
+with corrected moments occurred only at T = 6 (0.03–0.41 % of samples) and T = 4. Since the
+PSR and DSR are tests, size is the criterion; the error at T ≤ 6 is acceptable because no
+moment-based SE is meaningful there.
+Alternatives considered: plug-in moments (scipy's default estimators; better RMSE, never
+fails, but more over-rejection, and it would change every published number for no gain at
+T ≥ 60); falling back to plug-in moments
+when the corrected term is non-positive (two estimators behind one function, discontinuous
+results); an option argument (API growth for a small-sample corner case).

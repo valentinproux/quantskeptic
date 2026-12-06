@@ -14,6 +14,20 @@ Template:
 
 ---
 
+## 2026-12-07 UTC — R2026-49.2 Bias-corrected vs plug-in Sharpe moments — done
+- What: decision D24 keeps the bias-corrected skewness/kurtosis; METHODS §3, docstrings of
+  PSR / SE / MinTRL / DSR state it; the non-positive-variance error now names its cause.
+  Tests: moments equal Joanes–Gill G1/G2 computed by hand; at T = 4 the error fires iff the
+  term is ≤ 0, only when corrected g4 < 1 + g3², never for plug-in moments.
+- Validation: Monte Carlo, 20 000 reps × 30 cells (Gaussian, t(5), skewed; T 6–250; SR 0.1,
+  0.3): corrected moments give PSR size closer to 5 % in every cell (e.g. 11.2 % vs 13.2 %
+  skewed T = 6), plug-in slightly lower SE RMSE; identical at T = 250. No output changes.
+- Notes: same sandbox limits (no stubs/pytest-cov/hypothesis, CI unchecked). Self-review:
+  the test comment claimed "a few tenths of a percent" failures at T = 4 — measured 3.7 % →
+  corrected; removed an unverified claim about the authors' reference code from D24;
+  rewrote the try/except test with `pytest.raises` (ruff PT017).
+- Next: R2026-49.3.
+
 ## 2026-12-07 UTC — R2026-49.1 PBO tie handling on rounded data — done
 - What: `probability_of_backtest_overfitting` treats scores within `1e-9 · max|score|` of an
   IS/OOS set as tied (new helper `_select_and_rank`); D23, METHODS §8, docstring, CHANGELOG.

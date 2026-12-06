@@ -231,7 +231,8 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
 
     ``PSR = Phi((SR - SR*) * sqrt(T - 1) / sqrt(1 - g3 * SR + (g4 - 1) / 4 * SR^2))``
 
-    where ``g3`` is the sample skewness and ``g4`` the sample non-excess kurtosis.
+    where ``g3`` is the sample skewness and ``g4`` the sample non-excess kurtosis, both
+    bias-corrected (DECISIONS.md D24).
 
     Parameters
     ----------
@@ -248,8 +249,9 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     Raises
     ------
     ValueError
-        On invalid returns or if the variance term of the denominator is not positive
-        (extreme skewness / kurtosis combined with a large Sharpe ratio).
+        On invalid returns or if the variance term of the denominator is not positive,
+        which only happens for very short series (bias-corrected kurtosis below
+        ``1 + g3^2``, see DECISIONS.md D24).
 
     References
     ----------
@@ -286,7 +288,9 @@ def _psr_from_moments(
 def _sharpe_moments(r: npt.NDArray[np.float64]) -> tuple[float, float, float]:
     """Return ``(SR, skewness, non-excess kurtosis)`` of validated returns.
 
-    Skewness and kurtosis use the bias-corrected (``bias=False``) sample estimators.
+    Skewness and kurtosis use the bias-corrected (``bias=False``) sample estimators: at
+    small ``T`` they give a PSR whose size is closer to nominal than the plug-in moments
+    (Monte Carlo comparison in DECISIONS.md D24).
     """
     sr = sharpe_ratio(r)
     skew = float(stats.skew(r, bias=False))
@@ -297,15 +301,19 @@ def _sharpe_moments(r: npt.NDArray[np.float64]) -> tuple[float, float, float]:
 def _sharpe_variance_term(sr: float, skew: float, kurt: float) -> float:
     """``1 - g3 * SR + (g4 - 1) / 4 * SR^2`` (asymptotic variance of SR times T).
 
-    ``kurt`` is the non-excess (Pearson) kurtosis. Raises ``ValueError`` when the term
-    is not positive, which can happen for tiny or extreme samples with the sample
-    moment estimators.
+    ``kurt`` is the non-excess (Pearson) kurtosis. The term equals
+    ``(1 - g3 * SR / 2)^2 + (g4 - 1 - g3^2) / 4 * SR^2``, so it can only be non-positive
+    when ``g4 < 1 + g3^2``: impossible for plug-in moments (Pearson's inequality), rare
+    for bias-corrected ones and only at very small ``T`` (D24). Raises ``ValueError``
+    then.
     """
     variance_term = 1.0 - skew * sr + (kurt - 1.0) / 4.0 * sr**2
     if not variance_term > 0.0:
         raise ValueError(
             "Non-positive variance term 1 - g3*SR + (g4 - 1)/4*SR^2; the moment-based "
-            "approximation of the Sharpe ratio variance is not valid for these returns."
+            "approximation of the Sharpe ratio variance is not valid for these returns "
+            f"(bias-corrected kurtosis {kurt:.4g} < 1 + skewness^2 = {1.0 + skew**2:.4g}, "
+            "which happens only for very short series). Use a longer track record."
         )
     return variance_term
 
@@ -338,8 +346,9 @@ def sharpe_std_error(returns: ReturnsLike) -> float:
     ------
     ValueError
         On invalid returns (fewer than 3 observations, non-finite values, zero
-        volatility) or if the variance term is not positive (extreme skewness or
-        kurtosis combined with a large Sharpe ratio).
+        volatility) or if the variance term is not positive, which only happens for
+        very short series (bias-corrected kurtosis below ``1 + g3^2``, see
+        DECISIONS.md D24).
 
     References
     ----------
@@ -380,7 +389,8 @@ def minimum_track_record_length(
     ``MinTRL = 1 + (1 - g3 * SR + (g4 - 1) / 4 * SR^2) * (z_alpha / (SR - SR*))^2``
 
     with ``z_alpha = Phi^-1(1 - alpha)`` (one-sided), ``SR`` the per-period sample Sharpe
-    ratio, ``g3`` the sample skewness and ``g4`` the sample **non-excess** kurtosis.
+    ratio, ``g3`` the sample skewness and ``g4`` the sample **non-excess** kurtosis, both
+    bias-corrected (DECISIONS.md D24).
 
     Parameters
     ----------

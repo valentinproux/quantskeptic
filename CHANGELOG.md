@@ -83,6 +83,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   PSR/DSR calibration, CV leakage), limitations and conclusion; linked from the README.
 
 ### Changed
+- Sharpe SE, PSR, MinTRL and DSR: the bias-corrected skewness/kurtosis estimators are now
+  documented (METHODS §3, D24; outputs unchanged) and the "non-positive variance term"
+  error states its cause (corrected kurtosis below `1 + skewness²`, very short series only).
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and
   `"mean"` metrics: IS/OOS statistics are combined from per-block statistics instead of
   recomputed from rows, ≈ 60× faster (2 000 × 200 matrix, S = 16: 22 s → 0.4 s). Results

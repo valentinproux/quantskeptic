@@ -54,6 +54,13 @@ Mertens (2002), Opdyke (2007); form used by Bailey & López de Prado (2012):
 
 Gaussian special case (γ3 = 0, γ4 = 3): `sqrt((1 + SR̂²/2) / (T − 1))`.
 
+Estimators (D24): `γ3` and `γ4` are the **bias-corrected** sample skewness and non-excess
+kurtosis (`scipy.stats.skew(bias=False)`, `kurtosis(fisher=False, bias=False)`), used by §3,
+§4, §5 and §7. The variance term equals `(1 − γ3·SR̂/2)² + (γ4 − 1 − γ3²)/4 · SR̂²`, so it is
+non-positive only when `γ4 < 1 + γ3²`, which plug-in moments never give and corrected
+moments give only at very small `T` (0.03–0.4 % of samples at `T = 6`, ≈ 4 % of Gaussian
+samples at `T = 4`, none at `T ≥ 12` in the D24 study); the functions then raise `ValueError`.
+
 ## 4. Probabilistic Sharpe Ratio (PSR)
 
 Bailey, D. H. & López de Prado, M. (2012). *The Sharpe Ratio Efficient Frontier.*

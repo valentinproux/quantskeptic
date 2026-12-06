@@ -163,13 +163,15 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   callable metrics give the same PBO on that data.
   (Done; relative tie tolerance 1e-9 · max|score| per set, D23; exact integer reference test
   for mean and Sharpe, 0 mismatches.)
-- [ ] **R2026-49.2** Bias-corrected vs plug-in moments in the Sharpe SE, PSR and MinTRL.
+- [x] **R2026-49.2** Bias-corrected vs plug-in moments in the Sharpe SE, PSR and MinTRL.
   size: M. deps: M1.2. `_sharpe_moments` uses `bias=False` skewness/kurtosis, a choice
   recorded nowhere; the corrected kurtosis can fall below `1 + skew²`, which is the only way
   the "non-positive variance term" error fires (0.4 % of samples at T = 4, 0.8 % of t(3)
   samples at T = 6; impossible with plug-in moments). Accept: Monte Carlo comparison of SE
   accuracy and PSR size at small T for both estimators; decision in DECISIONS and METHODS
   §3; if switching, hard-coded test values updated with a written justification.
+  (Done; kept bias-corrected moments — PSR size closer to nominal in all 30 Monte Carlo
+  cells — D24, METHODS §3, docstrings, clearer error; no numerical change.)
 - [ ] **R2026-49.3** Experiment smoke runs must not overwrite published results. size: S.
   deps: M5.5. `--quick` in the three `experiments/*.py` writes to `experiments/results/`,
   whose `.md` and `.png` files are committed. Accept: `--quick` writes to a temporary

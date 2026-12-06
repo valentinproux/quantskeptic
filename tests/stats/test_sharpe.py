@@ -391,6 +391,46 @@ def test_psr_rejects_degenerate_variance_term() -> None:
         probabilistic_sharpe_ratio(r)
 
 
+def test_moments_are_the_bias_corrected_estimators() -> None:
+    # D24: g3 = G1 = g1 sqrt(T (T - 1)) / (T - 2) and the adjusted Pearson kurtosis
+    # G2 + 3, G2 = ((T + 1) g2 + 6) (T - 1) / ((T - 2) (T - 3)), from plug-in moments
+    # computed by hand (Joanes & Gill 1998, estimators G1 and G2).
+    r = np.random.default_rng(41).exponential(1.0, 12) - 0.8
+    t = r.size
+    d = r - r.mean()
+    m2, m3, m4 = (d**2).mean(), (d**3).mean(), (d**4).mean()
+    g1, g2 = m3 / m2**1.5, m4 / m2**2 - 3
+    sr, skew, kurt = _sharpe_moments(r)
+    assert sr == pytest.approx(r.mean() / r.std(ddof=1), rel=1e-12)
+    assert skew == pytest.approx(g1 * math.sqrt(t * (t - 1)) / (t - 2), rel=1e-12)
+    assert kurt == pytest.approx(((t + 1) * g2 + 6) * (t - 1) / ((t - 2) * (t - 3)) + 3, rel=1e-12)
+
+
+def test_variance_term_fails_only_below_the_pearson_bound() -> None:
+    # D24: 1 - g3 SR + (g4 - 1)/4 SR^2 = (1 - g3 SR/2)^2 + (g4 - 1 - g3^2)/4 SR^2, so the
+    # error can only fire when the corrected kurtosis is below 1 + g3^2, which plug-in
+    # moments never are. At T = 4 and SR = 0.5 it happens in about 4 % of Gaussian samples.
+    rng = np.random.default_rng(42)
+    n_raised = 0
+    for _ in range(1_000):
+        r = rng.normal(0.5, 1.0, 4)
+        sr, skew, kurt = _sharpe_moments(r)
+        term = 1 - skew * sr + (kurt - 1) / 4 * sr**2
+        assert term == pytest.approx(
+            (1 - skew * sr / 2) ** 2 + (kurt - 1 - skew**2) / 4 * sr**2, abs=1e-9
+        )
+        plug_in_kurt = stats.kurtosis(r, fisher=False, bias=True)
+        assert plug_in_kurt >= 1 + stats.skew(r, bias=True) ** 2 - 1e-12
+        if term <= 0:
+            assert kurt < 1 + skew**2
+            with pytest.raises(ValueError, match=r"1 \+ skewness\^2"):
+                sharpe_std_error(r)
+            n_raised += 1
+        else:
+            assert sharpe_std_error(r) == pytest.approx(math.sqrt(term / 3), rel=1e-12)
+    assert n_raised > 0
+
+
 # ---------------------------------------------------------------- minimum_track_record_length
 
 
