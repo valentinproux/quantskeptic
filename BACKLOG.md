@@ -178,11 +178,13 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   directory unless `--out-dir` is given; test that a quick run leaves `experiments/results/`
   untouched.
   (Done; `_output_dir` in the three scripts, `--out-dir` default `None`; one test per script.)
-- [ ] **R2026-49.4** Independent check of the minimum track record length. size: S.
+- [x] **R2026-49.4** Independent check of the minimum track record length. size: S.
   deps: M1.2. Every MinTRL test goes through the module's own PSR. Accept: Monte Carlo
   test with known population moments (e.g. skewed or t returns, true SR > SR*): at
   T = MinTRL computed from those moments, the share of samples with `SR̂ ≤ SR*` is ≈ α
   (tolerance justified by the Monte Carlo SE), i.e. SR* lies z_α standard errors below SR.
+  (Done; two skewed Gamma cases: long-sample estimate vs population MinTRL, std of SR̂ at
+  T = ⌈MinTRL⌉ vs the moment SE, tail share vs α; a flipped-skew mutation fails the test.)
 - [x] **M6.1** `examples/`: one short runnable script per module (`examples/deflated_sharpe.py`,
   `examples/purged_cv_sklearn.py`, `examples/pbo.py`). Each < 80 lines, no network. size: M.
   deps: M5.

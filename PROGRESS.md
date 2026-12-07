@@ -14,6 +14,23 @@ Template:
 
 ---
 
+## 2026-12-07 UTC — R2026-49.4 Independent Monte Carlo check of MinTRL — done
+- What: `test_mintrl_monte_carlo_with_known_population_moments` (tests/stats/test_sharpe.py),
+  two standardized-Gamma cases (skew −1, kurt 4.5, SR 0.1, SR* 0, α 5 %; skew +√2, kurt 6,
+  SR 0.15, SR* 0.05, α 10 %) with MinTRL from the population moments, no PSR involved.
+  METHODS §5 records the measured finite-sample size. Test-only: no CHANGELOG line.
+- Validation: library MinTRL on 4e6 draws within 1.1 % of the population value; at
+  T = ⌈MinTRL⌉ (20 000 reps) std(SR̂) within 0.8 % / 2.0 % of the moment SE (Gaussian SE
+  would be 4.8 % / 11.3 % off); share SR̂ ≤ SR* 4.24 % vs 5 % and 11.4 % vs 9.9 %, an
+  O(1/√T) normal-approximation error that shrinks with T (4.6 % at T = 1 140, 4.9 % at
+  4 441). Mutation check: flipping the sign of g3 in the variance term fails the test.
+- Notes: same sandbox limits (no stubs/pytest-cov/hypothesis: ruff, `mypy
+  --ignore-missing-imports`, 958 tests + doctests without coverage); remote CI unchecked
+  (repo moved to `valentinproux/quantskeptic`, API refused). Self-review: missing
+  `numpy.typing` import in the test (caught at collection); checked margins at the
+  committed seed rather than only pass/fail; tolerances justified from MC SE and 5 seeds.
+- Next: M6.4 (release checklist); M6.3 still needs `hypothesis`.
+
 ## 2026-12-07 UTC — R2026-49.3 Quick experiment runs keep published results — done
 - What: `experiments/{mining_noise,cv_leakage,dsr_calibration}.py`: `--out-dir` defaults to
   `None`; `_output_dir` picks `--out-dir`, else a new `tempfile.mkdtemp` for `--quick`, else

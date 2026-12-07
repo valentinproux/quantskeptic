@@ -5,6 +5,7 @@ import math
 from collections.abc import Callable
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import pytest
 from scipy import optimize, stats
@@ -471,6 +472,65 @@ def test_mintrl_agrees_with_numerical_root_of_psr() -> None:
     sr, skew, kurt = _sharpe_moments(r)
     root = optimize.brentq(lambda t: _psr_from_moments(sr, 0.0, t, skew, kurt) - 0.95, 1.0, 1e7)
     assert minimum_track_record_length(r) == pytest.approx(root, rel=1e-9)
+
+
+def _standardized_gamma(
+    rng: np.random.Generator, size: int | tuple[int, int], shape: float, sign: float
+) -> npt.NDArray[np.float64]:
+    # sign * (G - k) / sqrt(k) with G ~ Gamma(k, 1): mean 0, variance 1, skewness
+    # sign * 2 / sqrt(k), non-excess kurtosis 3 + 6 / k (textbook Gamma moments).
+    return sign * (rng.gamma(shape, 1.0, size=size) - shape) / math.sqrt(shape)
+
+
+@pytest.mark.parametrize(
+    ("shape", "sign", "sr", "sr_benchmark", "alpha"),
+    [
+        (4.0, -1.0, 0.10, 0.00, 0.05),  # skew -1, kurt 4.5: MinTRL ~ 301
+        (2.0, 1.0, 0.15, 0.05, 0.10),  # skew +sqrt(2), kurt 6: MinTRL ~ 135
+    ],
+)
+def test_mintrl_monte_carlo_with_known_population_moments(
+    shape: float, sign: float, sr: float, sr_benchmark: float, alpha: float
+) -> None:
+    # Backlog R2026-49.4: an independent check of MinTRL that never goes through the PSR.
+    # Population MinTRL from the known moments (Bailey & López de Prado 2012):
+    g3 = sign * 2.0 / math.sqrt(shape)
+    g4 = 3.0 + 6.0 / shape
+    variance_term = 1.0 - g3 * sr + (g4 - 1.0) / 4.0 * sr**2
+    z_alpha = stats.norm.ppf(1.0 - alpha)
+    population_mintrl = 1.0 + variance_term * (z_alpha / (sr - sr_benchmark)) ** 2
+    n_obs = math.ceil(population_mintrl)
+    rng = np.random.default_rng(4904)
+
+    # (1) The library estimate on one long sample converges to the population value.
+    # Relative std error of the estimate ~ 2 * SE(SR) / (SR - SR*) <= 1 % with 4e6 draws,
+    # so 4 % is a 4-sigma tolerance.
+    long_sample = sr + _standardized_gamma(rng, 4_000_000, shape, sign)
+    estimate = minimum_track_record_length(long_sample, sr_benchmark, alpha)
+    assert estimate == pytest.approx(population_mintrl, rel=0.04)
+
+    # (2) Simulate 20 000 track records of length T = ceil(MinTRL).
+    n_rep = 20_000
+    samples = sr + _standardized_gamma(rng, (n_rep, n_obs), shape, sign)
+    sr_hat = samples.mean(axis=1) / samples.std(axis=1, ddof=1)
+
+    # SR* lies z_alpha standard errors below SR: the empirical std of SR-hat matches the
+    # moment-based SE sqrt(variance term / (T - 1)). The std of a std from 20 000 draws has
+    # ~0.5-0.7 % relative error, and the T = 136 case carries ~+1.5 % of finite-sample
+    # excess (measured over 5 seeds: +0.9 to +2.1 %), so 3 %. The Gaussian SE (g3 = 0,
+    # g4 = 3) is 4.8 % / 11.3 % off in these two cases and fails this check.
+    expected_se = math.sqrt(variance_term / (n_obs - 1))
+    assert sr_hat.std(ddof=1) == pytest.approx(expected_se, rel=0.03)
+
+    # The share of track records with SR-hat <= SR* is ~ alpha. Target: the normal tail at
+    # the integer T (differs from alpha by < 0.001). MC std error <= 0.21 pp, but the normal
+    # approximation of SR-hat also has an O(1/sqrt(T)) skewness error: measured over 5 seeds
+    # 4.2-4.4 % (target 5 %) and 10.8-11.4 % (target 9.9 %), shrinking with T (4.6 % at
+    # T = 1 140, 4.9 % at T = 4 441 in the skew -1 case). Tolerance 0.25 * alpha covers it.
+    target = stats.norm.cdf(-(sr - sr_benchmark) * math.sqrt((n_obs - 1) / variance_term))
+    assert abs(target - alpha) < 1e-3
+    share = float(np.mean(sr_hat <= sr_benchmark))
+    assert share == pytest.approx(target, abs=0.25 * alpha)
 
 
 def test_mintrl_grows_with_confidence_and_benchmark() -> None:

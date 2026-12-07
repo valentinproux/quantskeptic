@@ -15,7 +15,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | done (M1.3) |
 | 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | done (M1.1) |
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
-| 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2) |
+| 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2; Monte Carlo check R2026-49.4) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6; calibration study M5.4) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4) |
@@ -76,6 +76,11 @@ Same reference.
 `MinTRL = 1 + (1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) · ( z_α / (SR̂ − SR*) )²`
 Defined only for `SR̂ > SR*`; for `SR̂ ≤ SR*` the function returns `inf` (DECISIONS.md D6).
 The result is a number of observations (periods of the input), not years, and is not rounded.
+Validation (R2026-49.4): with known population moments, simulated track records of length
+`T = ⌈MinTRL⌉` have `std(SR̂)` within ~2 % of `(SR − SR*)/z_α`, but the share with `SR̂ ≤ SR*`
+is only ≈ α: the normal approximation of `SR̂` carries an O(1/√T) skewness error (4.2–4.4 % for
+nominal 5 % at skew −1, T = 301; 10.8–11.4 % for nominal 9.9 % at skew +√2, T = 136), which
+shrinks as `T` grows.
 
 ## 6. Expected maximum Sharpe ratio over N independent trials
 
