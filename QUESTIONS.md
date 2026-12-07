@@ -34,6 +34,18 @@ Agent recommendation: A now, C as a small follow-up if you want the paper's head
 example reproduced exactly; B only with verified parameters.
 **Answer:** _(maintainer)_
 
+### Q2 — Unblock the release checklist without the hypothesis pass? (opened 2026-12-08, task M6.4)
+Context: M6.4 (release checklist) depends on every M6 task, including M6.3 (hypothesis
+fuzzing), which is blocked because the scheduled sandbox has no network to install
+`hypothesis` (nor `pandas-stubs`, `scipy-stubs`, `pytest-cov`, so `check.sh` never runs
+end to end locally and remote CI is unreadable after the repository rename). M6.3a covered
+the same goal with a deterministic catalog (238 cases, D25). M7 cannot start before M6.
+Options: A) enable package installs / network for the scheduled sessions (unblocks M6.3 and
+the full local gate); B) let M6.4 proceed now and move M6.3 to M7 (post-release);
+C) both.
+Agent recommendation: C — A restores the real quality gate, which matters more than M6.3.
+**Answer:** _(maintainer)_
+
 ## Answered
 
 _(none)_
