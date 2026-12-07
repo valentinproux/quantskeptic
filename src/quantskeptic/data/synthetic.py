@@ -8,7 +8,13 @@ import numpy as np
 import numpy.typing as npt
 from scipy import signal
 
-from quantskeptic._validation import ReturnsLike, SeedLike, as_returns_array, check_seed
+from quantskeptic._validation import (
+    ReturnsLike,
+    SeedLike,
+    as_returns_array,
+    check_finite_float,
+    check_seed,
+)
 from quantskeptic.backtest.vectorized import vectorized_backtest
 
 __all__ = [
@@ -24,8 +30,18 @@ __all__ = [
 def _check_n_obs_and_vol(n_obs: int, vol: float) -> None:
     if isinstance(n_obs, bool) or not isinstance(n_obs, int | np.integer) or n_obs < 1:
         raise ValueError(f"n_obs must be an integer >= 1, got {n_obs!r}.")
-    if not vol >= 0:
+    if not check_finite_float(vol, "vol") >= 0:
         raise ValueError(f"vol must be non-negative, got {vol}.")
+
+
+def _finite_output(returns: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Reject draws that overflowed (finite but huge ``mean`` / ``vol``, e.g. 1e308)."""
+    if not np.all(np.isfinite(returns)):
+        raise ValueError(
+            "the generated returns overflow float64; use per-period mean and vol of a "
+            "realistic magnitude."
+        )
+    return returns
 
 
 def gaussian_returns(
@@ -61,8 +77,9 @@ def gaussian_returns(
 
     """
     _check_n_obs_and_vol(n_obs, vol)
+    mu = check_finite_float(mean, "mean")
     rng = check_seed(seed)
-    return rng.normal(loc=mean, scale=vol, size=n_obs)
+    return _finite_output(rng.normal(loc=mu, scale=vol, size=n_obs))
 
 
 def noise_strategies(
@@ -108,7 +125,7 @@ def noise_strategies(
     ):
         raise ValueError(f"n_strategies must be an integer >= 1, got {n_strategies!r}.")
     rng = check_seed(seed)
-    return rng.normal(loc=0.0, scale=vol, size=(n_obs, n_strategies))
+    return _finite_output(rng.normal(loc=0.0, scale=vol, size=(n_obs, n_strategies)))
 
 
 def student_t_returns(
@@ -142,7 +159,8 @@ def student_t_returns(
     Raises
     ------
     ValueError
-        If ``n_obs < 1``, ``vol < 0`` or ``df <= 2``.
+        If ``n_obs < 1``, ``mean``, ``vol`` or ``df`` is not a finite number, ``vol < 0``,
+        ``df <= 2``, or the returns overflow float64.
 
     References
     ----------
@@ -157,11 +175,16 @@ def student_t_returns(
 
     """
     _check_n_obs_and_vol(n_obs, vol)
-    if not df > 2:
+    mu = check_finite_float(mean, "mean")
+    # df = inf (the Gaussian limit) is rejected: numpy's standard_t returns NaN for it.
+    nu = check_finite_float(df, "df")
+    if not nu > 2:
         raise ValueError(f"df must be > 2 for a finite variance, got {df}.")
     rng = check_seed(seed)
-    unit_variance = rng.standard_t(df, size=int(n_obs)) * math.sqrt((df - 2.0) / df)
-    return mean + vol * unit_variance
+    unit_variance = rng.standard_t(nu, size=int(n_obs)) * math.sqrt((nu - 2.0) / nu)
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
+        returns = mu + vol * unit_variance
+    return _finite_output(returns)
 
 
 def ar1_returns(
@@ -194,7 +217,8 @@ def ar1_returns(
     Raises
     ------
     ValueError
-        If ``n_obs < 1``, ``vol < 0`` or ``|rho| >= 1``.
+        If ``n_obs < 1``, ``mean``, ``vol`` or ``rho`` is not a finite number, ``vol < 0``,
+        ``|rho| >= 1``, or the returns overflow float64.
 
     References
     ----------
@@ -209,15 +233,19 @@ def ar1_returns(
 
     """
     _check_n_obs_and_vol(n_obs, vol)
-    if not -1.0 < rho < 1.0:
+    mu = check_finite_float(mean, "mean")
+    if not -1.0 < check_finite_float(rho, "rho") < 1.0:
         raise ValueError(f"rho must be in (-1, 1) for a stationary AR(1), got {rho}.")
+    rho = float(rho)
     rng = check_seed(seed)
     shocks = rng.standard_normal(int(n_obs))
     # x_0 = z_0 ~ N(0, 1) (stationary start); x_t = rho * x_{t-1} + sqrt(1 - rho^2) * z_t
     # keeps Var(x_t) = 1 for every t.
     shocks[1:] *= math.sqrt(1.0 - rho**2)
     unit_ar1 = np.asarray(signal.lfilter([1.0], [1.0, -rho], shocks), dtype=np.float64)
-    return mean + vol * unit_ar1
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
+        returns = mu + vol * unit_ar1
+    return _finite_output(returns)
 
 
 def _skew_mixture_parameters(
@@ -279,8 +307,9 @@ def skewed_returns(
     Raises
     ------
     ValueError
-        If ``n_obs < 1``, ``vol < 0``, ``jump_prob`` is outside ``(0, 0.5)`` or ``|skew|``
-        is not attainable for this ``jump_prob``.
+        If ``n_obs < 1``, a float argument is not a finite number, ``vol < 0``,
+        ``jump_prob`` is outside ``(0, 0.5)``, ``|skew|`` is not attainable for this
+        ``jump_prob``, or the returns overflow float64.
 
     References
     ----------
@@ -296,18 +325,23 @@ def skewed_returns(
 
     """
     _check_n_obs_and_vol(n_obs, vol)
-    if not 0.0 < jump_prob < 0.5:
+    mean = check_finite_float(mean, "mean")
+    skew = check_finite_float(skew, "skew")
+    if not 0.0 < check_finite_float(jump_prob, "jump_prob") < 0.5:
         raise ValueError(f"jump_prob must be in (0, 0.5), got {jump_prob}.")
+    jump_prob = float(jump_prob)
     max_skew = (1.0 - 2.0 * jump_prob) / math.sqrt(jump_prob * (1.0 - jump_prob))
     if not abs(skew) < max_skew:
         raise ValueError(
             f"|skew| must be < {max_skew:.4g} for jump_prob = {jump_prob}, got {skew}; "
             "use a smaller jump_prob for more extreme skewness."
         )
-    base_mean, jump, component_vol = _skew_mixture_parameters(skew, mean, vol, jump_prob)
     rng = check_seed(seed)
-    is_jump = rng.random(int(n_obs)) < jump_prob
-    return base_mean + jump * is_jump + component_vol * rng.standard_normal(int(n_obs))
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
+        base_mean, jump, component_vol = _skew_mixture_parameters(skew, mean, vol, jump_prob)
+        is_jump = rng.random(int(n_obs)) < jump_prob
+        returns = base_mean + jump * is_jump + component_vol * rng.standard_normal(int(n_obs))
+    return _finite_output(returns)
 
 
 def random_signal_strategies(

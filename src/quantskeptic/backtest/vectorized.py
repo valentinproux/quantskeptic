@@ -10,6 +10,8 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from quantskeptic._validation import as_float_array
+
 __all__ = ["BacktestResult", "vectorized_backtest"]
 
 #: Positions or asset returns: 1-D (one asset) or 2-D ``(n_periods, n_assets)``.
@@ -133,7 +135,7 @@ def vectorized_backtest(
 
 def _as_panel(values: PanelLike, name: str) -> npt.NDArray[np.float64]:
     """Convert to a validated float64 ``(n_periods, n_assets)`` array (1-D: one column)."""
-    arr = np.asarray(values, dtype=np.float64)
+    arr = as_float_array(values, name)
     if arr.ndim == 1:
         arr = arr[:, None]
     if arr.ndim != 2:

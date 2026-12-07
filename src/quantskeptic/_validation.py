@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import TypeAlias
+from typing import TypeAlias, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -13,16 +13,42 @@ import pandas as pd
 ReturnsLike: TypeAlias = "npt.ArrayLike | pd.Series[float]"
 ReturnsMatrixLike: TypeAlias = "npt.ArrayLike | pd.DataFrame"
 SeedLike: TypeAlias = int | np.random.Generator | None
+FloatArrayLike: TypeAlias = "npt.ArrayLike | pd.Series[float] | pd.DataFrame"
 
 __all__ = [
     "ReturnsLike",
     "ReturnsMatrixLike",
     "SeedLike",
+    "as_float_array",
     "as_returns_array",
     "as_returns_matrix",
+    "check_bool",
     "check_finite_float",
     "check_seed",
 ]
+
+
+def as_float_array(values: FloatArrayLike, name: str) -> npt.NDArray[np.float64]:
+    """Convert ``values`` to a float64 array, raising ``ValueError`` if it is not real-valued.
+
+    ``np.asarray(..., dtype=np.float64)`` raises ``TypeError`` on complex scalars and
+    unconvertible objects, and silently drops the imaginary part of a complex array (with
+    only a warning); both become a ``ValueError`` here, the library's error convention.
+    No shape or finiteness check is done.
+
+    Examples
+    --------
+    >>> as_float_array([1, 2.5], "x")
+    array([1. , 2.5])
+
+    """
+    raw = np.asarray(values)
+    if np.iscomplexobj(raw):
+        raise ValueError(f"{name} must be real-valued, got complex values.")
+    try:
+        return raw.astype(np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be convertible to an array of floats: {exc}") from exc
 
 
 def as_returns_array(returns: ReturnsLike, *, min_obs: int = 2) -> npt.NDArray[np.float64]:
@@ -43,8 +69,8 @@ def as_returns_array(returns: ReturnsLike, *, min_obs: int = 2) -> npt.NDArray[n
     Raises
     ------
     ValueError
-        If the input is not 1-D, has fewer than ``min_obs`` observations,
-        or contains NaN or infinite values.
+        If the input is not real-valued or not 1-D, has fewer than ``min_obs``
+        observations, or contains NaN or infinite values.
 
     Examples
     --------
@@ -52,7 +78,7 @@ def as_returns_array(returns: ReturnsLike, *, min_obs: int = 2) -> npt.NDArray[n
     array([ 0.01 , -0.02 ,  0.005])
 
     """
-    arr = np.asarray(returns, dtype=np.float64)
+    arr = as_float_array(returns, "returns")
     if arr.ndim != 1:
         raise ValueError(f"returns must be 1-D, got an array with shape {arr.shape}.")
     if arr.shape[0] < min_obs:
@@ -85,7 +111,8 @@ def as_returns_matrix(
     Raises
     ------
     ValueError
-        If the input is not 2-D, is too small, or contains NaN or infinite values.
+        If the input is not real-valued or not 2-D, is too small, or contains NaN or
+        infinite values.
 
     Examples
     --------
@@ -93,7 +120,7 @@ def as_returns_matrix(
     (2, 2)
 
     """
-    arr = np.asarray(returns, dtype=np.float64)
+    arr = as_float_array(returns, "returns")
     if arr.ndim != 2:
         raise ValueError(f"returns must be 2-D, got an array with shape {arr.shape}.")
     n_obs, n_cols = arr.shape
@@ -126,8 +153,24 @@ def check_seed(seed: SeedLike) -> np.random.Generator:
     raise ValueError(f"seed must be an int, a numpy Generator or None, got {type(seed)!r}.")
 
 
+def check_bool(value: bool, name: str) -> bool:
+    """Return ``value`` as a ``bool``; reject anything but ``bool`` and ``numpy.bool_``.
+
+    A flag such as ``two_sided="no"`` would otherwise be silently truthy.
+
+    Examples
+    --------
+    >>> check_bool(np.True_, "two_sided")
+    True
+
+    """
+    if not isinstance(value, bool | np.bool_):
+        raise ValueError(f"{name} must be a bool, got {value!r}.")
+    return bool(value)
+
+
 def check_finite_float(value: float, name: str) -> float:
-    """Return ``value`` as a finite ``float``; reject bools, NaN, infinities and non-numbers.
+    """Return ``value`` as a finite ``float``; reject bools, strings, NaN, inf and non-numbers.
 
     Examples
     --------
@@ -135,8 +178,11 @@ def check_finite_float(value: float, name: str) -> float:
     2.0
 
     """
-    if isinstance(value, bool):
+    if isinstance(value, bool | np.bool_):
         raise ValueError(f"{name} must be a real number, got a bool.")
+    if isinstance(cast(object, value), str | bytes):  # callers may ignore the hint
+        # float("0.05") would parse; a string is a caller bug, not a number.
+        raise ValueError(f"{name} must be a real number, got a string {value!r}.")
     try:
         x = float(value)
     except (TypeError, ValueError) as exc:

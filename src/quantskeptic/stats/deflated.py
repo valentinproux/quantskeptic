@@ -13,6 +13,7 @@ from quantskeptic._validation import (
     ReturnsMatrixLike,
     as_returns_array,
     as_returns_matrix,
+    check_finite_float,
 )
 from quantskeptic.stats.sharpe import _psr_from_moments, _sharpe_moments, sharpe_ratio
 
@@ -79,7 +80,8 @@ def expected_max_sharpe(n_trials: int, sr_variance: float) -> float:
     """
     if isinstance(n_trials, bool) or not isinstance(n_trials, int | np.integer) or n_trials < 1:
         raise ValueError(f"n_trials must be an integer >= 1, got {n_trials!r}.")
-    if not (math.isfinite(sr_variance) and sr_variance >= 0.0):
+    variance = check_finite_float(sr_variance, "sr_variance")
+    if not variance >= 0.0:
         raise ValueError(f"sr_variance must be finite and non-negative, got {sr_variance}.")
     n = int(n_trials)
     if n == 1:
@@ -89,7 +91,7 @@ def expected_max_sharpe(n_trials: int, sr_variance: float) -> float:
     gamma = float(np.euler_gamma)
     z_mode = float(stats.norm.ppf(1.0 - 1.0 / n))
     z_tail = float(stats.norm.ppf(1.0 - 1.0 / (n * math.e)))
-    return math.sqrt(sr_variance) * ((1.0 - gamma) * z_mode + gamma * z_tail)
+    return math.sqrt(variance) * ((1.0 - gamma) * z_mode + gamma * z_tail)
 
 
 def _deflated_sharpe_from_moments(

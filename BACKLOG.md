@@ -216,6 +216,13 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   generator. Accept: `True`/`False` raise `ValueError` in `check_seed` and the generators;
   numpy integers still accepted; tests fail on the old code.
   (Done; same rule as `check_finite_float`.)
+- [x] **M6.3a** Deterministic input-validation sweep of the public API (split from M6.3,
+  which needs `hypothesis`). size: M. deps: M1–M5. Accept: every public function called
+  with a fixed catalog of bad values per argument (NaN, ±inf, None, bool, str, complex,
+  empty, wrong shape, float64-overflow) raises `ValueError` with no warning; defects found
+  are fixed with a test that fails on the old code; valid numpy scalars / pandas inputs
+  still accepted.
+  (Done; `tests/test_input_validation.py`, 238 cases; fixes in D25.)
 - [ ] **M6.4** Release checklist for v0.1.0 in `docs/RELEASE.md` (version bump, changelog,
   build `python -m build` locally works) — **do not tag or publish**; add a `[?]` question
   asking the maintainer to release. size: S. deps: all above.

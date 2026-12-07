@@ -14,6 +14,25 @@ Template:
 
 ---
 
+## 2026-12-08 UTC — M6.3a Deterministic input-validation sweep — done
+- What: split M6.3 (needs `hypothesis`) into M6.3a. Probed every public function with a
+  catalog of bad values per argument; fixed the ~60 inputs that did not raise `ValueError`:
+  new `as_float_array` (complex / non-numeric arrays), `check_bool`, strings rejected by
+  `check_finite_float`, `mean`/`df`/`rho`/`skew`/`jump_prob` checks and overflow detection
+  in the generators, overflow checks in `sharpe_ratio`, moments, `annualize_sharpe`,
+  `sharpe_to_tstat` (now also used by `haircut_sharpe`); MinTRL uses `norm.isf(alpha)`. D25.
+- Validation: `tests/test_input_validation.py` (238 cases): 105 fail on the old code; MinTRL
+  tiny-alpha test checks the z² scaling against quantiles from an independent Newton solve
+  on `math.erfc`; generator streams equal the raw NumPy draws. Partial gate: ruff, `mypy
+  --ignore-missing-imports`, 1202 tests + doctests without coverage (no stubs, pytest-cov,
+  hypothesis; no network). `tests/stats/test_multiple_testing.py` does not import hypothesis
+  and now runs locally too (earlier sessions skipped it).
+- Notes: Self-review: `check_finite_float("0.05")` parsed the string (found by the
+  message test) → rejected strings, with a `cast` for mypy's unreachable check; removed
+  `# type: ignore` comments from the test file; replaced an unverified A&S citation with an
+  independent erfc computation. Remote CI unchecked (API refuses the renamed repo).
+- Next: M6.4 still waits on M6.3 (hypothesis); M7 waits for M6.
+
 ## 2026-12-07 UTC — M6.5 `check_seed` rejects booleans (M6.3 blocked) — done
 - What: M6.3 marked `[!]` (no `hypothesis` in the sandbox, no network); M6.4 depends on it,
   so I split the known input-validation defect from retro 2026-W49 into M6.5 and fixed it:

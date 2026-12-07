@@ -41,7 +41,8 @@ def sharpe_ratio(returns: ReturnsLike) -> float:
     Raises
     ------
     ValueError
-        If there are fewer than 2 observations, non-finite values, or zero volatility.
+        If there are fewer than 2 observations, non-finite values, zero volatility, or
+        values so large that the mean or standard deviation overflows.
 
     References
     ----------
@@ -54,10 +55,21 @@ def sharpe_ratio(returns: ReturnsLike) -> float:
 
     """
     r = as_returns_array(returns)
-    std = float(np.std(r, ddof=1))
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow is checked just below
+        mean = float(np.mean(r))
+        std = float(np.std(r, ddof=1))
+    if not (math.isfinite(mean) and math.isfinite(std)):
+        # Finite inputs near the float64 limit (|r| ~ 1e308) overflow in the sum or the
+        # squares; mean / inf would silently return 0.
+        raise ValueError(_OVERFLOW_MESSAGE)
     if _is_zero_volatility(std, r):
         raise ValueError("returns have zero volatility; the Sharpe ratio is undefined.")
-    return float(np.mean(r)) / std
+    return mean / std
+
+
+_OVERFLOW_MESSAGE = (
+    "the sample moments of returns overflow float64; values this large are not per-period returns."
+)
 
 
 # A constant series whose value is not exactly representable (e.g. ``[0.01] * 20``) has a
@@ -109,7 +121,10 @@ def annualize_sharpe(sharpe: float, periods_per_year: float) -> float:
     q = check_finite_float(periods_per_year, "periods_per_year")
     if not q > 0:
         raise ValueError(f"periods_per_year must be positive, got {periods_per_year}.")
-    return sr * math.sqrt(q)
+    annual = sr * math.sqrt(q)
+    if not math.isfinite(annual):
+        raise ValueError(f"the annualized Sharpe ratio overflows float64 (sharpe={sharpe!r}).")
+    return annual
 
 
 def _eta(q: int, rho: npt.ArrayLike) -> float:
@@ -281,7 +296,10 @@ def _psr_from_moments(
     non-excess kurtosis. Bailey & López de Prado (2012), Eq. (9).
     """
     variance_term = _sharpe_variance_term(sr, skew, kurt)
-    z = (sr - sr_benchmark) * np.sqrt(n_obs - 1.0) / np.sqrt(variance_term)
+    # A benchmark near the float64 limit gives z = +-inf, whose PSR of 1 or 0 is the
+    # correct limit; only the overflow warning is silenced.
+    with np.errstate(over="ignore"):
+        z = (sr - sr_benchmark) * np.sqrt(n_obs - 1.0) / np.sqrt(variance_term)
     return float(stats.norm.cdf(z))
 
 
@@ -293,8 +311,12 @@ def _sharpe_moments(r: npt.NDArray[np.float64]) -> tuple[float, float, float]:
     (Monte Carlo comparison in DECISIONS.md D24).
     """
     sr = sharpe_ratio(r)
-    skew = float(stats.skew(r, bias=False))
-    kurt = float(stats.kurtosis(r, fisher=False, bias=False))
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow is checked just below
+        skew = float(stats.skew(r, bias=False))
+        kurt = float(stats.kurtosis(r, fisher=False, bias=False))
+    if not (math.isfinite(skew) and math.isfinite(kurt)):
+        # Fourth powers overflow from |r - mean| ~ 1e77 even when the mean and std do not.
+        raise ValueError(_OVERFLOW_MESSAGE)
     return sr, skew, kurt
 
 
@@ -430,7 +452,8 @@ def minimum_track_record_length(
     inf
 
     """
-    if not 0.0 < alpha < 1.0:
+    level = check_finite_float(alpha, "alpha")
+    if not 0.0 < level < 1.0:
         raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
     benchmark = check_finite_float(sr_benchmark, "sr_benchmark")
     r = as_returns_array(returns, min_obs=3)
@@ -438,5 +461,7 @@ def minimum_track_record_length(
     variance_term = _sharpe_variance_term(sr, skew, kurt)
     if sr <= benchmark:
         return math.inf
-    z_alpha = float(stats.norm.ppf(1.0 - alpha))
+    # isf(alpha) rather than ppf(1 - alpha): 1 - alpha rounds to 1 (z = inf) for
+    # alpha < 1.1e-16, while isf stays finite down to the smallest subnormal.
+    z_alpha = float(stats.norm.isf(level))
     return 1.0 + variance_term * (z_alpha / (sr - benchmark)) ** 2

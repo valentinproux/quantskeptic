@@ -11,7 +11,7 @@ from typing import Literal, NoReturn, TypeAlias
 import numpy as np
 import numpy.typing as npt
 
-from quantskeptic._validation import ReturnsMatrixLike, as_returns_matrix
+from quantskeptic._validation import ReturnsMatrixLike, as_float_array, as_returns_matrix
 from quantskeptic.stats.sharpe import _ZERO_VOLATILITY_RTOL
 
 __all__ = [
@@ -482,7 +482,7 @@ def _call_metric(
     """Apply a user metric to a copy of the block and validate its ``N`` scores."""
     n_configs = returns.shape[1]
     # A copy, so that a metric mutating its input cannot alter the other combinations.
-    scores = np.asarray(metric(returns.copy()), dtype=np.float64)
+    scores = as_float_array(metric(returns.copy()), "the metric callable output")
     if scores.shape != (n_configs,):
         raise ValueError(
             f"the metric callable must return one score per column, shape ({n_configs},), "

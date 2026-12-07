@@ -10,7 +10,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import special, stats
 
-from quantskeptic._validation import check_finite_float
+from quantskeptic._validation import as_float_array, check_bool, check_finite_float
 
 __all__ = [
     "HaircutSharpeResult",
@@ -59,8 +59,8 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
     Raises
     ------
     ValueError
-        If ``pvalues`` is not 1-D, is empty, contains NaN or values outside [0, 1], or if
-        ``method`` is unknown.
+        If ``pvalues`` is not real-valued or not 1-D, is empty, contains NaN or values
+        outside [0, 1], or if ``method`` is unknown.
 
     References
     ----------
@@ -84,7 +84,7 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
     """
     if method not in _METHODS:
         raise ValueError(f"method must be one of {_METHODS}, got {method!r}.")
-    p = np.asarray(pvalues, dtype=np.float64)
+    p = as_float_array(pvalues, "pvalues")
     if p.ndim != 1:
         raise ValueError(f"pvalues must be 1-D, got an array with shape {p.shape}.")
     m = p.shape[0]
@@ -139,7 +139,8 @@ def sharpe_to_tstat(sharpe_ratio: float, n_periods: float) -> float:
     Raises
     ------
     ValueError
-        If ``sharpe_ratio`` is not finite or ``n_periods`` is not a finite positive number.
+        If ``sharpe_ratio`` is not finite, ``n_periods`` is not a finite positive number,
+        or the t-statistic overflows float64.
 
     References
     ----------
@@ -156,7 +157,13 @@ def sharpe_to_tstat(sharpe_ratio: float, n_periods: float) -> float:
     n = check_finite_float(n_periods, "n_periods")
     if n <= 0.0:
         raise ValueError(f"n_periods must be positive, got {n_periods!r}.")
-    return sr * math.sqrt(n)
+    tstat = sr * math.sqrt(n)
+    if not math.isfinite(tstat):
+        raise ValueError(
+            f"the t-statistic overflows float64 (sharpe_ratio={sharpe_ratio!r}, "
+            f"n_periods={n_periods!r})."
+        )
+    return tstat
 
 
 def tstat_to_pvalue(tstat: float, two_sided: bool = True) -> float:
@@ -183,7 +190,7 @@ def tstat_to_pvalue(tstat: float, two_sided: bool = True) -> float:
     Raises
     ------
     ValueError
-        If ``tstat`` is not finite.
+        If ``tstat`` is not finite or ``two_sided`` is not a bool.
 
     References
     ----------
@@ -199,7 +206,7 @@ def tstat_to_pvalue(tstat: float, two_sided: bool = True) -> float:
 
     """
     t = check_finite_float(tstat, "tstat")
-    if two_sided:
+    if check_bool(two_sided, "two_sided"):
         return min(1.0, 2.0 * float(stats.norm.sf(abs(t))))
     return float(stats.norm.sf(t))
 
@@ -327,7 +334,7 @@ def haircut_sharpe(
     n_years = check_finite_float(years, "years")
     if n_years <= 0.0:
         raise ValueError(f"years must be positive, got {years!r}.")
-    t = sr * math.sqrt(n_years)  # sharpe_to_tstat, Harvey & Liu (2015) footnote 21
+    t = sharpe_to_tstat(sr, n_years)  # Harvey & Liu (2015) footnote 21; overflow raises
     if isinstance(n_tests, bool) or not isinstance(n_tests, (int, np.integer)) or n_tests < 1:
         raise ValueError(f"n_tests must be an integer >= 1, got {n_tests!r}.")
     m = int(n_tests)
@@ -345,7 +352,7 @@ def haircut_sharpe(
         log_adj = min(0.0, log_p + log_mult)
         adjusted_p = math.exp(log_adj)
     else:
-        others = np.asarray(other_pvalues, dtype=np.float64)
+        others = as_float_array(other_pvalues, "other_pvalues")
         if others.ndim != 1 or others.shape[0] != m - 1:
             raise ValueError(
                 f"other_pvalues must be 1-D with n_tests - 1 = {m - 1} entries, "

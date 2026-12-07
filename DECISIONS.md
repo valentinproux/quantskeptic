@@ -398,3 +398,23 @@ fails, but more over-rejection, and it would change every published number for n
 T ≥ 60); falling back to plug-in moments
 when the corrected term is non-positive (two estimators behind one function, discontinuous
 results); an option argument (API growth for a small-sample corner case).
+
+### D25 — Input-validation rules from the deterministic sweep (2026-12-08, agent, M6.3a)
+Decision: (1) arrays go through `as_float_array`, which rejects complex dtypes (even with a
+zero imaginary part: the dtype is the contract) and wraps NumPy's `TypeError` in a
+`ValueError`; object arrays and pandas nullable `Float64` without missing values are accepted.
+(2) `check_finite_float` rejects `str` / `bytes`, so `"0.05"` is no longer parsed. (3) A finite
+input whose result overflows float64 raises `ValueError` instead of returning `0.0` / `inf`;
+the overflow is detected under `np.errstate(over="ignore")` so no NumPy warning leaks.
+(4) `probabilistic_sharpe_ratio` with a benchmark near ±1e308 returns its exact limit (0 or
+1) without a warning; `minimum_track_record_length` keeps returning `inf` when
+`SR <= SR*` (D6) and now uses `norm.isf(alpha)` (within 5e-16 relative of the old value for
+usual `alpha`, finite for tiny `alpha`). (5) Flags (`two_sided`) must be `bool` or
+`numpy.bool_`, like `expanding` in `WalkForwardSplit`.
+Why: ARCHITECTURE "Errors" asks for an actionable `ValueError` on invalid input and no
+silent NaN propagation; the sweep (`tests/test_input_validation.py`) found ~60 inputs that
+violated it. `hypothesis` is unavailable in the agent sandbox, so the sweep is a fixed
+catalog of bad values per argument; M6.3 (hypothesis) stays open to extend it.
+Alternatives considered: accepting complex arrays with zero imaginary part (silently
+coerces a likely caller bug); clipping or returning `inf` on overflow (a Sharpe ratio of
+`inf` from finite returns is not a meaningful answer).

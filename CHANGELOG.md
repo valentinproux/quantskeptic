@@ -122,3 +122,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `gaussian_returns` and `noise_strategies` validate their inputs like the other
   generators: a NaN `vol` or a non-integer `n_obs` / `n_strategies` raises `ValueError`
   instead of returning NaNs or a NumPy `TypeError`.
+- Input validation sweep over the public API (M6.3a): every invalid input now raises
+  `ValueError`. Complex, string or `None`-containing arrays (previously a NumPy `TypeError`,
+  or the imaginary part silently dropped); a NaN / infinite `mean`, an infinite `vol` or
+  `df`, and non-numeric float arguments in the synthetic generators (previously NaN / inf
+  returns or `TypeError`); a non-numeric `alpha` in `minimum_track_record_length` and a
+  boolean or non-numeric `sr_variance`; numeric strings such as `"0.05"` for any float
+  argument; a non-bool `two_sided` in `tstat_to_pvalue`; finite inputs whose result
+  overflows float64 (`sharpe_ratio` of returns of order 1e300 previously returned 0.0;
+  `annualize_sharpe`, `sharpe_to_tstat`, `haircut_sharpe` and the generators returned inf).
+- `minimum_track_record_length` uses `Phi^-1` of the upper tail (`norm.isf(alpha)`), so it
+  stays finite for `alpha < 1.1e-16`, where `1 - alpha` rounds to 1.
