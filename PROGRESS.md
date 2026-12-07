@@ -14,6 +14,19 @@ Template:
 
 ---
 
+## 2026-12-07 UTC — M6.5 `check_seed` rejects booleans (M6.3 blocked) — done
+- What: M6.3 marked `[!]` (no `hypothesis` in the sandbox, no network); M6.4 depends on it,
+  so I split the known input-validation defect from retro 2026-W49 into M6.5 and fixed it:
+  `check_seed` (used by all six synthetic generators) now rejects `bool` / `numpy.bool_`.
+- Validation: new tests (`True`, `False`, `np.bool_`) on `check_seed` and
+  `gaussian_returns`; the `True`/`False` cases fail on the old code; `np.int64(7)` gives the
+  same stream as `7`. Partial gate as above: ruff, mypy `--ignore-missing-imports`, full
+  tests + doctests without coverage.
+- Notes: Self-review: `np.bool_` was already rejected (not an `int` subclass), kept as a
+  regression case. Remaining retro items (`haircut_sharpe` p-value underflow, argument
+  names) left for M6.3 / the pre-release API review. Remote CI unchecked.
+- Next: unblock M6.3 (enable package installs), then M6.4; M7 waits for M6.
+
 ## 2026-12-07 UTC — R2026-49.4 Independent Monte Carlo check of MinTRL — done
 - What: `test_mintrl_monte_carlo_with_known_population_moments` (tests/stats/test_sharpe.py),
   two standardized-Gamma cases (skew −1, kurt 4.5, SR 0.1, SR* 0, α 5 %; skew +√2, kurt 6,

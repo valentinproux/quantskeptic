@@ -103,6 +103,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   PSR check; README AR(1) PSR size 8–10 %.
 
 ### Fixed
+- Synthetic data generators reject boolean seeds (`seed=True` silently meant `seed=1`).
 - Experiments: `--quick` smoke runs write to a new temporary directory unless `--out-dir`
   is given, so they no longer overwrite the published `experiments/results/`.
 - `probability_of_backtest_overfitting`: scores within `1e-9 · max|score|` of each other

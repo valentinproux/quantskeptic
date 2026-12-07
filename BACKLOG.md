@@ -206,8 +206,16 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 - [x] **M6.2c** Report sections "Limitations and discussion", "Conclusion", reference
   list; final read-through for consistency and length (6–10 pages). size: M. deps: M6.2b.
   (Done; ≈ 3 800 words, 15 references, linked from the README.)
-- [ ] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation
+- [!] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation
   (NaN, inf, empty, wrong shapes). size: M. deps: M1–M4.
+  (Blocked 2026-12-07: `hypothesis` is not installed in the agent sandbox and package installs
+  have no network; unblock by enabling installs for the scheduled sessions. Known defects
+  split out as M6.5.)
+- [x] **M6.5** `check_seed` rejects booleans. size: S. deps: none. Found in retro 2026-W49:
+  `bool` is an `int` subclass, so `seed=True` silently meant `seed=1` in every synthetic
+  generator. Accept: `True`/`False` raise `ValueError` in `check_seed` and the generators;
+  numpy integers still accepted; tests fail on the old code.
+  (Done; same rule as `check_finite_float`.)
 - [ ] **M6.4** Release checklist for v0.1.0 in `docs/RELEASE.md` (version bump, changelog,
   build `python -m build` locally works) — **do not tag or publish**; add a `[?]` question
   asking the maintainer to release. size: S. deps: all above.

@@ -84,6 +84,21 @@ def test_check_seed_rejects_invalid_type() -> None:
         check_seed("42")  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("seed", [True, False, np.bool_(True)])
+def test_check_seed_rejects_bools(seed: bool) -> None:
+    # bool is an int subclass: without the check, seed=True silently meant seed=1.
+    with pytest.raises(ValueError, match="seed"):
+        check_seed(seed)
+    with pytest.raises(ValueError, match="seed"):
+        gaussian_returns(10, seed=seed)
+
+
+def test_check_seed_accepts_numpy_integers_like_ints() -> None:
+    a = check_seed(np.int64(7)).normal(size=3)
+    b = check_seed(7).normal(size=3)
+    np.testing.assert_array_equal(a, b)
+
+
 # ---------------------------------------------------------------- student_t_returns
 
 

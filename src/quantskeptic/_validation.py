@@ -109,6 +109,9 @@ def as_returns_matrix(
 def check_seed(seed: SeedLike) -> np.random.Generator:
     """Return a NumPy ``Generator`` from a seed, a generator, or ``None``.
 
+    Booleans are rejected: ``bool`` is a subclass of ``int``, so ``seed=True`` would
+    otherwise silently mean ``seed=1`` (same rule as ``check_finite_float``).
+
     Examples
     --------
     >>> rng = check_seed(42)
@@ -118,7 +121,7 @@ def check_seed(seed: SeedLike) -> np.random.Generator:
     """
     if isinstance(seed, np.random.Generator):
         return seed
-    if seed is None or isinstance(seed, int | np.integer):
+    if seed is None or (isinstance(seed, int | np.integer) and not isinstance(seed, bool)):
         return np.random.default_rng(seed)
     raise ValueError(f"seed must be an int, a numpy Generator or None, got {type(seed)!r}.")
 
