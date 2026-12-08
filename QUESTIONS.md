@@ -46,6 +46,31 @@ C) both.
 Agent recommendation: C — A restores the real quality gate, which matters more than M6.3.
 **Answer:** _(maintainer)_
 
+### Q3 — Rename two Sharpe arguments before v0.1.0? (opened 2026-12-08, task M6.6)
+Context: pre-release audit of the 31 exported names (`__version__` included) (signatures, docstrings, sub-package
+`__all__`). All are documented with References and Examples and re-exported consistently.
+The only naming inconsistency is the Sharpe ratio argument itself:
+
+| function | today | papers / rest of the API |
+|---|---|---|
+| `annualize_sharpe` | `sharpe` | `sharpe_ratio` (as in `sharpe_to_tstat`) |
+| `haircut_sharpe` | `sr_annual`, `years` | `sharpe_ratio` (as in `HaircutSharpeResult.sharpe_ratio`), `years` |
+
+Differences kept on purpose (no change proposed): `annualize_sharpe_lo` takes an integer
+`periods_per_year` (Lo 2002, "Time aggregation": the sum runs over lags 1..q−1) while
+`annualize_sharpe` accepts a float; `WalkForwardSplit.gap` counts observations (as
+scikit-learn's `TimeSeriesSplit`) while `embargo` in `PurgedKFold` / `CombinatorialPurgedCV` is a fraction of T (AFML §7.4);
+`probability_of_backtest_overfitting(perf_matrix)` vs
+`deflated_sharpe_ratio_from_trials(trial_returns)` (PBO accepts any performance series,
+DSR needs returns).
+A rename breaks keyword callers once released. Before v0.1.0 it only touches the two
+signatures, docstrings and error messages, the CHANGELOG and one keyword-based test table in
+`tests/stats/test_multiple_testing.py` (examples and experiments pass them positionally).
+Options: A) keep the names; B) rename `sr_annual` → `sharpe_ratio` in `haircut_sharpe`;
+C) B and `sharpe` → `sharpe_ratio` in `annualize_sharpe`.
+Agent recommendation: C, before the release (the docstring keeps saying "annualized").
+**Answer:** _(maintainer)_
+
 ## Answered
 
 _(none)_

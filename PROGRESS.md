@@ -14,6 +14,26 @@ Template:
 
 ---
 
+## 2026-12-08 UTC — M6.6 Pre-release API consistency audit — done
+- What: no backlog task was eligible (M6.4 depends on the blocked M6.3, see Q2; M7 waits
+  for M6), so I added M6.6 for the API review the 2026-W49 retro left open. Checked all 31
+  names in `quantskeptic.__all__`: signatures, units, docstring sections, sub-package
+  `__all__` vs top level. One inconsistency: the Sharpe argument is `sharpe` in
+  `annualize_sharpe` and `sr_annual` in `haircut_sharpe` vs `sharpe_ratio` elsewhere →
+  Q3 (rename before v0.1.0, with the call sites it touches). No code change.
+- Validation: introspection script over `__all__` (every function and class documents all
+  its parameters and has References and Examples; sub-package exports ⊆ top level); grep of
+  keyword call sites. The `haircut_sharpe` p-value underflow from the retro is already
+  handled (log-space bound since M6.3a). Partial gate: ruff, `mypy
+  --ignore-missing-imports`, 1202 tests + doctests without coverage.
+- Notes: Self-review: corrected two citations in Q3 to what the code cites (Lo 2002
+  "Time aggregation", AFML §7.4) and the list of call sites a rename touches (a keyword
+  test table). Remote CI still unreadable: the API refuses `vqlentinn/quantskeptic` after
+  the rename and this session cannot attach `valentinproux/quantskeptic`; same sandbox
+  limits (no network, no stubs / pytest-cov / hypothesis).
+- Next: nothing is unblocked until Q2 (M6.3 / M6.4) is answered; Q3 can be applied in one
+  small task once answered.
+
 ## 2026-12-08 UTC — M6.3a Deterministic input-validation sweep — done
 - What: split M6.3 (needs `hypothesis`) into M6.3a. Probed every public function with a
   catalog of bad values per argument; fixed the ~60 inputs that did not raise `ValueError`:
