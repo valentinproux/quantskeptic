@@ -27,6 +27,7 @@ MODULES = [
     "quantskeptic.cv.combinatorial",
     "quantskeptic.cv.purged",
     "quantskeptic.cv.walk_forward",
+    "quantskeptic.cv.uniqueness",
     "quantskeptic.overfitting.pbo",
     "quantskeptic.backtest.vectorized",
 ]

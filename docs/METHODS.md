@@ -24,6 +24,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 | 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
+| 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
 
 ---
 
@@ -303,3 +304,27 @@ rows (warm-up) are dropped, the next 1 000 are in sample and the last 500 out of
 N ∈ {1, 10, 100, 1000} the best IS rule among the first N columns is selected; reported:
 annualized (`√252`, §1) IS and OOS Sharpe ratios, PSR against 0 (§4), DSR with N columns as
 independent trials (§7), PBO on the IS matrix with S = 16 (§8, N ≥ 2).
+
+## 14. Label uniqueness and the sequential bootstrap
+
+López de Prado, M. (2018). *Advances in Financial Machine Learning*, ch. 4 (sections 4.3–4.5,
+snippets 4.1–4.9).
+
+Labels `i = 1..I` with spans `[t0_i, t1_i]` (same `t1` Series as §10) on a sorted grid of
+bars `t` (the price-series index; default here: the distinct `t0`, D27). Closed spans:
+- indicator `1_{t,i} = 1` if `t0_i ≤ t ≤ t1_i`, else 0;
+- number of concurrent events `c_t = Σ_i 1_{t,i}`;
+- uniqueness `u_{t,i} = 1_{t,i} / c_t`; average uniqueness
+  `ū_i = (Σ_t u_{t,i}) / (Σ_t 1_{t,i})` ∈ `(0, 1]` (every label must cover ≥ 1 bar).
+
+Sequential bootstrap (§4.5.2): draws `φ = (φ_1, φ_2, …)` with replacement. Given the
+labels drawn so far (repeats count),
+`u_{t,j} = 1_{t,j} / (1 + Σ_{k∈φ} 1_{t,k})`, `ū_j = Σ_t u_{t,j} / Σ_t 1_{t,j}`, and the next
+draw is `j` with probability `δ_j = ū_j / Σ_k ū_k` (the first draw is uniform). A label
+drawn `m` times has `ū = 1/(1 + m)` even without overlaps, so repeats are penalised: it does
+not reduce to the standard bootstrap for non-overlapping labels.
+Worked example (§4.5.3): `t1 = {0: 2, 2: 3, 4: 5}`, bars 0..5 → `c = [1, 1, 2, 1, 1, 1]`,
+`ū = (5/6, 3/4, 1)`; after drawing the second label `δ = (5/14, 3/14, 6/14)`, after drawing
+the third as well `δ = (5/11, 3/11, 3/11)`.
+Implementation (D27): spans are contiguous bar ranges `[s_i, e_i]`, so `c_t` is a difference
+array and every `ū_j` a prefix-sum difference: `O(n_bars + I)` per draw, no indicator matrix.

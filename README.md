@@ -35,7 +35,7 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 | | Standard error under non-normality, Minimum Track Record Length, Lo (2002) annualization | ✅ |
 | Selection bias | Expected maximum Sharpe over N trials, **Deflated Sharpe Ratio** | ✅ |
 | Multiple testing | Bonferroni, Holm, BH, BHY adjusted p-values; Harvey–Liu Sharpe haircut | ✅ |
-| Cross-validation | **Purged K-fold with embargo**, Combinatorial Purged CV with path reconstruction, walk-forward (scikit-learn compatible) | ✅ |
+| Cross-validation | **Purged K-fold with embargo**, Combinatorial Purged CV with path reconstruction, walk-forward (scikit-learn compatible); label uniqueness and sequential bootstrap for overlapping labels | ✅ |
 | Overfitting | **Probability of Backtest Overfitting** (CSCV), performance degradation | ✅ |
 | Backtesting | Minimal vectorized backtester (one-period lag, turnover, proportional costs) | ✅ |
 | Experiments | "Mining noise", DSR calibration, CV leakage Monte Carlo studies (`experiments/`) | ✅ |

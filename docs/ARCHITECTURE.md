@@ -19,7 +19,8 @@ src/quantskeptic/
 │   ├── _purging.py      # shared label-span validation and purging helpers
 │   ├── purged.py        # PurgedKFold (purging + embargo)
 │   ├── combinatorial.py # CombinatorialPurgedCV + path reconstruction
-│   └── walk_forward.py  # WalkForwardSplit (expanding / rolling)
+│   ├── walk_forward.py  # WalkForwardSplit (expanding / rolling)
+│   └── uniqueness.py    # label concurrency, average uniqueness, sequential bootstrap
 ├── overfitting/         # backtest overfitting diagnostics
 │   └── pbo.py           # CSCV, probability of backtest overfitting, degradation
 ├── backtest/            # minimal vectorized backtester

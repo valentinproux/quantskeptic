@@ -405,6 +405,36 @@ def test_walk_forward_split(
     _check(run, lambda s: _check_splits(s, n_obs))
 
 
+@_FUZZ
+@given(
+    st.integers(0, 30),
+    t1_offsets,
+    st.one_of(st.none(), st.integers(-3, 40).map(range), vectors(max_len=40), scalar),
+    st.one_of(st.none(), small_int, scalar),
+    st.integers(0, 2**32),
+)
+def test_label_uniqueness(
+    n_obs: int, offsets: list[int] | None, bar_index: Any, n_samples: Any, seed: int
+) -> None:
+    t1: Any = _make_t1(n_obs, offsets)  # None (not a Series) is hostile input too
+
+    def check_uniqueness(u: npt.NDArray[np.float64]) -> None:
+        assert u.shape == (n_obs,)
+        assert np.all((u > 0.0) & (u <= 1.0))
+
+    def check_counts(c: npt.NDArray[np.int64]) -> None:
+        assert c.dtype == np.int64
+        assert np.all(c >= 0)
+
+    def check_draws(d: npt.NDArray[np.intp]) -> None:
+        assert d.ndim == 1
+        assert np.all((d >= 0) & (d < n_obs))
+
+    _check(lambda: qs.average_uniqueness(t1, bar_index), check_uniqueness)
+    _check(lambda: qs.num_concurrent_events(t1, bar_index), check_counts)
+    _check(lambda: qs.sequential_bootstrap(t1, n_samples, bar_index, seed), check_draws)
+
+
 # ---------------------------------------------------------------- synthetic data
 
 seeds = st.one_of(st.integers(0, 2**32), st.none(), scalar)

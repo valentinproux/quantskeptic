@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from quantskeptic.backtest import BacktestResult, vectorized_backtest
-from quantskeptic.cv import CombinatorialPurgedCV, PurgedKFold, WalkForwardSplit
+from quantskeptic.cv import (
+    CombinatorialPurgedCV,
+    PurgedKFold,
+    WalkForwardSplit,
+    average_uniqueness,
+    num_concurrent_events,
+    sequential_bootstrap,
+)
 from quantskeptic.data import (
     ar1_returns,
     gaussian_returns,
@@ -52,6 +59,7 @@ __all__ = [
     "annualize_sharpe",
     "annualize_sharpe_lo",
     "ar1_returns",
+    "average_uniqueness",
     "deflated_sharpe_ratio",
     "deflated_sharpe_ratio_from_trials",
     "degradation_regression",
@@ -60,9 +68,11 @@ __all__ = [
     "haircut_sharpe",
     "minimum_track_record_length",
     "noise_strategies",
+    "num_concurrent_events",
     "probabilistic_sharpe_ratio",
     "probability_of_backtest_overfitting",
     "random_signal_strategies",
+    "sequential_bootstrap",
     "sharpe_ratio",
     "sharpe_std_error",
     "sharpe_to_tstat",

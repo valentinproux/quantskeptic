@@ -83,6 +83,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   PSR/DSR calibration, CV leakage), limitations and conclusion; linked from the README.
 - `docs/RELEASE.md`: release checklist for v0.1.0 and readiness against the VISION
   criteria; a test checks that `quantskeptic.__version__` matches the package metadata.
+- `num_concurrent_events(t1, bar_index=None)`, `average_uniqueness(t1, bar_index=None)` and
+  `sequential_bootstrap(t1, n_samples=None, bar_index=None, seed=None)`: label concurrency,
+  average uniqueness and the sequential bootstrap for overlapping labels (López de Prado
+  2018, ch. 4), with the same `t1` convention as the CV splitters.
 
 ### Changed
 - Sharpe SE, PSR, MinTRL and DSR: the bias-corrected skewness/kurtosis estimators are now

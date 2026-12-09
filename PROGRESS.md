@@ -14,6 +14,26 @@ Template:
 
 ---
 
+## 2026-12-09 UTC — M7.1 Sample uniqueness and sequential bootstrap — done
+- What: new `cv/uniqueness.py` with `num_concurrent_events` (c_t), `average_uniqueness` (ū_i)
+  and `sequential_bootstrap` (AFML ch. 4), same `t1` convention as the splitters, optional
+  `bar_index` grid (default: distinct label starts); exported in `cv` and top level. Prefix
+  sums over contiguous bar ranges replace the dense indicator matrix (O(n_bars + I) per draw).
+  METHODS §14, D27, ARCHITECTURE layout, README feature table, CHANGELOG.
+- Validation: AFML §4.5.3 worked example by hand (c_t, ū = 5/6, 3/4, 1; δ = 5/14, 3/14, 6/14
+  then 5/11, 3/11, 3/11); Monte Carlo of the sampler's draw frequencies (6 000 samples, 4 SE
+  tolerance); transcription of snippets 4.3–4.5 on a dense indicator matrix as reference
+  (5 random span sets, every step of a 40-draw path, rtol 1e-12); AFML §4.5.4 Monte Carlo
+  (sequential bootstrap more unique than standard, medians in the book's ranges); new
+  hypothesis fuzz test plus a 60 000-call local random sweep, no failure. A mutation that
+  ignores repeated draws fails 6 tests. Full gate green, 1304 tests, coverage 100 %.
+- Notes: Self-review: corrected a false claim (docstring, METHODS) that the sequential
+  bootstrap reduces to the standard one without overlaps — repeats are still penalised;
+  rejected ragged / scalar `bar_index` with a clear message; removed `# type: ignore` from a
+  draft of the fuzz test (forbidden, and mypy does not check tests). Remote CI still
+  unreadable: the API refuses `vqlentinn/quantskeptic` (renamed repository); git push works.
+- Next: M7.2 (stationary block bootstrap CI for Sharpe), unless Q3/Q4 are answered first.
+
 ## 2026-12-09 UTC — M6.4 Release checklist for v0.1.0 — done
 - What: `docs/RELEASE.md` (readiness table against the VISION "done" criteria, decisions to
   take, 10 release steps, known points); `test_version_matches_the_package_metadata` in

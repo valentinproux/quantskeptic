@@ -238,8 +238,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M7 — Extensions (only after M6)
 
-- [ ] **M7.1** Sample uniqueness and sequential bootstrap (AFML ch. 4) for overlapping
+- [x] **M7.1** Sample uniqueness and sequential bootstrap (AFML ch. 4) for overlapping
   labels. size: M.
+  (Done; `cv/uniqueness.py`: `num_concurrent_events`, `average_uniqueness`,
+  `sequential_bootstrap`, prefix sums instead of the indicator matrix — D27, METHODS §14.)
 - [ ] **M7.2** Bootstrapped confidence intervals for Sharpe (stationary block bootstrap).
   size: M.
 - [ ] **M7.3** Sharpe ratio difference test between two strategies (Jobson–Korkie with

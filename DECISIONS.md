@@ -447,3 +447,26 @@ D25 overflow errors for |r| ~ 1e100, changing tested behavior without need); div
 `max|r|` instead of a power of two (rounds, so ordinary results would change in the last
 bits); raising `ValueError` on underflow (a defined, exactly computable statistic refused).
 
+### D27 — Label uniqueness and sequential bootstrap in `cv/` (2026-12-09, agent, M7.1)
+Decision: (1) `num_concurrent_events`, `average_uniqueness` and `sequential_bootstrap` live in
+a new module `cv/uniqueness.py` (no new sub-package): they take the same `t1` Series as the
+splitters (validated by the shared `_label_times`) and serve the same purpose, overlapping
+labels. (2) Spans are closed, `t0_i ≤ t ≤ t1_i`, as AFML snippet 4.1 (`count.loc[tIn:tOut]`)
+and the purging overlap rule of §10. (3) `bar_index` (strictly increasing, same kind as
+`t1`: datetimes, or numbers) is the grid on which `c_t` is measured; by default the distinct
+label starts, i.e. one bar per observation as in the M3/M5 experiments. AFML uses the full
+price-bar index; a denser grid changes the weights, so callers with intraday bars should pass
+it. A label covering no bar raises `ValueError` (its uniqueness is 0/0). (4) The sequential
+bootstrap counts repeats in `φ` (snippet 4.5, `indM[phi].sum(axis=1)`), and computes `δ` by
+prefix sums over contiguous bar ranges instead of the dense `(n_bars, I)` indicator matrix:
+same numbers (tested against a transcription of snippets 4.3–4.5 to 1e-12), `O(n_bars + I)`
+memory and time per draw instead of `O(n_bars · I)`. (5) Draws use
+`Generator.choice(I, p=δ)`. (6) Functions return NumPy arrays (ARCHITECTURE "vectors out"):
+`c_t` in bar order, `ū` and the draws in label order (positions `0..I−1`).
+Why: AFML ch. 4; VISION "leakage-free cross-validation" (BACKLOG M7.1).
+Alternatives considered: a new `labels/` or `weights/` sub-package (needs its own DECISIONS
+entry and adds a layer for three functions); returning pandas Series indexed by bar time
+(breaks the "vectors out are ndarray" convention); default grid `t0 ∪ t1` (arbitrary, and
+gaps between label times would still be missing); the return-attribution weights of AFML
+§4.6 and time decay §4.7 (not in the task; possible follow-up).
+
