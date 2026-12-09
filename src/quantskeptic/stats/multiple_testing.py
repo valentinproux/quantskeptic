@@ -116,6 +116,30 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
     return adjusted
 
 
+# Above this size c(m) comes from its asymptotic expansion instead of an m-element sum.
+_HARMONIC_SUM_MAX = 10**6
+
+
+def _harmonic_number(m: int) -> float:
+    """Return ``c(m) = sum_{k=1}^{m} 1 / k`` without allocating ``m`` floats for large ``m``.
+
+    Up to ``10**6`` terms the sum is computed directly. Beyond, the Euler–Maclaurin
+    expansion ``ln m + gamma + 1/(2m) - 1/(12 m^2) + 1/(120 m^4)`` is used: its error is
+    below ``1/(252 m^6) < 1e-38`` there, far under float64 resolution, and it stays finite
+    for any ``m`` (the direct sum needs ``8 m`` bytes, i.e. fails from ``m`` ~ 1e9).
+    """
+    if m <= _HARMONIC_SUM_MAX:
+        return float(np.sum(1.0 / np.arange(1, m + 1)))
+    x = float(m)
+    return (
+        math.log(x)
+        + float(np.euler_gamma)
+        + 1.0 / (2.0 * x)
+        - 1.0 / (12.0 * x**2)
+        + 1.0 / (120.0 * x**4)
+    )
+
+
 def sharpe_to_tstat(sharpe_ratio: float, n_periods: float) -> float:
     """Convert a Sharpe ratio into the t-statistic of a zero-mean test.
 
@@ -311,8 +335,9 @@ def haircut_sharpe(
     ------
     ValueError
         If an argument is out of range or not finite, if ``other_pvalues`` does not have
-        ``n_tests - 1`` entries in [0, 1], or if the t-statistic is so large that its
-        p-value underflows while ``other_pvalues`` is given.
+        ``n_tests - 1`` entries in [0, 1], if the t-statistic is so large that its
+        p-value underflows while ``other_pvalues`` is given, or so large (> ~1.9e154)
+        that even its log p-value underflows.
 
     References
     ----------
@@ -344,11 +369,18 @@ def haircut_sharpe(
     # Work with log p-values so that very large t-statistics keep a finite haircut
     # instead of underflowing to p = 0 (and t_adj = inf).
     log_p = math.log(2.0) + float(stats.norm.logsf(t))
+    if not math.isfinite(log_p):
+        # Even log p underflows (t > ~1.9e154, where t^2 / 2 overflows): the adjusted
+        # t-statistic would be returned as inf (D25: overflow raises).
+        raise ValueError(
+            f"t-statistic {t:.3g} is too large: even its log p-value underflows; "
+            "check sr_annual and years."
+        )
     if other_pvalues is None:
         # Upper bound over the unknown p-values of the other tests (all set to 1).
         log_mult = math.log(m)
         if method == "bhy":
-            log_mult += math.log(float(np.sum(1.0 / np.arange(1, m + 1))))
+            log_mult += math.log(_harmonic_number(m))
         log_adj = min(0.0, log_p + log_mult)
         adjusted_p = math.exp(log_adj)
     else:

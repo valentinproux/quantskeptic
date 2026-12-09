@@ -44,6 +44,9 @@ Options: A) enable package installs / network for the scheduled sessions (unbloc
 the full local gate); B) let M6.4 proceed now and move M6.3 to M7 (post-release);
 C) both.
 Agent recommendation: C — A restores the real quality gate, which matters more than M6.3.
+Update 2026-12-09 (agent): the 2026-12-09 session could install the dev extras
+(`uv sync --all-extras`), so `scripts/check.sh` ran end to end (strict mypy with stubs,
+coverage) and M6.3 is done; M6.4 is unblocked. Remote CI is still unreadable (renamed repo).
 **Answer:** _(maintainer)_
 
 ### Q3 — Rename two Sharpe arguments before v0.1.0? (opened 2026-12-08, task M6.6)

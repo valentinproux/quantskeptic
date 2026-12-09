@@ -84,7 +84,8 @@ def vectorized_backtest(
     ValueError
         If the inputs have different shapes, are not 1-D or 2-D, have fewer than 2 periods
         or no asset, contain NaN or infinite values, are pandas objects with different
-        indexes (or columns), or ``cost_bps`` is negative or not finite.
+        indexes (or columns), ``cost_bps`` is negative or not finite, or the P&L, turnover
+        or costs overflow float64.
 
     Notes
     -----
@@ -122,12 +123,21 @@ def vectorized_backtest(
     # Flat book before the first period: w[-1] = 0.
     previous = np.vstack([np.zeros((1, weights.shape[1])), weights[:-1]])
     # One-period lag: the return of period t is earned by the position decided at t - 1.
-    gross = (previous * returns).sum(axis=1)
-    turnover = np.abs(weights - previous).sum(axis=1)
-    costs = cost * _BPS * turnover
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow is checked just below
+        gross = (previous * returns).sum(axis=1)
+        turnover = np.abs(weights - previous).sum(axis=1)
+        costs = cost * _BPS * turnover
+        net = gross - costs
+    # Finite inputs near the float64 limit can overflow in the products or sums (D25):
+    # refuse them rather than return inf / NaN P&L.
+    if not all(np.all(np.isfinite(a)) for a in (gross, turnover, costs, net)):
+        raise ValueError(
+            "the backtest P&L, turnover or costs overflow float64; positions or "
+            "asset_returns are far too large."
+        )
     return BacktestResult(
         gross_returns=gross,
-        net_returns=gross - costs,
+        net_returns=net,
         turnover=turnover,
         costs=costs,
     )

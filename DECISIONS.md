@@ -418,3 +418,32 @@ catalog of bad values per argument; M6.3 (hypothesis) stays open to extend it.
 Alternatives considered: accepting complex arrays with zero imaginary part (silently
 coerces a likely caller bug); clipping or returning `inf` on overflow (a Sharpe ratio of
 `inf` from finite returns is not a meaningful answer).
+
+### D26 — Exact rescaling of tiny returns; underflow and size limits from the fuzzing pass (2026-12-09, agent, M6.3)
+Decision: (1) the scale-invariant statistics (`sharpe_ratio`, the skewness / kurtosis of
+`_sharpe_moments`, the Lo autocorrelations) are computed on `r * 2**-e`, with `e` the
+binary exponent of `max|r|`, whenever `max|r| < 0.5`. Multiplying by a power of two is exact
+in floating point, so ordinary inputs give bit-identical results (the whole suite passed
+unchanged) and tiny ones the same result as their rescaled copy. (2) Large values are not
+scaled down: their overflow keeps raising `ValueError` (D25), and the PBO built-in metrics,
+`vectorized_backtest`, `random_signal_strategies` (compounded prices, which may also
+underflow to 0) and `haircut_sharpe` (log p-value below float64 for t > ~1.9e154) now follow
+the same rule. (3) `expected_max_sharpe` uses `norm.isf(1/N)` for `Phi^-1(1 - 1/N)`, finite
+for every N (same remedy as MinTRL in D25). (4) The BHY constant `c(m)` is summed directly up
+to 10**6 terms and taken from the Euler–Maclaurin expansion `ln m + gamma + 1/(2m) -
+1/(12m^2) + 1/(120m^4)` beyond (error < 1e-38 there).
+Why: found by `tests/test_fuzz.py` (hypothesis, wide local runs of 1 500–2 500 random
+examples per function and seed): squares and fourth powers of |r| ~ 1e-81 to 1e-160
+underflow, giving warnings, silently wrong Sharpe ratios (1.5e-7 relative at 2**-520), false
+"zero volatility" errors and a `ZeroDivisionError`. The committed profile is derandomized
+(60 examples per function) so CI replays the same cases; every defect also has a
+deterministic regression test in `tests/test_input_validation.py`.
+Not changed: the PBO "sharpe" metric with tiny values may still report a (spurious) zero
+volatility, a `ValueError`, not a wrong number. Valid but huge requests (PBO / CPCV with
+C(S, S/2) combinations of ~1e11, arrays of 2**40 rows) exhaust memory instead of raising;
+M7.5 proposes an explicit limit.
+Alternatives considered: scaling every input to max|r| in [0.5, 1) (would also remove the
+D25 overflow errors for |r| ~ 1e100, changing tested behavior without need); dividing by
+`max|r|` instead of a power of two (rounds, so ordinary results would change in the last
+bits); raising `ValueError` on underflow (a defined, exactly computable statistic refused).
+

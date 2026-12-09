@@ -394,7 +394,8 @@ def random_signal_strategies(
     ValueError
         If ``asset_returns`` is not 1-D, has NaN/inf or values ``<= -1``; the windows are
         not integers with ``1 <= min_window < max_window <= n_obs``; ``n_strategies`` is not
-        an integer in ``[1, C(max_window - min_window + 1, 2)]``; or ``cost_bps`` is invalid.
+        an integer in ``[1, C(max_window - min_window + 1, 2)]``; ``cost_bps`` is invalid;
+        or the compounded price path overflows or underflows float64.
 
     References
     ----------
@@ -441,7 +442,15 @@ def random_signal_strategies(
     fast = fast_all[chosen] + min_window
     slow = slow_all[chosen] + min_window
 
-    prices = np.cumprod(1.0 + returns)
+    with np.errstate(over="ignore", under="ignore"):  # checked just below
+        prices = np.cumprod(1.0 + returns)
+    # A compounded path beyond float64 (inf) or underflowing to 0 would give meaningless
+    # crossover signals (D25: overflow raises).
+    if not (np.all(np.isfinite(prices)) and np.all(prices > 0.0)):
+        raise ValueError(
+            "the compounded price path of asset_returns overflows or underflows float64; "
+            "the returns are far too large in magnitude or the series too long."
+        )
     moving_averages: dict[int, npt.NDArray[np.float64]] = {}
     for window in np.union1d(fast, slow).tolist():
         ma = np.full(n_obs, np.nan)

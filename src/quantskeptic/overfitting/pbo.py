@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Literal, NoReturn, TypeAlias
@@ -134,7 +135,8 @@ def probability_of_backtest_overfitting(
     ValueError
         If the matrix is invalid (not 2-D, NaN/inf, fewer than 2 columns), ``n_blocks``
         is odd, smaller than 2 or too large for ``T``, ``metric`` is unknown, a
-        column has zero volatility on an IS or OOS set with ``metric="sharpe"``, or a
+        column has zero volatility on an IS or OOS set with ``metric="sharpe"``, the
+        values are so large that a built-in metric would overflow float64, or a
         callable metric returns anything other than ``N`` finite values.
 
     References
@@ -169,6 +171,8 @@ def probability_of_backtest_overfitting(
     if not callable(metric) and metric not in ("sharpe", "mean"):
         raise ValueError(f"metric must be 'sharpe', 'mean' or a callable, got {metric!r}.")
     _check_n_blocks(n_blocks, n_obs)
+    if not callable(metric):
+        _check_no_overflow(matrix, metric)
 
     # Step 1: S contiguous blocks of equal size; the oldest T mod S rows are dropped.
     block_size = n_obs // n_blocks
@@ -447,6 +451,26 @@ def _builtin_performance(
                 _raise_zero_volatility(zero_vol)
             scores.append(mean / std)
         yield rows, scores[0], scores[1]
+
+
+def _check_no_overflow(matrix: npt.NDArray[np.float64], metric: PBOMetric) -> None:
+    """Refuse values so large that the built-in metric would overflow float64.
+
+    With ``M = max |r|`` over ``T`` rows, every sum in `_builtin_performance` is at most
+    ``T M`` and every sum of squares at most ``T (2 M)^2`` (deviations from a mean are at
+    most ``2 M``). Checking these bounds up front keeps the chunked computation free of
+    overflow, as ``sharpe_ratio`` does for a single series (D25).
+    """
+    n_obs = matrix.shape[0]
+    max_abs = float(np.max(np.abs(matrix)))
+    limit = sys.float_info.max / n_obs
+    if metric == "sharpe":
+        limit = math.sqrt(limit) / 2.0
+    if max_abs > limit:
+        raise ValueError(
+            f"perf_matrix values up to {max_abs:.3g} overflow float64 in the {metric!r} "
+            "metric; values this large are not per-period returns."
+        )
 
 
 def _raise_zero_volatility(zero_vol: npt.NDArray[np.bool_]) -> NoReturn:

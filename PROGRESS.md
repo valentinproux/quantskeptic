@@ -14,6 +14,31 @@ Template:
 
 ---
 
+## 2026-12-09 UTC — M6.3 Hypothesis fuzzing pass on the public API — done
+- What: this session could install the dev extras, so M6.3 is unblocked and the full
+  `check.sh` ran for the first time in an agent session (strict mypy with stubs, coverage).
+  New `tests/test_fuzz.py`: 24 derandomized hypothesis tests, one per public function or
+  splitter, asserting "ValueError with a message, or a well-formed result" (finite values,
+  probabilities in [0, 1], shapes, CV split invariants), no warning. Fixed 9 defects (D26):
+  `expected_max_sharpe` NaN/inf for N > 2**53 (`isf`); BHY `c(m)` allocating m floats
+  (Euler–Maclaurin beyond 1e6); underflow for tiny returns in `sharpe_ratio`, the moments and
+  the Lo autocorrelations (exact power-of-two rescaling; wrong Sharpe, false zero
+  volatility, `ZeroDivisionError`); overflow in `vectorized_backtest`, PBO built-in metrics,
+  `random_signal_strategies` prices (also underflow) and `haircut_sharpe` log p.
+- Validation: wide local runs (1 500–2 500 random examples per test, 7 seeds) until clean;
+  each defect has a deterministic regression test in `test_input_validation.py` that fails
+  on the old code (14 cases); references independent of the code: Newton/erfc normal
+  quantiles for `expected_max_sharpe` at N up to 1e30, `math.fsum` and the published
+  H(10^6) for `c(m)`, bit-exact scale invariance for the Sharpe statistics. Full gate green,
+  1244 tests, coverage 100 %.
+- Notes: Self-review: added the new errors to four `Raises` sections; extended the
+  rescaling to `sharpe_ratio` and the Lo autocorrelations after checking accuracy, not only
+  absence of errors, at 2**-520; pinned `seed=0` in the pre-existing "gaussian_returns vol
+  overflow" case, which failed at random (~9 % of runs, no seed); capped PBO blocks / CPCV
+  groups at 16 in the strategies (C(40, 20) exhausts memory) and opened M7.5 for an explicit
+  limit. Remote CI unreadable (API refuses the renamed repository); Q2 updated.
+- Next: M6.4 (release checklist), now unblocked.
+
 ## 2026-12-08 UTC — M6.6 Pre-release API consistency audit — done
 - What: no backlog task was eligible (M6.4 depends on the blocked M6.3, see Q2; M7 waits
   for M6), so I added M6.6 for the API review the 2026-W49 retro left open. Checked all 31

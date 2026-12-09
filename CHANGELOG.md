@@ -133,3 +133,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `annualize_sharpe`, `sharpe_to_tstat`, `haircut_sharpe` and the generators returned inf).
 - `minimum_track_record_length` uses `Phi^-1` of the upper tail (`norm.isf(alpha)`), so it
   stays finite for `alpha < 1.1e-16`, where `1 - alpha` rounds to 1.
+- Hypothesis fuzzing of the public API (M6.3): `expected_max_sharpe` (and the DSR) is
+  finite for `n_trials > 2**53` (previously NaN or inf, as `1 - 1/N` rounded to 1);
+  `haircut_sharpe` with `method="bhy"` no longer allocates `n_tests` floats (MemoryError
+  from ~1e9 tests, "math domain error" at 2**63); `sharpe_ratio`, `sharpe_std_error`, PSR,
+  MinTRL, DSR and `annualize_sharpe_lo` are exact for returns of tiny magnitude (previously
+  a division-by-zero warning, a slightly wrong Sharpe ratio, a false "zero volatility"
+  error or a `ZeroDivisionError`); `vectorized_backtest`, `random_signal_strategies`,
+  `probability_of_backtest_overfitting` and `haircut_sharpe` raise `ValueError` instead of
+  overflowing to inf (or underflowing to a zero price) on values near the float64 limit.

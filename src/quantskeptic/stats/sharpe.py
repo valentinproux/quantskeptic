@@ -54,7 +54,7 @@ def sharpe_ratio(returns: ReturnsLike) -> float:
     2.0
 
     """
-    r = as_returns_array(returns)
+    r = _scale_up_small(as_returns_array(returns))
     with np.errstate(over="ignore", invalid="ignore"):  # overflow is checked just below
         mean = float(np.mean(r))
         std = float(np.std(r, ddof=1))
@@ -65,6 +65,19 @@ def sharpe_ratio(returns: ReturnsLike) -> float:
     if _is_zero_volatility(std, r):
         raise ValueError("returns have zero volatility; the Sharpe ratio is undefined.")
     return mean / std
+
+
+def _scale_up_small(r: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Multiply ``r`` by the power of two that brings ``max|r|`` into [0.5, 1) if it is below.
+
+    The Sharpe ratio, skewness and kurtosis are scale-invariant, but squares and fourth
+    powers of tiny values underflow (silently wrong Sharpe ratios from |r| ~ 1e-157, false
+    "zero volatility" below, division by zero in the kurtosis from |r| ~ 1e-81). Scaling by
+    a power of two is exact in floating point, so ordinary inputs give bit-identical
+    results (D26). Large values are not scaled down: their overflow raises (D25).
+    """
+    exponent = int(np.frexp(np.max(np.abs(r)))[1]) if r.size else 0
+    return np.ldexp(r, -exponent) if exponent < 0 else r
 
 
 _OVERFLOW_MESSAGE = (
@@ -153,7 +166,9 @@ def _autocorrelations(r: npt.NDArray[np.float64], max_lag: int) -> npt.NDArray[n
     ``rho_k = sum_t (r_t - mean)(r_{t+k} - mean) / sum_t (r_t - mean)^2``; dividing by the
     full-sample sum of squares keeps the autocorrelation sequence positive semi-definite.
     """
-    centered = r - r.mean()
+    # Scale-invariant: exact power-of-two scaling avoids underflow of the products (D26).
+    scaled = _scale_up_small(r)
+    centered = scaled - scaled.mean()
     denom = float(np.dot(centered, centered))
     n_obs = r.shape[0]
     return np.array(
@@ -311,9 +326,11 @@ def _sharpe_moments(r: npt.NDArray[np.float64]) -> tuple[float, float, float]:
     (Monte Carlo comparison in DECISIONS.md D24).
     """
     sr = sharpe_ratio(r)
+    # Fourth powers underflow to 0 for |r| ~ 1e-81 (division by zero in scipy).
+    scaled = _scale_up_small(r)
     with np.errstate(over="ignore", invalid="ignore"):  # overflow is checked just below
-        skew = float(stats.skew(r, bias=False))
-        kurt = float(stats.kurtosis(r, fisher=False, bias=False))
+        skew = float(stats.skew(scaled, bias=False))
+        kurt = float(stats.kurtosis(scaled, fisher=False, bias=False))
     if not (math.isfinite(skew) and math.isfinite(kurt)):
         # Fourth powers overflow from |r - mean| ~ 1e77 even when the mean and std do not.
         raise ValueError(_OVERFLOW_MESSAGE)

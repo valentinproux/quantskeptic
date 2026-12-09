@@ -89,8 +89,10 @@ def expected_max_sharpe(n_trials: int, sr_variance: float) -> float:
         # single no-skill trial is its mean, 0.
         return 0.0
     gamma = float(np.euler_gamma)
-    z_mode = float(stats.norm.ppf(1.0 - 1.0 / n))
-    z_tail = float(stats.norm.ppf(1.0 - 1.0 / (n * math.e)))
+    # Upper-tail quantiles Phi^-1(1 - q) = isf(q): ``1 - 1/N`` rounds to 1.0 (ppf = inf)
+    # once N > 2**53, while isf(1/N) stays accurate for any N.
+    z_mode = float(stats.norm.isf(1.0 / n))
+    z_tail = float(stats.norm.isf(1.0 / (n * math.e)))
     return math.sqrt(variance) * ((1.0 - gamma) * z_mode + gamma * z_tail)
 
 

@@ -206,11 +206,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 - [x] **M6.2c** Report sections "Limitations and discussion", "Conclusion", reference
   list; final read-through for consistency and length (6–10 pages). size: M. deps: M6.2b.
   (Done; ≈ 3 800 words, 15 references, linked from the README.)
-- [!] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation
+- [x] **M6.3** Hypothesis-based fuzzing pass on all public functions for input validation
   (NaN, inf, empty, wrong shapes). size: M. deps: M1–M4.
-  (Blocked 2026-12-07: `hypothesis` is not installed in the agent sandbox and package installs
-  have no network; unblock by enabling installs for the scheduled sessions. Known defects
-  split out as M6.5.)
+  (Blocked 2026-12-07 for lack of `hypothesis`; unblocked 2026-12-09, when the session could
+  install the dev extras. Done: `tests/test_fuzz.py`, 24 derandomized property tests; 9
+  defects fixed, each with a deterministic regression test — D26.)
 - [x] **M6.5** `check_seed` rejects booleans. size: S. deps: none. Found in retro 2026-W49:
   `bool` is an `int` subclass, so `seed=True` silently meant `seed=1` in every synthetic
   generator. Accept: `True`/`False` raise `ValueError` in `check_seed` and the generators;
@@ -244,6 +244,13 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   Memmel correction; Ledoit–Wolf 2008 HAC version). size: M.
 - [ ] **M7.4** Effective number of independent trials from a correlation matrix of trial
   returns (e.g. via clustering), to feed DSR. size: M.
+- [ ] **M7.5** Explicit size limit for combinatorial requests. size: S. deps: M6.3.
+  Found by the fuzzing pass (D26): `probability_of_backtest_overfitting` with `n_blocks` ~ 40
+  and `CombinatorialPurgedCV` with `n_groups` ~ 40 build C(S, S/2) ~ 1e11 combinations and
+  die with `MemoryError` (or are killed). Accept: decide (DECISIONS) a documented limit on the
+  number of combinations (e.g. 10**7, far above the papers' S = 16 → 12 870) raising an
+  actionable `ValueError` before any allocation; tests at and just above the limit; no
+  change below it.
 
 ---
 
