@@ -247,8 +247,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   (Done; `stats/bootstrap.py`: `stationary_bootstrap`, `sharpe_ratio_confidence_interval`
   → `SharpeConfidenceInterval`, percentile interval, default block length `T^{1/3}` — D28,
   METHODS §15.)
-- [ ] **M7.3** Sharpe ratio difference test between two strategies (Jobson–Korkie with
+- [x] **M7.3** Sharpe ratio difference test between two strategies (Jobson–Korkie with
   Memmel correction; Ledoit–Wolf 2008 HAC version). size: M.
+  (Done; `stats/sharpe_difference.py`: `sharpe_ratio_difference_test` →
+  `SharpeDifferenceResult`, `method="hac"` (default) or `"memmel"` — D29, METHODS §16.)
 - [ ] **M7.4** Effective number of independent trials from a correlation matrix of trial
   returns (e.g. via clustering), to feed DSR. size: M.
 - [ ] **M7.5** Explicit size limit for combinatorial requests. size: S. deps: M6.3.

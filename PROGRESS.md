@@ -14,6 +14,27 @@ Template:
 
 ---
 
+## 2026-12-09 UTC — M7.3 Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) — done
+- What: new `stats/sharpe_difference.py`: `sharpe_ratio_difference_test(returns_a, returns_b,
+  method="hac" | "memmel")` → `SharpeDifferenceResult`; HAC = Ledoit & Wolf (2008) delta
+  method with prewhitened QS kernel, Andrews (1991) bandwidth, `T/(T − 4)`, all lags by FFT.
+  Exported in `stats` and top level; METHODS §16, D29, Q5, ARCHITECTURE, README, CHANGELOG;
+  hypothesis fuzz test. Started on the maintainer's request in a live session.
+- Validation: Memmel by two hand-computed examples (Walsh patterns, exact moments, ρ = 0 and
+  ρ ≠ 0) and a 4 000-sample Monte Carlo of the dispersion of SR̂_a − SR̂_b; HAC long-run
+  covariance vs the VAR(1) closed form (max error 4.8 % over 20 seeds, tested at 8 %); QS
+  kernel constants (∫k² = 1, k₂ = 18π²/125, k(5/6) = 3/π²); FFT lag sum vs a direct loop
+  (1e-12); Andrews bandwidth on AR(1); size Monte Carlo: IID 5.8 % / 5.5 %, AR(1) φ = 0.4
+  HAC 5.5 % vs Memmel 23 %; HAC ≈ Memmel SE on IID normal data. 5 formula mutants all
+  killed. Wide fuzz runs (15 000 examples) clean. Gate green, 1392 tests, coverage 100 %.
+- Notes: Self-review: the per-series scale-invariance test failed on the first draft (cap
+  and bandwidth weights depend on units) → standardized columns, D29 (4), Q5; a Memmel
+  mutant (ρ² → ρ) survived → second hand example with ρ ≠ 0; `1 − k(x)` lost digits near 0
+  → Taylor branch to z < 1e-2 with the z⁴ term; |r| ~ 1e150 overflowed the HAC moments →
+  exact power-of-two normalization of each series; removed `# type: ignore` from the tests.
+  Measured the paper's bandwidth bias on MA(1) (+9 %, +25 %) and documented it (D29).
+- Next: M7.4 (effective number of independent trials), or Q3/Q4/Q5 if answered.
+
 ## 2026-12-09 UTC — M7.2 Stationary bootstrap confidence interval for the Sharpe ratio — done
 - What: new `stats/bootstrap.py`: `stationary_bootstrap` (Politis & Romano 1994 index matrix,
   vectorized) and `sharpe_ratio_confidence_interval` → `SharpeConfidenceInterval` (percentile

@@ -26,6 +26,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
 | 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
 | 15 | Stationary bootstrap confidence interval for the Sharpe ratio | `stats/bootstrap.py` | done (M7.2) |
+| 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
 
 ---
 
@@ -351,4 +352,34 @@ Interval: for `b = 1..B` resamples, `SR*_b = mean(r*_b) / std(r*_b, ddof=1)` (§
 1995: optimal block-length order for variance estimation; their order for two-sided
 intervals, `T^{1/5}`, is shorter and keeps less dependence, D28), `B = 2000`. A resample with zero
 volatility (same rule as §1) raises `ValueError`. D28.
+
+## 16. Test of equal Sharpe ratios of two strategies
+
+Jobson, J. D. & Korkie, B. M. (1981). *Performance Hypothesis Testing with the Sharpe and
+Treynor Measures.* Journal of Finance 36(4). Memmel, C. (2003). *Performance Hypothesis
+Testing with the Sharpe Ratio.* Finance Letters 1(1). Ledoit, O. & Wolf, M. (2008). *Robust
+Performance Hypothesis Testing with the Sharpe Ratio.* Journal of Empirical Finance 15(5),
+§3.1. Andrews (1991), Econometrica 59(3); Andrews & Monahan (1992), Econometrica 60(4).
+
+Returns `r_a, r_b` over the same `T` periods; `H0: SR_a = SR_b`; `Δ̂ = SR̂_a − SR̂_b` (§1,
+`T − 1` in the standard deviation); `z = Δ̂ / se`, two-sided `p = 2(1 − Φ(|z|))`.
+- **Memmel (IID normal):** `se² = [2 − 2ρ + ½(SR_a² + SR_b² − 2 SR_a SR_b ρ²)] / T`, with `ρ`
+  the sample correlation of `r_a, r_b` and the sample Sharpe ratios plugged in.
+- **Ledoit–Wolf HAC:** `u = (μ_a, μ_b, γ_a, γ_b)`, `γ = E[r²]`,
+  `f(u) = μ_a / √(γ_a − μ_a²) − μ_b / √(γ_b − μ_b²)`,
+  `∇f = (γ_a / σ_a³, −γ_b / σ_b³, −μ_a / (2σ_a³), μ_b / (2σ_b³))` with `σ² = γ − μ²`
+  (`1/T` moments); `se² = ∇f' Ψ̂ ∇f / T`, `Ψ̂` the long-run covariance of
+  `y_t = (r_a − μ_a, r_b − μ_b, r_a² − γ_a, r_b² − γ_b)`:
+  1. prewhitening (Andrews–Monahan): least squares `y_t = A y_{t−1} + e_t`, singular values of
+     `A` capped at 0.97;
+  2. `Ψ̂_e = Γ̂(0) + Σ_{j=1}^{n−1} k(j / S_T)(Γ̂(j) + Γ̂(j)')`, `Γ̂(j) = (1/n) Σ_t e_t e_{t−j}'`,
+     QS kernel `k(x) = 25 / (12π²x²) [sin(6πx/5) / (6πx/5) − cos(6πx/5)]`;
+  3. bandwidth `S_T = 1.3221 (α̂(2) n)^{1/5}`, `α̂(2) = Σ_a 4ρ_a²σ_a⁴/(1 − ρ_a)⁸ /
+     Σ_a σ_a⁴/(1 − ρ_a)⁴` from AR(1) fits `(ρ_a, σ_a²)` of each column of `e` (Andrews 1991
+     eq. 6.4, unit weights, `|ρ_a| ≤ 0.97`);
+  4. recoloring `Ψ̂ = (I − Â)^{−1} Ψ̂_e (I − Â)^{−T}`, times `T / (T − 4)`.
+Implementation details (D29): the columns of `y` are standardized before steps 1–4 (and the
+gradient multiplied by their scales), which makes the test invariant to the units of each
+series; `Γ̂(j)` for all `j` by FFT. Minimum `T`: 6 (HAC), 3 (Memmel). Equal series (zero
+variance of `Δ̂`) raise `ValueError`.
 

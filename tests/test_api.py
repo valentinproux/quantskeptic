@@ -24,6 +24,7 @@ MODULES = [
     "quantskeptic.stats.deflated",
     "quantskeptic.stats.multiple_testing",
     "quantskeptic.stats.bootstrap",
+    "quantskeptic.stats.sharpe_difference",
     "quantskeptic.data.synthetic",
     "quantskeptic.cv.combinatorial",
     "quantskeptic.cv.purged",

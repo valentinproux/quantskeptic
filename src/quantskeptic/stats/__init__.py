@@ -28,11 +28,16 @@ from quantskeptic.stats.sharpe import (
     sharpe_ratio,
     sharpe_std_error,
 )
+from quantskeptic.stats.sharpe_difference import (
+    SharpeDifferenceResult,
+    sharpe_ratio_difference_test,
+)
 
 __all__ = [
     "DeflatedSharpeResult",
     "HaircutSharpeResult",
     "SharpeConfidenceInterval",
+    "SharpeDifferenceResult",
     "adjust_pvalues",
     "annualize_sharpe",
     "annualize_sharpe_lo",
@@ -44,6 +49,7 @@ __all__ = [
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
     "sharpe_ratio_confidence_interval",
+    "sharpe_ratio_difference_test",
     "sharpe_std_error",
     "sharpe_to_tstat",
     "stationary_bootstrap",

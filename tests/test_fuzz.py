@@ -175,6 +175,36 @@ def test_stationary_bootstrap(
     _check(lambda: qs.stationary_bootstrap(n_obs, mean_block_length, n_bootstrap, seed), valid)
 
 
+def _same_length_pair(elements: Any) -> Any:
+    return st.integers(0, 40).flatmap(
+        lambda n: st.tuples(
+            hnp.arrays(np.float64, n, elements=elements),
+            hnp.arrays(np.float64, n, elements=elements),
+        )
+    )
+
+
+@_FUZZ
+@given(
+    st.one_of(
+        _same_length_pair(finite_float),
+        _same_length_pair(any_float),
+        st.tuples(returns_like, returns_like),
+    ),
+    st.one_of(st.sampled_from(["hac", "memmel"]), scalar),
+)
+def test_sharpe_ratio_difference_test(pair: tuple[Any, Any], method: Any) -> None:
+    def valid(res: qs.SharpeDifferenceResult) -> None:
+        for field in ("sharpe_ratio_a", "sharpe_ratio_b", "difference", "zstat"):
+            _finite(getattr(res, field))
+        _finite(res.std_error)
+        assert res.std_error > 0.0
+        _probability(res.pvalue)
+        assert res.bandwidth is None or (math.isfinite(res.bandwidth) and res.bandwidth >= 0)
+
+    _check(lambda: qs.sharpe_ratio_difference_test(pair[0], pair[1], method), valid)
+
+
 @_FUZZ
 @given(returns_like, scalar)
 def test_probabilistic_sharpe_ratio(r: Any, sr_benchmark: Any) -> None:

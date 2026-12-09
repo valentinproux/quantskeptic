@@ -15,6 +15,7 @@ src/quantskeptic/
 │   ├── sharpe.py        # sharpe_ratio, annualize, sharpe_std_error, PSR, minTRL
 │   ├── deflated.py      # expected_max_sharpe, deflated_sharpe_ratio
 │   ├── bootstrap.py     # stationary bootstrap, Sharpe ratio confidence interval
+│   ├── sharpe_difference.py  # test of equal Sharpe ratios (Memmel, Ledoit–Wolf HAC)
 │   └── multiple_testing.py  # Bonferroni, Holm, BHY, Sharpe haircuts
 ├── cv/                  # leakage-free cross-validation (sklearn-compatible splitters)
 │   ├── _purging.py      # shared label-span validation and purging helpers

@@ -494,3 +494,37 @@ automatic block length of Politis & White (2004) / Patton et al. (2009) (more co
 another estimator to validate; can be added as an option later); the circular or moving
 block bootstrap (fixed block length, non-stationary resamples).
 
+### D29 — Test of equal Sharpe ratios: Ledoit–Wolf HAC by default, Memmel as option (2026-12-09, agent, M7.3)
+Decision: (1) new module `stats/sharpe_difference.py` with `sharpe_ratio_difference_test(
+returns_a, returns_b, method="hac" | "memmel")` → `SharpeDifferenceResult` (both Sharpe
+ratios, difference, SE, z, two-sided p-value, method, QS bandwidth or `None`, `T`); default
+`"hac"`. (2) The difference is that of the library's Sharpe ratios (`T − 1`, §1); the HAC
+gradient is Ledoit & Wolf's with `1/T` moments (factor `1 + O(1/T)` on the SE). (3) HAC as in
+the paper: VAR(1) prewhitening with singular values capped at 0.97 (Andrews & Monahan 1992),
+QS kernel, Andrews (1991) AR(1) bandwidth with unit weights and `|ρ_a| ≤ 0.97`, factor
+`T/(T − 4)`, all lags by FFT. (4) **Deviation:** the four columns of
+`y = (r_a − μ_a, r_b − μ_b, r_a² − γ_a, r_b² − γ_b)` are standardized before prewhitening and
+the bandwidth rule (gradient multiplied by the scales). With raw columns the cap and the
+bandwidth weights depend on the units (returns vs squared returns, % vs fraction): the first
+draft gave different standard errors for `a` and `a · 2^-20` (test). With a fixed bandwidth
+and no binding cap the estimator is equivariant, so the change only affects those two
+steps; it amounts to Andrews' weights `w_a ∝ σ_a^-4`. Q5. (5) Each series is rescaled by an
+exact power of two to `max|x| ∈ [0.5, 1)` (both directions, unlike D26): every output is
+scale-invariant, and fourth moments can neither underflow nor overflow; only
+`sharpe_ratio`'s own overflow (|r| ~ 1e300, D25) remains. (6) A variance of the difference
+below `1e-12 · (Var(SR_a) + Var(SR_b))` raises `ValueError` (same strategy, e.g. `b = c·a`).
+Why: Ledoit & Wolf (2008) show the Jobson–Korkie/Memmel test is invalid under fat tails or
+serial correlation. Monte Carlo (400 pairs, T = 500, equal SR, innovation correlation 0.5):
+rejection at 5 % — IID normal: HAC 5.8 %, Memmel 5.5 %; AR(1) φ = 0.4: HAC 5.5 %, Memmel
+23 %. A lagged copy `b_t = a_{t−1}` has a difference of order 1/T that only the HAC estimate
+sees (tested).
+Known limitation (of the paper's estimator): Andrews' AR(1) plug-in bandwidth is too short
+when the prewhitened residuals have higher-order dependence; long-run variance of an MA(1)
+over 20 seeds at T = 20 000: +9 % (θ = 0.8), +25 % (θ = −0.5); computed analytically for
+θ = −0.5 (+25.5 %), i.e. estimator bias, not an implementation error. On a VAR(1) the
+estimate is within 4.8 % of the closed form (tested at 8 %).
+Alternatives considered: Newey–West (Bartlett) with a rule-of-thumb lag (simpler, not the
+paper's estimator, worse finite-sample size per Ledoit & Wolf); the paper's studentized
+circular block bootstrap (their preferred test for small T; possible follow-up building on
+`stationary_bootstrap`); raw-column bandwidth weights (not scale-invariant, see (4)).
+

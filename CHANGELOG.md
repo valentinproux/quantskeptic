@@ -92,6 +92,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   mean_block_length=None, n_bootstrap=2000, seed=None)` → `SharpeConfidenceInterval`:
   percentile confidence interval and bootstrap standard error of the Sharpe ratio that
   remain valid under autocorrelation.
+- `sharpe_ratio_difference_test(returns_a, returns_b, method="hac")` →
+  `SharpeDifferenceResult`: test of equal Sharpe ratios of two strategies over the same
+  periods, with the Ledoit & Wolf (2008) HAC standard error (prewhitened Quadratic Spectral
+  kernel, Andrews' automatic bandwidth) or the Jobson–Korkie/Memmel (2003) IID normal one.
 
 ### Changed
 - Sharpe SE, PSR, MinTRL and DSR: the bias-corrected skewness/kurtosis estimators are now
