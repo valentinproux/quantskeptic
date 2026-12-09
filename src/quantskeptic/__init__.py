@@ -28,6 +28,7 @@ from quantskeptic.overfitting import (
 from quantskeptic.stats import (
     DeflatedSharpeResult,
     HaircutSharpeResult,
+    SharpeConfidenceInterval,
     adjust_pvalues,
     annualize_sharpe,
     annualize_sharpe_lo,
@@ -38,8 +39,10 @@ from quantskeptic.stats import (
     minimum_track_record_length,
     probabilistic_sharpe_ratio,
     sharpe_ratio,
+    sharpe_ratio_confidence_interval,
     sharpe_std_error,
     sharpe_to_tstat,
+    stationary_bootstrap,
     tstat_to_pvalue,
 )
 
@@ -53,6 +56,7 @@ __all__ = [
     "HaircutSharpeResult",
     "PBOResult",
     "PurgedKFold",
+    "SharpeConfidenceInterval",
     "WalkForwardSplit",
     "__version__",
     "adjust_pvalues",
@@ -74,9 +78,11 @@ __all__ = [
     "random_signal_strategies",
     "sequential_bootstrap",
     "sharpe_ratio",
+    "sharpe_ratio_confidence_interval",
     "sharpe_std_error",
     "sharpe_to_tstat",
     "skewed_returns",
+    "stationary_bootstrap",
     "student_t_returns",
     "tstat_to_pvalue",
     "vectorized_backtest",

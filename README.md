@@ -33,6 +33,7 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 |------|-------|--------|
 | Sharpe statistics | Sharpe ratio, IID annualization, **Probabilistic Sharpe Ratio** | ✅ |
 | | Standard error under non-normality, Minimum Track Record Length, Lo (2002) annualization | ✅ |
+| | Stationary block bootstrap confidence interval for the Sharpe ratio | ✅ |
 | Selection bias | Expected maximum Sharpe over N trials, **Deflated Sharpe Ratio** | ✅ |
 | Multiple testing | Bonferroni, Holm, BH, BHY adjusted p-values; Harvey–Liu Sharpe haircut | ✅ |
 | Cross-validation | **Purged K-fold with embargo**, Combinatorial Purged CV with path reconstruction, walk-forward (scikit-learn compatible); label uniqueness and sequential bootstrap for overlapping labels | ✅ |

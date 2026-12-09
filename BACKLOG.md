@@ -242,8 +242,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   labels. size: M.
   (Done; `cv/uniqueness.py`: `num_concurrent_events`, `average_uniqueness`,
   `sequential_bootstrap`, prefix sums instead of the indicator matrix — D27, METHODS §14.)
-- [ ] **M7.2** Bootstrapped confidence intervals for Sharpe (stationary block bootstrap).
+- [x] **M7.2** Bootstrapped confidence intervals for Sharpe (stationary block bootstrap).
   size: M.
+  (Done; `stats/bootstrap.py`: `stationary_bootstrap`, `sharpe_ratio_confidence_interval`
+  → `SharpeConfidenceInterval`, percentile interval, default block length `T^{1/3}` — D28,
+  METHODS §15.)
 - [ ] **M7.3** Sharpe ratio difference test between two strategies (Jobson–Korkie with
   Memmel correction; Ledoit–Wolf 2008 HAC version). size: M.
 - [ ] **M7.4** Effective number of independent trials from a correlation matrix of trial

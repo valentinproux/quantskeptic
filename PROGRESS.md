@@ -14,6 +14,25 @@ Template:
 
 ---
 
+## 2026-12-09 UTC — M7.2 Stationary bootstrap confidence interval for the Sharpe ratio — done
+- What: new `stats/bootstrap.py`: `stationary_bootstrap` (Politis & Romano 1994 index matrix,
+  vectorized) and `sharpe_ratio_confidence_interval` → `SharpeConfidenceInterval` (percentile
+  interval, bootstrap SE, default block length `T^{1/3}`, chunked for bounded memory);
+  exported in `stats` and top level. METHODS §15, D28, ARCHITECTURE, README, CHANGELOG.
+- Validation: exact bootstrap variance of the resampled sum (formula derived from the block
+  structure, circular autocovariances) vs 40 000 resamples for ρ ∈ {0, 0.6, −0.4}; block
+  continuation probability `(1 − p) + p/T` and uniform marginals; IID bootstrap SE vs the
+  closed form `sqrt((1 + SR²/2)/(T − 1))`; coverage Monte Carlo (300 × T = 500): 0.96 on IID
+  returns, ≥ 0.88 under AR(0.5) with blocks vs ≤ 0.80 for the IID bootstrap (theory 0.74);
+  exact scale invariance incl. 2**−600; two hypothesis fuzz tests and a 6 000-call local
+  sweep (no failure). Mutation of the block probability fails 6 tests. Gate green, 1356
+  tests, coverage 100 %.
+- Notes: Self-review: documented that Hall et al. (1995) give `T^{1/5}` for two-sided
+  intervals and why `T^{1/3}` is kept (D28, METHODS, docstring); zero-volatility rule taken
+  at each resample's own scale (as `sharpe_ratio`); dropped a `pragma: no cover` branch and a
+  `pytest.importorskip("pandas")` (pandas is a runtime dependency).
+- Next: M7.3 (Sharpe ratio difference test: Jobson–Korkie/Memmel, Ledoit–Wolf 2008).
+
 ## 2026-12-09 UTC — M7.1 Sample uniqueness and sequential bootstrap — done
 - What: new `cv/uniqueness.py` with `num_concurrent_events` (c_t), `average_uniqueness` (ū_i)
   and `sequential_bootstrap` (AFML ch. 4), same `t1` convention as the splitters, optional

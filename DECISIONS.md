@@ -470,3 +470,27 @@ entry and adds a layer for three functions); returning pandas Series indexed by 
 gaps between label times would still be missing); the return-attribution weights of AFML
 §4.6 and time decay §4.7 (not in the task; possible follow-up).
 
+### D28 — Stationary bootstrap percentile interval for the Sharpe ratio (2026-12-09, agent, M7.2)
+Decision: (1) new module `stats/bootstrap.py` with `stationary_bootstrap` (index matrix,
+public so that M7.3 and users can reuse it) and `sharpe_ratio_confidence_interval` →
+`SharpeConfidenceInterval` (Sharpe ratio, bounds, bootstrap SE, settings). (2) Percentile
+interval of the bootstrap Sharpe ratios. (3) Default mean block length `T^{1/3}` (float, not
+rounded); `B = 2000`. (4) A resample with zero volatility raises `ValueError` instead of being
+dropped. (5) Resamples are processed in chunks of ≤ 10^6 index entries (bounded memory); the
+random stream therefore depends on the chunking, which is a private constant.
+Why: Politis & Romano (1994) keep serial dependence and give a stationary resample; Monte
+Carlo (300 replications, T = 500, ρ = 0.5): coverage 0.93 with the default block length vs
+0.72 for the IID bootstrap, 0.96 on IID returns. The percentile interval needs no variance
+estimate per resample and is invariant to monotone transformations; `T^{1/3}` is the
+asymptotically optimal order of the block length for variance estimation (Hall et al. 1995)
+and needs no tuning. For two-sided distribution (interval) estimation the same paper gives the
+shorter order `T^{1/5}` (3.5 instead of 7.9 at T = 500); the longer `T^{1/3}` blocks keep more
+of the dependence, which is the risk this function addresses (coverage 0.93 above, and lower
+with shorter blocks under ρ = 0.5), at the price of slightly wider intervals on IID data. Dropping degenerate resamples would bias the distribution silently.
+Alternatives considered: the studentized (bootstrap-t) interval of Ledoit & Wolf (2008)
+(better second-order accuracy, but needs a HAC standard error per resample; natural
+follow-up with M7.3); BCa (the acceleration has no simple block-bootstrap form); the
+automatic block length of Politis & White (2004) / Patton et al. (2009) (more code and
+another estimator to validate; can be added as an option later); the circular or moving
+block bootstrap (fixed block length, non-stationary resamples).
+

@@ -25,6 +25,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 | 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
 | 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
+| 15 | Stationary bootstrap confidence interval for the Sharpe ratio | `stats/bootstrap.py` | done (M7.2) |
 
 ---
 
@@ -328,3 +329,26 @@ Worked example (§4.5.3): `t1 = {0: 2, 2: 3, 4: 5}`, bars 0..5 → `c = [1, 1, 2
 the third as well `δ = (5/11, 3/11, 3/11)`.
 Implementation (D27): spans are contiguous bar ranges `[s_i, e_i]`, so `c_t` is a difference
 array and every `ū_j` a prefix-sum difference: `O(n_bars + I)` per draw, no indicator matrix.
+
+## 15. Stationary bootstrap confidence interval for the Sharpe ratio
+
+Politis, D. N. & Romano, J. P. (1994). *The Stationary Bootstrap.* JASA 89(428).
+Hall, P., Horowitz, J. L. & Jing, B.-Y. (1995). *On blocking rules for the bootstrap with
+dependent data.* Biometrika 82(3). Efron & Tibshirani (1993), ch. 13 (percentile interval).
+
+Stationary bootstrap of `r_0..r_{T−1}` with mean block length `L ≥ 1` (`p = 1/L`): the
+resample index `I_0` is uniform on `{0..T−1}`; for `t ≥ 1`, with probability `p` a new block
+starts at a uniform index, otherwise `I_t = (I_{t−1} + 1) mod T` (circular). Block lengths
+are geometric with mean `L`; the resampled series is stationary and every `r*_t` is a
+uniform draw from the sample. `L = 1` is the IID bootstrap.
+Exact bootstrap variance of the resampled sum (used as a test):
+`Var*(Σ_t r*_t) = T R̃(0) + 2 Σ_{k=1}^{T−1} (T − k)(1 − p)^k R̃(k)`, with
+`R̃(k) = (1/T) Σ_t (r_t − r̄)(r_{(t+k) mod T} − r̄)` the circular autocovariance.
+
+Interval: for `b = 1..B` resamples, `SR*_b = mean(r*_b) / std(r*_b, ddof=1)` (§1); the
+`(1 − c)/2` and `(1 + c)/2` quantiles of `{SR*_b}` (linear interpolation) for confidence `c`
+(percentile method); bootstrap SE = `std(SR*, ddof=1)`. Default `L = T^{1/3}` (Hall et al.
+1995: optimal block-length order for variance estimation; their order for two-sided
+intervals, `T^{1/5}`, is shorter and keeps less dependence, D28), `B = 2000`. A resample with zero
+volatility (same rule as §1) raises `ValueError`. D28.
+

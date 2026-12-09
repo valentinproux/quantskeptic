@@ -87,6 +87,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `sequential_bootstrap(t1, n_samples=None, bar_index=None, seed=None)`: label concurrency,
   average uniqueness and the sequential bootstrap for overlapping labels (López de Prado
   2018, ch. 4), with the same `t1` convention as the CV splitters.
+- `stationary_bootstrap(n_observations, mean_block_length, n_bootstrap=1000, seed=None)`
+  (Politis & Romano 1994) and `sharpe_ratio_confidence_interval(returns, confidence=0.95,
+  mean_block_length=None, n_bootstrap=2000, seed=None)` → `SharpeConfidenceInterval`:
+  percentile confidence interval and bootstrap standard error of the Sharpe ratio that
+  remain valid under autocorrelation.
 
 ### Changed
 - Sharpe SE, PSR, MinTRL and DSR: the bias-corrected skewness/kurtosis estimators are now

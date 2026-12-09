@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from quantskeptic.stats.bootstrap import (
+    SharpeConfidenceInterval,
+    sharpe_ratio_confidence_interval,
+    stationary_bootstrap,
+)
 from quantskeptic.stats.deflated import (
     DeflatedSharpeResult,
     deflated_sharpe_ratio,
@@ -27,6 +32,7 @@ from quantskeptic.stats.sharpe import (
 __all__ = [
     "DeflatedSharpeResult",
     "HaircutSharpeResult",
+    "SharpeConfidenceInterval",
     "adjust_pvalues",
     "annualize_sharpe",
     "annualize_sharpe_lo",
@@ -37,7 +43,9 @@ __all__ = [
     "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
     "sharpe_ratio",
+    "sharpe_ratio_confidence_interval",
     "sharpe_std_error",
     "sharpe_to_tstat",
+    "stationary_bootstrap",
     "tstat_to_pvalue",
 ]

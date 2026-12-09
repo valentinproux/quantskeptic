@@ -135,6 +135,46 @@ def test_sharpe_std_error(r: Any) -> None:
     _check(lambda: qs.sharpe_std_error(r), valid)
 
 
+block_length_like = st.one_of(st.none(), st.floats(1.0, 50.0), scalar)
+
+
+@_FUZZ
+@given(
+    returns_like,
+    st.one_of(st.floats(0.01, 0.99), scalar),
+    block_length_like,
+    st.one_of(st.integers(1, 40), small_int, scalar),
+    st.integers(0, 2**32),
+)
+def test_sharpe_ratio_confidence_interval(
+    r: Any, confidence: Any, mean_block_length: Any, n_bootstrap: Any, seed: int
+) -> None:
+    def valid(ci: qs.SharpeConfidenceInterval) -> None:
+        for value in (ci.sharpe_ratio, ci.lower, ci.upper, ci.std_error):
+            _finite(value)
+        assert ci.lower <= ci.upper
+        assert ci.std_error >= 0.0
+
+    _check(
+        lambda: qs.sharpe_ratio_confidence_interval(
+            r, confidence, mean_block_length, n_bootstrap, seed
+        ),
+        valid,
+    )
+
+
+@_FUZZ
+@given(small_int, st.one_of(st.floats(1.0, 50.0), scalar), small_int, st.integers(0, 2**32))
+def test_stationary_bootstrap(
+    n_obs: Any, mean_block_length: Any, n_bootstrap: Any, seed: int
+) -> None:
+    def valid(idx: npt.NDArray[np.intp]) -> None:
+        assert idx.shape == (n_bootstrap, n_obs)
+        assert np.all((idx >= 0) & (idx < n_obs))
+
+    _check(lambda: qs.stationary_bootstrap(n_obs, mean_block_length, n_bootstrap, seed), valid)
+
+
 @_FUZZ
 @given(returns_like, scalar)
 def test_probabilistic_sharpe_ratio(r: Any, sr_benchmark: Any) -> None:
