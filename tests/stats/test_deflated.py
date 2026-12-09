@@ -333,3 +333,144 @@ def test_dsr_best_of_noise_trials_is_conservative_and_centred() -> None:
     # Median of 300 draws of a roughly uniform-on-[0, 1] statistic: SE ~0.03, tol ~3 SE.
     assert float(np.median(dsr_arr)) == pytest.approx(0.5, abs=0.1)
     assert float(np.mean(psr_arr > 0.95)) > 0.5
+
+
+# ---------------------------------------------------------------- effective number of trials
+# M7.4. Exact sample correlation structures are built from columns of a Hadamard matrix
+# (orthogonal, zero-mean +-1 patterns), so the expected M_eff follow by hand.
+
+
+def _walsh(n_rows: int, n_patterns: int) -> np.ndarray:
+    """``n_patterns`` orthogonal zero-mean +-1 columns of length ``n_rows`` (a power of 2)."""
+    from scipy.linalg import hadamard
+
+    return hadamard(n_rows)[:, 1 : n_patterns + 1].astype(float)
+
+
+_EFFECTIVE_METHODS = ["li_ji", "nyholt", "galwey"]
+
+
+@pytest.mark.parametrize("method", _EFFECTIVE_METHODS)
+def test_effective_trials_uncorrelated_and_identical(method: str) -> None:
+    orthogonal = 0.001 + 0.01 * _walsh(32, 12)  # sample correlation = identity
+    assert quantskeptic.effective_number_of_trials(orthogonal, method) == pytest.approx(12.0)
+    base = _walsh(32, 1)[:, 0]
+    # Identical up to scale and location: correlation matrix of ones.
+    same = np.column_stack([0.002 + c * base for c in (0.01, 0.02, 0.5, 3.0)])
+    assert quantskeptic.effective_number_of_trials(same, method) == pytest.approx(1.0)
+
+
+def test_effective_trials_block_structure_closed_forms() -> None:
+    # b = 4 independent groups of s = 5 identical trials (M = 20). Eigenvalues: s (b times)
+    # and 0. Li & Ji: b * f(5) = b; Galwey: (b sqrt(s))^2 / (b s) = b; Nyholt: sample variance
+    # of the eigenvalues is M (s - 1) / (M - 1), so M_eff = 1 + (M - 1) - (s - 1) = M - s + 1.
+    trials = np.repeat(0.01 * _walsh(32, 4), 5, axis=1)
+    assert quantskeptic.effective_number_of_trials(trials, "li_ji") == pytest.approx(4.0)
+    assert quantskeptic.effective_number_of_trials(trials, "galwey") == pytest.approx(4.0)
+    assert quantskeptic.effective_number_of_trials(trials, "nyholt") == pytest.approx(16.0)
+
+
+def test_effective_trials_equicorrelation_hand_values() -> None:
+    # Equicorrelation rho = 0.5, M = 10: eigenvalues 1 + 9 rho = 5.5 and 1 - rho = 0.5 (x9).
+    from quantskeptic.stats.deflated import _effective_number_from_eigenvalues
+
+    corr = np.full((10, 10), 0.5) + 0.5 * np.eye(10)
+    eig = np.linalg.eigvalsh(corr)
+    # Li & Ji: f(5.5) = 1 + 0.5, f(0.5) = 0.5 -> 1.5 + 4.5.
+    assert _effective_number_from_eigenvalues(eig, "li_ji") == pytest.approx(6.0, rel=1e-12)
+    # Nyholt: sum (lambda - 1)^2 = 4.5^2 + 9 * 0.25 = 22.5, Var = 2.5 -> 1 + 9 * 0.75.
+    assert _effective_number_from_eigenvalues(eig, "nyholt") == pytest.approx(7.75, rel=1e-12)
+    galwey = (math.sqrt(5.5) + 9 * math.sqrt(0.5)) ** 2 / 10.0
+    assert _effective_number_from_eigenvalues(eig, "galwey") == pytest.approx(galwey, rel=1e-12)
+
+
+@pytest.mark.parametrize("method", _EFFECTIVE_METHODS)
+def test_effective_trials_invariances(method: str) -> None:
+    rng = np.random.default_rng(12)
+    factors = rng.normal(0.0, 0.01, (400, 3))
+    trials = factors @ rng.normal(size=(3, 15)) + rng.normal(0.0, 0.01, (400, 15))
+    base = quantskeptic.effective_number_of_trials(trials, method)
+    assert 1.0 <= base <= 15.0
+    # Column order, column scale (incl. 2**-900 and 1e150, whose products would underflow
+    # or overflow without the per-column rescaling), column sign and pandas input.
+    perm = trials[:, rng.permutation(15)]
+    scales = np.where(np.arange(15) % 3 == 0, 2.0**-900, 1e150) * np.where(
+        np.arange(15) % 2 == 0, 1.0, -1.0
+    )
+    for other in (perm, trials * scales, pd.DataFrame(trials)):
+        assert quantskeptic.effective_number_of_trials(other, method) == pytest.approx(
+            base, rel=1e-9
+        )
+
+
+def test_effective_trials_recovers_population_values_of_a_factor_model() -> None:
+    # 6 independent factors, 15 copies each with noise / signal sd = 0.3: population
+    # correlation within a block rho = 1 / 1.09, eigenvalues 1 + 14 rho (x6) and 1 - rho
+    # (x84). The sample values (T = 4000) are compared with the rules applied to these
+    # population eigenvalues. Relative error over seeds 0-19: Galwey max 0.77 %, Nyholt max
+    # 0.06 %, Li & Ji mean -12 % and max 17 % (its f jumps at integers: the sample block
+    # eigenvalues ~13.8 +- 0.4 cross 14). Tolerances 2 %, 1 % and 20 %.
+    from quantskeptic.stats.deflated import _effective_number_from_eigenvalues
+
+    rho = 1.0 / 1.09
+    population = np.array([1.0 + 14.0 * rho] * 6 + [1.0 - rho] * 84)
+    rng = np.random.default_rng(13)
+    factors = rng.normal(0.0, 0.01, (4000, 6))
+    trials = np.repeat(factors, 15, axis=1) + rng.normal(0.0, 0.003, (4000, 90))
+    for method, rel in (("galwey", 0.02), ("nyholt", 0.01), ("li_ji", 0.20)):
+        expected = _effective_number_from_eigenvalues(population, method)
+        observed = quantskeptic.effective_number_of_trials(trials, method)
+        assert observed == pytest.approx(expected, rel=rel), method
+    # Li & Ji: 6 * f(13.84) + 84 * 0.083 ~ 18; Nyholt overstates the block structure.
+    assert _effective_number_from_eigenvalues(population, "li_ji") == pytest.approx(
+        6 * (1.0 + (1.0 + 14.0 * rho) % 1.0) + 84 * (1.0 - rho), rel=1e-12
+    )
+    assert _effective_number_from_eigenvalues(population, "nyholt") > 70.0
+
+
+def test_li_ji_near_integer_eigenvalues() -> None:
+    # Regression: 3.9999999999999996 (rounding of 4) counted ~2 instead of 1.
+    from quantskeptic.stats.deflated import _effective_number_from_eigenvalues
+
+    below = np.array([4.0 - 4e-16, 0.0, 0.0, 0.0])
+    assert _effective_number_from_eigenvalues(below, "li_ji") == pytest.approx(1.0)
+    # A genuine fractional part is kept.
+    genuine = np.array([3.999, 0.001, 0.0, 0.0])
+    assert _effective_number_from_eigenvalues(genuine, "li_ji") == pytest.approx(1.999 + 0.001)
+
+
+def test_effective_trials_with_fewer_observations_than_trials() -> None:
+    # T = 6 rows, M = 30 noise trials: rank <= T - 1 = 5, so Galwey <= 5 and Li & Ji <= 10.
+    trials = np.random.default_rng(14).normal(size=(6, 30))
+    assert quantskeptic.effective_number_of_trials(trials, "galwey") <= 5.0 + 1e-9
+    assert quantskeptic.effective_number_of_trials(trials, "li_ji") <= 10.0 + 1e-9
+
+
+def test_effective_trials_feeds_the_dsr() -> None:
+    # Fewer effective trials -> lower SR_0 benchmark -> higher DSR for the same best trial.
+    rng = np.random.default_rng(15)
+    trials = np.repeat(rng.normal(0.0005, 0.01, (500, 4)), 25, axis=1)
+    trials += rng.normal(0.0, 0.002, trials.shape)
+    best = trials[:, np.argmax([sharpe_ratio(c) for c in trials.T])]
+    variance = float(np.var([sharpe_ratio(c) for c in trials.T], ddof=1))
+    n_eff = math.ceil(quantskeptic.effective_number_of_trials(trials))
+    assert n_eff < 100
+    assert deflated_sharpe_ratio(best, n_eff, variance) > deflated_sharpe_ratio(best, 100, variance)
+
+
+@pytest.mark.parametrize(
+    ("trials", "method", "match"),
+    [
+        (np.ones((10, 1)) * np.arange(10)[:, None], "li_ji", None),
+        (np.column_stack([np.arange(10.0), np.full(10, 0.01)]), "li_ji", "zero volatility"),
+        (np.full((10, 2), np.nan), "li_ji", "NaN"),
+        (np.random.default_rng(0).normal(size=(10, 3)), "eigen", "method"),
+        (np.ones(5), "li_ji", "2-D"),
+    ],
+)
+def test_effective_trials_edge_cases(trials: np.ndarray, method: str, match: str | None) -> None:
+    if match is None:  # a single trial is one independent trial
+        assert quantskeptic.effective_number_of_trials(trials, method) == 1.0
+        return
+    with pytest.raises(ValueError, match=match):
+        quantskeptic.effective_number_of_trials(trials, method)

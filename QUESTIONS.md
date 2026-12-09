@@ -90,6 +90,8 @@ Agent recommendation: B — answer Q3, then let a session apply it, bump to 0.1.
 the agent files from the sdist and update the URLs; you then check CI, tag and publish.
 **Answer:** _(maintainer)_
 
+## Answered
+
 ### Q5 — Ledoit–Wolf HAC test: standardized columns (opened 2026-12-09, task M7.3)
 Context: `sharpe_ratio_difference_test(method="hac")` follows Ledoit & Wolf (2008) §3.1
 (prewhitened QS kernel, Andrews' bandwidth), except that the four moment columns are
@@ -101,8 +103,4 @@ Options: A) keep the standardization (scale-invariant, differs from the raw-colu
 only through the cap and the bandwidth); B) raw columns as literally written, accepting the
 unit dependence.
 Agent recommendation: A.
-**Answer:** _(maintainer)_
-
-## Answered
-
-_(none)_
+**Answer:** A — keep the standardized columns (maintainer, 2026-12-09, live session).

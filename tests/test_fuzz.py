@@ -251,6 +251,16 @@ def test_deflated_sharpe_ratio(r: Any, n_trials: Any, sr_variance: Any) -> None:
 
 
 @_FUZZ
+@given(matrix_like, st.one_of(st.sampled_from(["galwey", "li_ji", "nyholt"]), scalar))
+def test_effective_number_of_trials(m: Any, method: Any) -> None:
+    def valid(n_eff: float) -> None:
+        _finite(n_eff)
+        assert 1.0 <= n_eff <= np.shape(m)[1]
+
+    _check(lambda: qs.effective_number_of_trials(m, method), valid)
+
+
+@_FUZZ
 @given(matrix_like)
 def test_deflated_sharpe_ratio_from_trials(m: Any) -> None:
     def valid(res: qs.DeflatedSharpeResult) -> None:

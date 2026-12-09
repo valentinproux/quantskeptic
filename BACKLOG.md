@@ -251,8 +251,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   Memmel correction; Ledoit–Wolf 2008 HAC version). size: M.
   (Done; `stats/sharpe_difference.py`: `sharpe_ratio_difference_test` →
   `SharpeDifferenceResult`, `method="hac"` (default) or `"memmel"` — D29, METHODS §16.)
-- [ ] **M7.4** Effective number of independent trials from a correlation matrix of trial
+- [x] **M7.4** Effective number of independent trials from a correlation matrix of trial
   returns (e.g. via clustering), to feed DSR. size: M.
+  (Done; `effective_number_of_trials` in `stats/deflated.py`, eigenvalue rules of Galwey
+  (default), Li & Ji and Nyholt — D30, METHODS §17. Clustering split out as M7.6.)
 - [ ] **M7.5** Explicit size limit for combinatorial requests. size: S. deps: M6.3.
   Found by the fuzzing pass (D26): `probability_of_backtest_overfitting` with `n_blocks` ~ 40
   and `CombinatorialPurgedCV` with `n_groups` ~ 40 build C(S, S/2) ~ 1e11 combinations and
@@ -260,6 +262,12 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   number of combinations (e.g. 10**7, far above the papers' S = 16 → 12 870) raising an
   actionable `ValueError` before any allocation; tests at and just above the limit; no
   change below it.
+
+- [ ] **M7.6** Effective number of trials by clustering: Optimal Number of Clusters (ONC,
+  López de Prado & Lewis 2019) on the angular distance of the trials' correlations, as a
+  `method="onc"` of `effective_number_of_trials`. size: M. deps: M7.4. Accept: recovers `b`
+  on block-correlated trials; seeded k-means; compared with Galwey on the factor model of
+  the M7.4 tests; decision on cost (ONC is O(M^2) per k-means run).
 
 ---
 

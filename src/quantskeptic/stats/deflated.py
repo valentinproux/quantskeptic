@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
+import numpy.typing as npt
 from scipy import stats
 
 from quantskeptic._validation import (
@@ -15,14 +17,26 @@ from quantskeptic._validation import (
     as_returns_matrix,
     check_finite_float,
 )
-from quantskeptic.stats.sharpe import _psr_from_moments, _sharpe_moments, sharpe_ratio
+from quantskeptic.stats.sharpe import (
+    _ZERO_VOLATILITY_RTOL,
+    _psr_from_moments,
+    _sharpe_moments,
+    sharpe_ratio,
+)
 
 __all__ = [
     "DeflatedSharpeResult",
     "deflated_sharpe_ratio",
     "deflated_sharpe_ratio_from_trials",
+    "effective_number_of_trials",
     "expected_max_sharpe",
 ]
+
+EffectiveTrialsMethod = Literal["galwey", "li_ji", "nyholt"]
+_EFFECTIVE_METHODS: tuple[str, ...] = ("galwey", "li_ji", "nyholt")
+# Eigenvalues of a correlation matrix carry rounding errors of order M * eps; 1e-9 * M is a
+# ~1e6 margin while far below any meaningful fractional part (D30).
+_LI_JI_INTEGER_TOL = 1e-9
 
 
 def expected_max_sharpe(n_trials: int, sr_variance: float) -> float:
@@ -279,3 +293,142 @@ def deflated_sharpe_ratio_from_trials(trial_returns: ReturnsMatrixLike) -> Defla
         n_trials=n_trials,
         sr_variance=sr_variance,
     )
+
+
+def effective_number_of_trials(
+    trial_returns: ReturnsMatrixLike, method: EffectiveTrialsMethod = "galwey"
+) -> float:
+    """Estimate the effective number of independent trials from the trials' correlations.
+
+    The Deflated Sharpe Ratio needs the number ``N`` of *independent* trials. Correlated
+    trials (variants of one strategy) count for less than one each; this function maps the
+    eigenvalues ``lambda_1..lambda_M`` of the sample correlation matrix of the ``M`` trials
+    to an effective count ``M_eff`` in ``[1, M]``:
+
+    - ``"galwey"`` (default, Galwey 2009): ``M_eff = (sum_i sqrt(lambda_i^+))^2 /
+      sum_i lambda_i^+``, ``lambda^+ = max(lambda, 0)``;
+    - ``"li_ji"`` (Li & Ji 2005): ``M_eff = sum_i f(|lambda_i|)`` with
+      ``f(x) = 1{x >= 1} + (x - floor(x))``;
+    - ``"nyholt"`` (Nyholt 2004): ``M_eff = 1 + (M - 1) (1 - Var(lambda) / M)``, with the
+      sample variance (``ddof = 1``) of the eigenvalues.
+
+    All three give ``M`` for uncorrelated trials and 1 for perfectly correlated ones. They
+    differ in between: for ``b`` blocks of ``s`` perfectly correlated trials (``M = b s``)
+    Li & Ji give ``b``, Galwey ``b``, Nyholt ``M - s + 1`` (much larger: Nyholt's rule is
+    known to overstate ``M_eff`` for block structures). Li & Ji's ``f`` jumps from ~2 to 1
+    at every integer >= 2, so its estimate moves by up to 1 per large eigenvalue with
+    sampling noise (up to 17 % across samples of one factor model, against < 1 % for
+    Galwey); Galwey's rule is continuous, hence the default (D30). The result is not rounded:
+    :func:`deflated_sharpe_ratio` takes an integer, and rounding up (``math.ceil``) keeps
+    the deflation conservative.
+
+    Parameters
+    ----------
+    trial_returns : array-like of shape (n_observations, n_trials)
+        Returns of the ``M`` trials over the same periods (the matrix passed to
+        :func:`deflated_sharpe_ratio_from_trials`).
+    method : {"galwey", "li_ji", "nyholt"}, default "galwey"
+        Eigenvalue rule.
+
+    Returns
+    -------
+    float
+        Effective number of independent trials, in ``[1, M]``.
+
+    Raises
+    ------
+    ValueError
+        If the matrix is invalid (not 2-D, NaN/inf, fewer than 2 rows), a column has zero
+        volatility (its correlations are undefined), or ``method`` is unknown.
+
+    Notes
+    -----
+    These rules come from genetics (correlated tests of linked markers); López de Prado &
+    Lewis (2019) estimate ``N`` instead as a number of clusters of the trials. With few
+    observations (``T <= M``) the sample correlation matrix has at least ``M - T + 1`` zero
+    eigenvalues, which lowers ``M_eff`` (Galwey's value cannot exceed the rank ``T - 1``,
+    Li & Ji's ``2 (T - 1)``): use ``T`` well above ``M``.
+
+    References
+    ----------
+    Bailey, D. H. & López de Prado, M. (2014). The Deflated Sharpe Ratio. Journal of
+    Portfolio Management 40(5), 94-107 (N is the number of independent trials).
+    Li, J. & Ji, L. (2005). Adjusting multiple testing in multilocus analyses using the
+    eigenvalues of a correlation matrix. Heredity 95(3), 221-227.
+    Nyholt, D. R. (2004). A Simple Correction for Multiple Testing for Single-Nucleotide
+    Polymorphisms in Linkage Disequilibrium with Each Other. American Journal of Human
+    Genetics 74(4), 765-769.
+    Galwey, N. W. (2009). A new measure of the effective number of tests, a practical tool
+    for comparing families of non-independent significance tests. Genetic Epidemiology
+    33(7), 559-568.
+    López de Prado, M. & Lewis, M. J. (2019). Detection of False Investment Strategies
+    Using Unsupervised Learning Methods. Quantitative Finance 19(9), 1555-1565.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> rng = np.random.default_rng(0)
+    >>> factors = rng.normal(0.0, 0.01, (1000, 5))
+    >>> trials = np.repeat(factors, 20, axis=1) + rng.normal(0.0, 0.001, (1000, 100))
+    >>> round(effective_number_of_trials(trials), 1)  # 5 groups of 20 near-copies
+    10.0
+
+    The 95 small noise eigenvalues add about 5 to the 5 groups. For the DSR, round up:
+
+    >>> import math
+    >>> math.ceil(effective_number_of_trials(trials, method="galwey"))
+    10
+
+    """
+    if method not in _EFFECTIVE_METHODS:
+        raise ValueError(f"method must be one of {_EFFECTIVE_METHODS}, got {method!r}.")
+    matrix = as_returns_matrix(trial_returns, min_obs=2, min_cols=1)
+    eigenvalues = np.linalg.eigvalsh(_correlation_matrix(matrix))
+    return _effective_number_from_eigenvalues(eigenvalues, method)
+
+
+def _correlation_matrix(matrix: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Sample correlation matrix of the columns, robust to their scale.
+
+    Each column is first scaled by an exact power of two to ``max|x|`` in [0.5, 1)
+    (correlations are scale-invariant; D26), so products neither overflow nor underflow.
+    Columns with zero volatility (rule of :func:`sharpe_ratio`) raise ``ValueError``.
+    """
+    exponents = np.frexp(np.max(np.abs(matrix), axis=0))[1]
+    scaled = np.ldexp(matrix, -exponents)
+    centered = scaled - scaled.mean(axis=0)
+    std = np.sqrt(np.mean(centered * centered, axis=0))
+    zero = std <= _ZERO_VOLATILITY_RTOL * np.max(np.abs(scaled), axis=0)
+    if np.any(zero):
+        cols = np.flatnonzero(zero).tolist()
+        raise ValueError(
+            f"columns {cols} have zero volatility; their correlations are undefined. "
+            "Remove them first."
+        )
+    standardized = centered / std
+    corr = standardized.T @ standardized / matrix.shape[0]
+    corr = np.clip(corr, -1.0, 1.0)
+    np.fill_diagonal(corr, 1.0)
+    return np.asarray(corr, dtype=np.float64)
+
+
+def _effective_number_from_eigenvalues(eigenvalues: npt.NDArray[np.float64], method: str) -> float:
+    """``M_eff`` from the eigenvalues of an ``M x M`` correlation matrix, clipped to [1, M]."""
+    m = eigenvalues.shape[0]
+    if m == 1:
+        return 1.0
+    if method == "li_ji":
+        # f jumps from ~2 to 1 at every integer >= 2, so an eigenvalue computed as
+        # 3.9999999999999996 instead of 4 would count ~2 instead of 1. Eigenvalues within
+        # _LI_JI_INTEGER_TOL * M of an integer (rounding is ~M * eps) count as that integer.
+        x = np.abs(eigenvalues)
+        whole = np.floor(x + _LI_JI_INTEGER_TOL * m)
+        value = float(np.sum((whole >= 1.0) + np.maximum(x - whole, 0.0)))
+    elif method == "nyholt":
+        value = 1.0 + (m - 1) * (1.0 - float(np.var(eigenvalues, ddof=1)) / m)
+    else:  # galwey
+        positive = np.maximum(eigenvalues, 0.0)
+        value = float(np.sum(np.sqrt(positive)) ** 2 / np.sum(positive))
+    # The three rules lie in [1, M] for exact eigenvalues (trace M, largest >= 1); clipping
+    # only removes rounding of order 1e-15.
+    return min(max(value, 1.0), float(m))

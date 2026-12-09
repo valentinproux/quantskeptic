@@ -528,3 +528,27 @@ paper's estimator, worse finite-sample size per Ledoit & Wolf); the paper's stud
 circular block bootstrap (their preferred test for small T; possible follow-up building on
 `stationary_bootstrap`); raw-column bandwidth weights (not scale-invariant, see (4)).
 
+### D30 — Effective number of trials by eigenvalue rules, Galwey by default (2026-12-09, agent, M7.4)
+Decision: (1) `effective_number_of_trials(trial_returns, method="galwey" | "li_ji" |
+"nyholt")` in `stats/deflated.py`, returning an unrounded float in `[1, M]` from the
+eigenvalues of the trials' sample correlation matrix; the DSR API is unchanged (users pass
+`math.ceil(n_eff)`, the conservative rounding). (2) Default Galwey (2009): continuous in the
+eigenvalues, exact (`b`) on `b` equal blocks of identical trials. Over 20 samples of a
+6-factor model (T = 4000, M = 90) the relative error against the population value was
+< 0.8 % for Galwey and < 0.1 % for Nyholt, but up to 17 % (mean −12 %) for Li & Ji, whose
+`f` jumps by ~1 at every integer ≥ 2 so the fractional parts of large sample eigenvalues are
+unstable. Nyholt is stable but gives `M − s + 1` on blocks (81 instead of 5 for 5 groups of
+20), so it is kept only as an option. (3) Li & Ji: eigenvalues within `10⁻⁹ M` of an integer
+count as that integer (found by the tests: the eigenvalue 4 of an all-ones matrix came out as
+3.9999999999999996 and counted ~2 instead of 1). (4) Correlations from per-column
+power-of-two rescaled data (exact; scale-, sign- and order-invariant, tested down to 2⁻⁹⁰⁰
+and up to 1e150).
+Why: BACKLOG M7.4 (feed the DSR with the number of independent trials, Bailey & López de
+Prado 2014). The rules are closed-form and their formulas were checked against the `poolr`
+documentation (`meff`). I did not implement an average-correlation rule `ρ̄ + (1 − ρ̄)M`
+that I remembered but could not find in a source.
+Alternatives considered: clustering (ONC of López de Prado & Lewis 2019, the finance
+reference; heavier and stochastic — follow-up M7.6); Gao et al. (2008) PCA 99.5 % rule
+(threshold-dependent, integer-valued); an `n_trials` argument on
+`deflated_sharpe_ratio_from_trials` (API change; can be added once Q4 is settled).
+

@@ -11,6 +11,7 @@ from quantskeptic.stats.deflated import (
     DeflatedSharpeResult,
     deflated_sharpe_ratio,
     deflated_sharpe_ratio_from_trials,
+    effective_number_of_trials,
     expected_max_sharpe,
 )
 from quantskeptic.stats.multiple_testing import (
@@ -43,6 +44,7 @@ __all__ = [
     "annualize_sharpe_lo",
     "deflated_sharpe_ratio",
     "deflated_sharpe_ratio_from_trials",
+    "effective_number_of_trials",
     "expected_max_sharpe",
     "haircut_sharpe",
     "minimum_track_record_length",

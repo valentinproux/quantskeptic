@@ -13,7 +13,7 @@ src/quantskeptic/
 ├── _validation.py       # shared input checks (as_returns_array, check_seed, ...)
 ├── stats/               # Sharpe-ratio statistics
 │   ├── sharpe.py        # sharpe_ratio, annualize, sharpe_std_error, PSR, minTRL
-│   ├── deflated.py      # expected_max_sharpe, deflated_sharpe_ratio
+│   ├── deflated.py      # expected_max_sharpe, deflated_sharpe_ratio, effective trials
 │   ├── bootstrap.py     # stationary bootstrap, Sharpe ratio confidence interval
 │   ├── sharpe_difference.py  # test of equal Sharpe ratios (Memmel, Ledoit–Wolf HAC)
 │   └── multiple_testing.py  # Bonferroni, Holm, BHY, Sharpe haircuts

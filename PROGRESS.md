@@ -14,6 +14,25 @@ Template:
 
 ---
 
+## 2026-12-09 UTC — M7.4 Effective number of independent trials — done
+- What: `effective_number_of_trials(trial_returns, method="galwey" | "li_ji" | "nyholt")`
+  in `stats/deflated.py` (eigenvalues of the trials' correlation matrix), exported; METHODS
+  §17, D30, README, CHANGELOG, fuzz test. Q5 answered by the maintainer (keep standardized
+  columns) and moved to Answered. Clustering (ONC) split out as M7.6.
+- Validation: closed forms on exact correlation structures built from Hadamard columns
+  (identity → M, identical → 1, 4 blocks of 5 → 4 / 4 / 16) and on equicorrelation by hand
+  (6, 7.75, 7.585); factor model vs population eigenvalues with tolerances measured over 20
+  seeds (Galwey < 0.8 %, Nyholt < 0.1 %, Li & Ji up to 17 %); invariance to column order,
+  sign and scale (2⁻⁹⁰⁰ to 1e150); rank bound for T < M; DSR increases with fewer effective
+  trials. 5 mutants killed; 15 000 fuzz examples clean. Gate green, 1413 tests, 100 %.
+- Notes: Self-review: Li & Ji counted an all-ones matrix as ~2 trials (eigenvalue 4 computed
+  as 3.9999999999999996 and its f discontinuous at integers) → integer tolerance; its
+  sampling instability then made me switch the default to Galwey (D30); a test comment
+  claimed tolerances "from 20 seeds" before I had measured them — measured, then rewritten;
+  corrected a false docstring claim (rank bound holds for Galwey, not Li & Ji); did not
+  implement an average-correlation formula I could not source.
+- Next: M7.5 (combinatorial size limit) or M7.6 (ONC); Q3/Q4 still open.
+
 ## 2026-12-09 UTC — M7.3 Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) — done
 - What: new `stats/sharpe_difference.py`: `sharpe_ratio_difference_test(returns_a, returns_b,
   method="hac" | "memmel")` → `SharpeDifferenceResult`; HAC = Ledoit & Wolf (2008) delta

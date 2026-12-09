@@ -27,6 +27,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
 | 15 | Stationary bootstrap confidence interval for the Sharpe ratio | `stats/bootstrap.py` | done (M7.2) |
 | 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
+| 17 | Effective number of independent trials (eigenvalue rules) | `stats/deflated.py` | done (M7.4) |
 
 ---
 
@@ -382,4 +383,21 @@ Implementation details (D29): the columns of `y` are standardized before steps 1
 gradient multiplied by their scales), which makes the test invariant to the units of each
 series; `Γ̂(j)` for all `j` by FFT. Minimum `T`: 6 (HAC), 3 (Memmel). Equal series (zero
 variance of `Δ̂`) raise `ValueError`.
+
+## 17. Effective number of independent trials
+
+Galwey, N. W. (2009), Genetic Epidemiology 33(7); Li, J. & Ji, L. (2005), Heredity 95(3);
+Nyholt, D. R. (2004), Am. J. Hum. Genet. 74(4). Use for `N` in §6–7: Bailey & López de
+Prado (2014); López de Prado & Lewis (2019) estimate `N` by clustering instead.
+
+`λ_1..λ_M`: eigenvalues of the sample correlation matrix of the `M` trial columns.
+- Galwey (default): `M_eff = (Σ_i √λ_i⁺)² / Σ_i λ_i⁺`, `λ⁺ = max(λ, 0)`;
+- Li & Ji: `M_eff = Σ_i f(|λ_i|)`, `f(x) = 1{x ≥ 1} + (x − ⌊x⌋)`;
+- Nyholt: `M_eff = 1 + (M − 1)(1 − Var(λ)/M)`, sample variance with `ddof = 1`.
+Checks: identity → `M`; all-ones → 1; `b` blocks of `s` identical trials → `b` (Galwey,
+Li & Ji), `M − s + 1` (Nyholt); equicorrelation `ρ = 0.5`, `M = 10` → 6 (Li & Ji), 7.75
+(Nyholt), `(√5.5 + 9√0.5)²/10 ≈ 7.585` (Galwey). Results clipped to `[1, M]` (rounding only),
+not rounded; for the DSR round up. Details (D30): per-column power-of-two scaling before the
+correlation; Li & Ji's `⌊·⌋` taken with a `10⁻⁹ M` tolerance (its `f` is discontinuous at
+integers ≥ 2); a zero-volatility column raises `ValueError`.
 
