@@ -81,6 +81,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - Technical report draft `docs/report/report.md`: the problem and the methods with their
   equations and references, and the Monte Carlo validation section (mining noise,
   PSR/DSR calibration, CV leakage), limitations and conclusion; linked from the README.
+- `docs/RELEASE.md`: release checklist for v0.1.0 and readiness against the VISION
+  criteria; a test checks that `quantskeptic.__version__` matches the package metadata.
 
 ### Changed
 - Sharpe SE, PSR, MinTRL and DSR: the bias-corrected skewness/kurtosis estimators are now

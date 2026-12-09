@@ -230,9 +230,11 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   are put to the maintainer before v0.1.0, with the call sites they touch.
   (Done; one naming inconsistency, the Sharpe argument of `annualize_sharpe` and
   `haircut_sharpe` → Q3; no other defect.)
-- [ ] **M6.4** Release checklist for v0.1.0 in `docs/RELEASE.md` (version bump, changelog,
+- [x] **M6.4** Release checklist for v0.1.0 in `docs/RELEASE.md` (version bump, changelog,
   build `python -m build` locally works) — **do not tag or publish**; add a `[?]` question
   asking the maintainer to release. size: S. deps: all above.
+  (Done; build verified, wheel tested on 3.11–3.13, version consistency test; release
+  question Q4, not tagged.)
 
 ## M7 — Extensions (only after M6)
 

@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-09 UTC — M6.4 Release checklist for v0.1.0 — done
+- What: `docs/RELEASE.md` (readiness table against the VISION "done" criteria, decisions to
+  take, 10 release steps, known points); `test_version_matches_the_package_metadata` in
+  `tests/test_api.py` guards the two-place version bump; release question Q4. Not tagged,
+  nothing published, version still 0.0.1.
+- Validation: `python -m build` (via `uvx --from build pyproject-build`) builds the sdist
+  and the wheel; the wheel installed in fresh environments passes the 1 204 tests on Python
+  3.11.18, 3.12.3 and 3.13.18; full `check.sh` also on 3.11 (editable install, as CI). The
+  version test fails when only `__version__` is bumped (mutation check).
+- Notes: Self-review: corrected the sdist size statement (277 kB is the whole sdist);
+  moved the changelog line from "Changed" to "Added". Found: the sdist ships the agent
+  workflow files and the URLs still name the old repository → Q4 (packaging decisions, not
+  changed). Remote CI still unreadable.
+- Next: M7.1 (sample uniqueness and sequential bootstrap) unless Q3/Q4 are answered first —
+  applying Q3 and the release preparation should then come before M7.
+
 ## 2026-12-09 UTC — M6.3 Hypothesis fuzzing pass on the public API — done
 - What: this session could install the dev extras, so M6.3 is unblocked and the full
   `check.sh` ran for the first time in an agent session (strict mypy with stubs, coverage).

@@ -74,6 +74,22 @@ C) B and `sharpe` → `sharpe_ratio` in `annualize_sharpe`.
 Agent recommendation: C, before the release (the docstring keeps saying "annualized").
 **Answer:** _(maintainer)_
 
+### Q4 — Release v0.1.0? (opened 2026-12-09, task M6.4)
+Context: `docs/RELEASE.md` is the checklist. Every VISION "done" criterion is met locally
+(M1–M6 complete, coverage 100 %, the wheel passes the tests on Python 3.11, 3.12 and 3.13)
+except one I cannot see: remote CI (the API refuses the renamed repository). Agents must not
+tag or publish. Three points need you: (a) Q3 (argument renames) is the last cheap moment
+before keyword callers exist; (b) the sdist ships the agent workflow files (`CLAUDE.md`,
+`.claude/`, `PROGRESS.md`, `reviews/`), excluding them needs a
+`[tool.hatch.build.targets.sdist]` section; (c) `pyproject.toml` URLs and the README install
+commands still name `vqlentinn/quantskeptic`.
+Options: A) you release now from the checklist (steps 8–9 are yours; I can do steps 3–7 in a
+`chore(release)` commit if you say so); B) wait for Q3 to be applied first; C) postpone and
+let M7 proceed. Meanwhile, sessions continue with M7 (additive only).
+Agent recommendation: B — answer Q3, then let a session apply it, bump to 0.1.0, exclude
+the agent files from the sdist and update the URLs; you then check CI, tag and publish.
+**Answer:** _(maintainer)_
+
 ## Answered
 
 _(none)_

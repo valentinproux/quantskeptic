@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
 import inspect
+import re
 from types import ModuleType
 
 import pytest
@@ -96,3 +98,12 @@ def test_public_classes_are_documented() -> None:
     for name in classes:
         doc = inspect.getdoc(getattr(quantskeptic, name)) or ""
         assert "Attributes\n----------" in doc, name
+
+
+def test_version_matches_the_package_metadata() -> None:
+    # The version lives in two places (pyproject.toml and __init__.py); a release bumps both
+    # (docs/RELEASE.md). The installed metadata comes from pyproject.toml, so a one-sided
+    # bump fails here. After editing pyproject.toml, reinstall (pip install -e .) first.
+    assert importlib.metadata.version("quantskeptic") == quantskeptic.__version__
+    # PEP 440 release version, as published (no local or dev suffix).
+    assert re.fullmatch(r"\d+\.\d+\.\d+", quantskeptic.__version__)
