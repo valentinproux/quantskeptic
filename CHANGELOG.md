@@ -101,6 +101,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   also Li & Ji 2005 and Nyholt 2004), to use as `N` in the Deflated Sharpe Ratio.
 
 ### Changed
+- `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more
+  than 1 000 000 combinations (`C(S, S/2)`, i.e. `n_blocks > 22`, or `C(n_groups,
+  n_test_groups)` splits) with a `ValueError` naming the count and the fix, instead of
+  running out of memory. Nothing changes at or below the limit.
 - Sharpe SE, PSR, MinTRL and DSR: the bias-corrected skewness/kurtosis estimators are now
   documented (METHODS §3, D24; outputs unchanged) and the "non-positive variance term"
   error states its cause (corrected kurtosis below `1 + skewness²`, very short series only).

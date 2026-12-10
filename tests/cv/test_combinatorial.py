@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import tracemalloc
 from collections import Counter
 from typing import Any
 
@@ -429,3 +430,43 @@ def test_assemble_paths_rejects_too_few_rows_and_strings() -> None:
         cv.assemble_paths([[0.0], [], []])
     with pytest.raises(ValueError, match="one entry per split"):
         cv.assemble_paths("abc")
+
+
+# ---------------------------------------------------------------- combination limit (M7.5, D31)
+
+
+@pytest.mark.parametrize(
+    ("n_groups", "n_test_groups"),
+    [
+        (1_000_000, 1),  # C = 1 000 000 exactly: at the limit
+        (1_000_000, 999_999),  # same count by symmetry
+        (1414, 2),  # C = 998 991, just below
+        (21, 10),  # C = 352 716
+    ],
+)
+def test_split_count_at_or_below_the_limit_is_accepted(n_groups: int, n_test_groups: int) -> None:
+    cv = CombinatorialPurgedCV(n_groups=n_groups, n_test_groups=n_test_groups)
+    assert cv.get_n_splits() == math.comb(n_groups, n_test_groups) <= 1_000_000
+
+
+@pytest.mark.parametrize(
+    ("n_groups", "n_test_groups", "count"),
+    [
+        (1_000_001, 1, "1,000,001"),  # just above
+        (1415, 2, "1,000,405"),  # just above with k = 2
+        (24, 12, "2,704,156"),
+        (40, 20, "137,846,528,820"),  # the fuzzing case of D26
+    ],
+)
+def test_split_count_above_the_limit_raises_at_construction(
+    n_groups: int, n_test_groups: int, count: str
+) -> None:
+    # Raised by the constructor, before split() / paths() enumerate anything.
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValueError, match=rf"= {count} combinations, more than the limit"):
+            CombinatorialPurgedCV(n_groups=n_groups, n_test_groups=n_test_groups)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000

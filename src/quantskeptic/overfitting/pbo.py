@@ -12,7 +12,13 @@ from typing import Literal, NoReturn, TypeAlias
 import numpy as np
 import numpy.typing as npt
 
-from quantskeptic._validation import ReturnsMatrixLike, as_float_array, as_returns_matrix
+from quantskeptic._validation import (
+    MAX_COMBINATIONS,
+    ReturnsMatrixLike,
+    as_float_array,
+    as_returns_matrix,
+    check_n_combinations,
+)
 from quantskeptic.stats.sharpe import _ZERO_VOLATILITY_RTOL
 
 __all__ = [
@@ -113,7 +119,9 @@ def probability_of_backtest_overfitting(
         columns.
     n_blocks : int, default 16
         Number of blocks ``S``: even, at least 2, and small enough that each half has at
-        least 2 rows (``(S/2) * floor(T/S) >= 2``).
+        least 2 rows (``(S/2) * floor(T/S) >= 2``). ``C(S, S/2)`` may not exceed
+        ``1 000 000`` combinations, so ``S <= 22``: run time and memory grow with this
+        count (``S = 24`` already needs about 1.3 GB).
     metric : {"sharpe", "mean"} or callable, default "sharpe"
         Performance statistic computed per column on the IS and OOS rows: the
         per-period Sharpe ratio (``mean / std``, ``ddof=1``), the mean return, or a
@@ -134,10 +142,11 @@ def probability_of_backtest_overfitting(
     ------
     ValueError
         If the matrix is invalid (not 2-D, NaN/inf, fewer than 2 columns), ``n_blocks``
-        is odd, smaller than 2 or too large for ``T``, ``metric`` is unknown, a
-        column has zero volatility on an IS or OOS set with ``metric="sharpe"``, the
-        values are so large that a built-in metric would overflow float64, or a
-        callable metric returns anything other than ``N`` finite values.
+        is odd, smaller than 2, too large for ``T`` or gives more than 1 000 000
+        combinations, ``metric`` is unknown, a column has zero volatility on an IS or
+        OOS set with ``metric="sharpe"``, the values are so large that a built-in metric
+        would overflow float64, or a callable metric returns anything other than ``N``
+        finite values.
 
     References
     ----------
@@ -353,7 +362,16 @@ def _check_n_blocks(n_blocks: int, n_obs: int) -> None:
             f"with {n_obs} observations and n_blocks={n_blocks}, each in-sample/out-of-sample "
             f"half has {half_rows} row(s); at least 2 are needed. Use fewer blocks."
         )
+    check_n_combinations(
+        n_blocks,
+        n_blocks // 2,
+        f"CSCV with n_blocks={n_blocks}",
+        f"use n_blocks <= {_MAX_N_BLOCKS} (the papers use 16)",
+    )
 
+
+#: Largest even ``S`` with ``C(S, S/2) <= MAX_COMBINATIONS`` (22 for the limit of 1e6).
+_MAX_N_BLOCKS = max(s for s in range(2, 64, 2) if math.comb(s, s // 2) <= MAX_COMBINATIONS)
 
 #: Relative tolerance under which two scores of one IS or OOS set are tied, as a fraction of
 #: the largest |score| of that set (D23). Rounding of the per-set statistics is around

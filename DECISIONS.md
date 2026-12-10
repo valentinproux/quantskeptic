@@ -552,3 +552,22 @@ reference; heavier and stochastic — follow-up M7.6); Gao et al. (2008) PCA 99.
 (threshold-dependent, integer-valued); an `n_trials` argument on
 `deflated_sharpe_ratio_from_trials` (API change; can be added once Q4 is settled).
 
+### D31 — At most 10⁶ combinations in CSCV and CPCV (2026-12-10, agent, M7.5)
+Decision: `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` raise an
+actionable `ValueError` when `C(S, S/2)` (resp. `C(N, k)`) exceeds `MAX_COMBINATIONS =
+1 000 000` (private, `_validation.py`, shared helper `check_n_combinations`). The count is an
+exact `math.comb`, checked before any enumeration: in PBO after the other `n_blocks` checks,
+in CPCV in the constructor (so `split`, `paths` and `assemble_paths` are all covered). The
+limit is inclusive; nothing changes at or below it.
+Why: BACKLOG M7.5 / D26 — `n_blocks` or `n_groups` ~ 40 asked for ~1.4e11 combinations and
+died with `MemoryError` or was killed. Measured on PBO (10 configurations, this sandbox):
+S = 16 → 12 870 combinations, 0.1 s; S = 20 → 184 756, 1.1 s, 0.25 GB; S = 22 → 705 432,
+4.5 s, 0.4 GB; S = 24 → 2 704 156, 19 s, 1.3 GB peak RSS (and linear in N for the time:
+17 s at S = 22, N = 100). 10⁶ keeps the largest admissible PBO (S = 22) under half a
+gigabyte and is 78 × the papers' S = 16; the backlog's example of 10⁷ would admit S = 24,
+whose 1.3 GB already fails on small CI runners. For CPCV every split fits a model, so 10⁶
+splits is far beyond any practical use (AFML uses N = 6, k = 2 → 15).
+Alternatives considered: 10⁷ (admits S = 24, 1.3 GB); a user-overridable `max_combinations`
+argument (API growth for a case nobody needs; can be added later without breaking callers);
+streaming the combinations to make memory flat (PBO stores one result per combination
+anyway, and the run time stays exponential).

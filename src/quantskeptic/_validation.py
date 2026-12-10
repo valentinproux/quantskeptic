@@ -16,6 +16,7 @@ SeedLike: TypeAlias = int | np.random.Generator | None
 FloatArrayLike: TypeAlias = "npt.ArrayLike | pd.Series[float] | pd.DataFrame"
 
 __all__ = [
+    "MAX_COMBINATIONS",
     "ReturnsLike",
     "ReturnsMatrixLike",
     "SeedLike",
@@ -24,6 +25,7 @@ __all__ = [
     "as_returns_matrix",
     "check_bool",
     "check_finite_float",
+    "check_n_combinations",
     "check_seed",
 ]
 
@@ -190,3 +192,31 @@ def check_finite_float(value: float, name: str) -> float:
     if not math.isfinite(x):
         raise ValueError(f"{name} must be finite, got {value!r}.")
     return x
+
+
+#: Largest number of combinations ``C(n, k)`` that a combinatorial method enumerates (D31).
+#: 78 times the papers' default (CSCV with S = 16 blocks: 12 870); PBO reaches it at S = 22
+#: (705 432 combinations, about 0.4 GB and 5 s for 10 configurations), while S = 24
+#: (2 704 156) already takes 1.3 GB and S = 40 (~1.4e11) would need terabytes.
+MAX_COMBINATIONS = 1_000_000
+
+
+def check_n_combinations(n: int, k: int, what: str, remedy: str) -> int:
+    """Return ``C(n, k)``; raise ``ValueError`` if it exceeds :data:`MAX_COMBINATIONS`.
+
+    ``math.comb`` is exact integer arithmetic, so the check itself allocates nothing that
+    grows with the count; callers run it before enumerating any combination.
+
+    Examples
+    --------
+    >>> check_n_combinations(16, 8, "CSCV", "use fewer blocks")
+    12870
+
+    """
+    count = math.comb(n, k)
+    if count > MAX_COMBINATIONS:
+        raise ValueError(
+            f"{what} needs C({n}, {k}) = {count:,} combinations, more than the limit of "
+            f"{MAX_COMBINATIONS:,} (memory and run time grow with this count); {remedy}."
+        )
+    return count

@@ -18,10 +18,10 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2; Monte Carlo check R2026-49.4) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6; calibration study M5.4) |
-| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4) |
+| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4; size limit M7.5) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
 | 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1; leakage study M5.5) |
-| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4) |
+| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4; size limit M7.5) |
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 | 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
 | 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
@@ -163,7 +163,8 @@ Implementation details (M4.1, D14):
   that set (D23), so that ties of grid-valued returns survive rounding.
   `ω̄ ∈ [1/(N+1), N/(N+1)]`, so `λ` is always finite. `N ≥ 2` is required.
 - Validity: `S` even, `2 ≤ S ≤ T`, and each half must have at least 2 rows
-  (`(S/2)·⌊T/S⌋ ≥ 2`).
+  (`(S/2)·⌊T/S⌋ ≥ 2`). At most `10⁶` combinations (M7.5, D31), hence `S ≤ 22`
+  (`C(22, 11) = 705 432`; `C(24, 12) = 2 704 156` needs about 1.3 GB).
 - Null expectation: for IID (exchangeable) configurations the OOS rank of `n*` is uniform on
   `1..N`, so `E[PBO] = ⌊(N+1)/2⌋ / N` (½ for even `N`, slightly above ½ for odd `N` because
   `λ = 0` at the median rank counts as overfit). Tested by Monte Carlo.
@@ -246,7 +247,8 @@ lexicographic order of `itertools.combinations(range(N), k)`; purging and embarg
 applied around **each test group separately** (span `[T0_g, T1_g]`, `h` observations after
 `T1_g`), and a training observation must survive every test group of the split. For adjacent
 test groups this equals purging the merged block (tested). `k = 1` reproduces §10 exactly.
-A split left without training data raises `ValueError`.
+A split left without training data raises `ValueError`. At most `C(N, k) = 10⁶` splits,
+checked by the constructor (M7.5, D31).
 Paths (D13): `paths()[g, p]` = the `p`-th split (in split order) that tests group `g`
 (AFML fig. 12.2); `assemble_paths(predictions)` takes one entry per split (rows in the order
 of its test indices) and returns shape `(T, φ)` (+ trailing dims), one column per path,

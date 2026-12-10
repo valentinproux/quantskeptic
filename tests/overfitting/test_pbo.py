@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import itertools
 import math
+import tracemalloc
 from collections.abc import Callable
 from fractions import Fraction
 
@@ -12,6 +13,7 @@ import pytest
 from scipy import stats
 
 import quantskeptic
+import quantskeptic._validation as qs_validation
 from quantskeptic import (
     DegradationResult,
     PBOResult,
@@ -757,3 +759,44 @@ def test_callable_metric_invalid_output_raises(
 def test_non_callable_non_string_metric_raises(metric: object) -> None:
     with pytest.raises(ValueError, match="or a callable"):
         probability_of_backtest_overfitting(noise_strategies(40, 4, seed=0), 2, metric=metric)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------- combination limit (M7.5, D31)
+
+
+def test_combination_limit_constants() -> None:
+    # Independent values: C(22, 11) = 705 432 and C(24, 12) = 2 704 156 (Pascal's triangle),
+    # so S = 22 is the largest admissible number of blocks under the 1e6 limit.
+    assert qs_validation.MAX_COMBINATIONS == 1_000_000
+    assert math.comb(22, 11) == 705_432 <= qs_validation.MAX_COMBINATIONS
+    assert math.comb(24, 12) == 2_704_156 > qs_validation.MAX_COMBINATIONS
+    assert pbo_module._MAX_N_BLOCKS == 22
+
+
+@pytest.mark.parametrize("n_blocks", [24, 26, 40, 64])
+def test_too_many_combinations_raise_before_allocating(n_blocks: int) -> None:
+    # Before M7.5, n_blocks = 40 tried to build C(40, 20) ~ 1.4e11 rows (MemoryError or
+    # killed). The check runs before any combination is enumerated: peak memory stays at
+    # the size of the input (128 x 2 floats), far from the 2.7e6-row arrays of S = 24.
+    m = noise_strategies(128, 2, seed=0)
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValueError, match=r"more than the limit of 1,000,000.*n_blocks <= 22"):
+            probability_of_backtest_overfitting(m, n_blocks=n_blocks)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000
+
+
+def test_combination_limit_is_inclusive(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Limit lowered to C(8, 4) = 70: S = 8 sits exactly at the limit and is unchanged,
+    # S = 10 (252 combinations) is just above it and raises.
+    m = noise_strategies(200, 5, seed=1)
+    reference = probability_of_backtest_overfitting(m, n_blocks=8)
+    monkeypatch.setattr(qs_validation, "MAX_COMBINATIONS", 70)
+    at_limit = probability_of_backtest_overfitting(m, n_blocks=8)
+    assert at_limit.n_combinations == 70
+    np.testing.assert_array_equal(at_limit.logits, reference.logits)
+    with pytest.raises(ValueError, match=r"C\(10, 5\) = 252 combinations"):
+        probability_of_backtest_overfitting(m, n_blocks=10)

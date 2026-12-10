@@ -12,6 +12,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from quantskeptic._validation import check_n_combinations
 from quantskeptic.cv._purging import (
     IntArray,
     _check_x_matches_t1,
@@ -57,7 +58,9 @@ class CombinatorialPurgedCV:
     n_groups : int, default 6
         Number of contiguous groups ``N`` (``>= 2``).
     n_test_groups : int, default 2
-        Number of test groups per split ``k`` (``1 <= k < N``).
+        Number of test groups per split ``k`` (``1 <= k < N``). The number of splits
+        ``C(N, k)`` may not exceed ``1 000 000`` (each split fits a model; the
+        enumeration of the splits and paths grows with this count).
     t1 : pandas.Series, optional
         Label end times ``t1``, indexed by the label start times ``t0`` (sorted
         increasingly), one entry per row of ``x`` in the same order. Either a
@@ -82,8 +85,9 @@ class CombinatorialPurgedCV:
     Raises
     ------
     ValueError
-        On invalid parameters, or from :meth:`split` if ``t1`` does not match ``x`` or a
-        split has no training observation left after purging and embargo.
+        On invalid parameters (including more than 1 000 000 splits), or from
+        :meth:`split` if ``t1`` does not match ``x`` or a split has no training
+        observation left after purging and embargo.
 
     See Also
     --------
@@ -121,6 +125,13 @@ class CombinatorialPurgedCV:
             raise ValueError(
                 f"n_test_groups must be smaller than n_groups={n_groups}, got {n_test_groups}."
             )
+        # Checked here, before split() / paths() enumerate the C(N, k) combinations (D31).
+        check_n_combinations(
+            n_groups,
+            n_test_groups,
+            f"CombinatorialPurgedCV(n_groups={n_groups}, n_test_groups={n_test_groups})",
+            "use fewer groups, or n_test_groups further from n_groups / 2",
+        )
         if isinstance(embargo, bool) or not isinstance(embargo, (int, float, np.floating)):
             raise ValueError(f"embargo must be a float in [0, 1), got {embargo!r}.")
         if not 0.0 <= float(embargo) < 1.0:  # also rejects NaN

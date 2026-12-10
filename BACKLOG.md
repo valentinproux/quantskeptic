@@ -255,13 +255,14 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   returns (e.g. via clustering), to feed DSR. size: M.
   (Done; `effective_number_of_trials` in `stats/deflated.py`, eigenvalue rules of Galwey
   (default), Li & Ji and Nyholt — D30, METHODS §17. Clustering split out as M7.6.)
-- [ ] **M7.5** Explicit size limit for combinatorial requests. size: S. deps: M6.3.
+- [x] **M7.5** Explicit size limit for combinatorial requests. size: S. deps: M6.3.
   Found by the fuzzing pass (D26): `probability_of_backtest_overfitting` with `n_blocks` ~ 40
   and `CombinatorialPurgedCV` with `n_groups` ~ 40 build C(S, S/2) ~ 1e11 combinations and
   die with `MemoryError` (or are killed). Accept: decide (DECISIONS) a documented limit on the
   number of combinations (e.g. 10**7, far above the papers' S = 16 → 12 870) raising an
   actionable `ValueError` before any allocation; tests at and just above the limit; no
   change below it.
+  (Done; `C(S, S/2)` / `C(N, k)` ≤ 10⁶, checked before any enumeration — D31.)
 
 - [ ] **M7.6** Effective number of trials by clustering: Optimal Number of Clusters (ONC,
   López de Prado & Lewis 2019) on the angular distance of the trials' correlations, as a

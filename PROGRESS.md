@@ -14,6 +14,24 @@ Template:
 
 ---
 
+## 2026-12-10 UTC — M7.5 Explicit size limit for combinatorial requests — done
+- What: shared `check_n_combinations` / `MAX_COMBINATIONS = 10⁶` in `_validation.py`;
+  `probability_of_backtest_overfitting` (after the `n_blocks` checks, so `S ≤ 22`) and the
+  `CombinatorialPurgedCV` constructor raise an actionable `ValueError` naming `C(n, k)` and
+  the fix, before any enumeration. D31, METHODS §8/§11, CHANGELOG.
+- Validation: limit chosen from measurements (PBO, 10 configs: S = 22 → 0.4 GB, 4.5 s;
+  S = 24 → 1.3 GB, 19 s); binomials checked against independent values (C(22, 11) = 705 432,
+  C(24, 12) = 2 704 156, C(1415, 2) = 1 000 405, C(40, 20) = 137 846 528 820); exact-limit
+  cases (CPCV C(10⁶, 1) accepted, C(10⁶ + 1, 1) refused; PBO with the limit patched to 70:
+  S = 8 unchanged bit for bit, S = 10 refused); tracemalloc peak < 1 MB on refusal. The
+  mutant `>` → `>=` fails 3 tests. Gate green, 1428 tests, coverage 100 %.
+- Notes: Self-review: chose 10⁶ instead of the backlog's example 10⁷ (which admits S = 24,
+  1.3 GB) and documented why in D31; checked NumPy integer `n_blocks` / `n_groups` still
+  pass through `math.comb`; reflowed two docstrings. Remote CI still unreadable: the API
+  refuses `vqlentinn/quantskeptic` (repository moved to `valentinproux/quantskeptic`, not in
+  this session's scope); `git push` works.
+- Next: M7.6 (ONC clustering for the effective number of trials).
+
 ## 2026-12-09 UTC — M7.4 Effective number of independent trials — done
 - What: `effective_number_of_trials(trial_returns, method="galwey" | "li_ji" | "nyholt")`
   in `stats/deflated.py` (eigenvalues of the trials' correlation matrix), exported; METHODS
