@@ -126,13 +126,13 @@ def test_sharpe_ratio(r: Any) -> None:
 
 
 @_FUZZ
-@given(returns_like)
-def test_sharpe_std_error(r: Any) -> None:
+@given(returns_like, st.one_of(st.sampled_from(["mertens", "hac"]), scalar))
+def test_sharpe_std_error(r: Any, method: Any) -> None:
     def valid(se: float) -> None:
         _finite(se)
         assert se > 0.0
 
-    _check(lambda: qs.sharpe_std_error(r), valid)
+    _check(lambda: qs.sharpe_std_error(r, method), valid)
 
 
 block_length_like = st.one_of(st.none(), st.floats(1.0, 50.0), scalar)

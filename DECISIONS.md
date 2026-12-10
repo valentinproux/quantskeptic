@@ -606,3 +606,31 @@ requiring scikit-learn for `"onc"` (an optional dependency inside a core statist
 capping `M` (users choose; the cost is documented); also returning the cluster labels or
 the clustered Sharpe variance of López & Lewis (API growth; possible follow-up).
 
+
+### D33 — HAC standard error of the Sharpe ratio as `method="hac"` of `sharpe_std_error` (2026-12-11, agent, P1)
+Decision: (1) `sharpe_std_error(returns, method="mertens" | "hac")`, default `"mertens"`
+(unchanged behavior; additive keyword on an unreleased function). Method names follow the
+precedent of `sharpe_ratio_difference_test` (`"hac"`, `"memmel"`). (2) `"hac"` is Lo's
+(2002) GMM delta method parametrized as Ledoit & Wolf (2008) do, `(μ, γ = E[r²])`, with
+`Ψ` estimated by the same prewhitened Quadratic Spectral kernel, Andrews (1991) bandwidth
+and column standardization (D29) as the difference test, not by Lo's Newey–West kernel:
+one HAC estimator in the library, already validated (VAR(1) closed form, size Monte Carlo),
+and prewhitening is what keeps the size close to nominal under strong autocorrelation
+(Andrews & Monahan 1992). (3) Small-sample factor `T / (T − 2)`: Ledoit & Wolf use
+`T / (T − 4)` for their four moments; here two moments are estimated. Minimum `T = 4`
+(same rule as the difference test's 6 for 4 moments). (4) The HAC helpers moved unchanged
+from `sharpe_difference.py` to private `stats/_hac.py` (`sharpe_difference` imports
+`sharpe`, so `sharpe` could not import from it), and their tests moved unchanged to
+`tests/stats/test_hac.py`. (5) PSR, MinTRL and DSR keep the IID variance term: their
+papers define them with it; an autocorrelation-robust PSR would be a separate decision.
+Why: VISION lists "standard errors under non-normality and autocorrelation"; only the IID
+form existed, which understates the standard error by `√3` for AR(1) returns with
+`φ = 0.5` (coverage of nominal 95 % intervals 0.74, tested).
+Verification: Gaussian AR(1) closed form `(1 + φ)/(1 − φ) + SR²(1 + φ²)/(2(1 − φ²))`
+derived independently and itself checked by Monte Carlo of `SR̂`; mean HAC SE within
+0.55 % of it over 10 seeds (φ ∈ {−0.3, 0.3, 0.6}, SR = 0.5, T = 1000); within 0.7 % of the
+Mertens population value on IID exponential returns (skew 2, kurtosis 9); coverage 0.95 vs
+0.74 for the IID formula under AR(0.5); 5 formula mutants killed; 5 000 fuzz examples clean.
+Alternatives considered: Newey–West with Lo's fixed lag (a second HAC estimator with a
+user-chosen lag); a separate public function `sharpe_std_error_hac` (more API surface for
+the same quantity); returning the bandwidth (would change the return type to a dataclass).

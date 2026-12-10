@@ -14,6 +14,26 @@ Template:
 
 ---
 
+## 2026-12-11 UTC — P1 HAC standard error of the Sharpe ratio — done
+- What: all milestones were complete and `Proposed` empty, so I groomed it (P1–P3, within
+  VISION "In scope"). P1: `sharpe_std_error(returns, method="mertens" | "hac")`, Lo (2002)
+  GMM delta method with the Ledoit–Wolf prewhitened QS estimator; HAC helpers moved
+  unchanged to private `stats/_hac.py` (tests moved to `tests/stats/test_hac.py`). D33,
+  METHODS §3, ARCHITECTURE, README, CHANGELOG; fuzz and subnormal-scale tests extended.
+- Validation: Gaussian AR(1) closed form `(1+φ)/(1−φ) + SR²(1+φ²)/(2(1−φ²))` derived
+  independently and checked by Monte Carlo of `SR̂`; mean HAC SE within 0.55 % of it over 10
+  seeds (tested at 1.2 %); within 0.7 % of the Mertens population value on IID exponential
+  returns; 95 % coverage 0.95 vs 0.74 for the IID formula under AR(0.5); conventions test
+  on a short series; 5 mutants killed; 5 000 local fuzz examples clean. Gate green, 1462
+  tests, coverage 100 %.
+- Notes: Self-review: the two O(1/T) mutants (`T/(T−2)` dropped, `/(T−1)`) survived the
+  Monte Carlo tests → added a short-series conventions test; added a guard against a
+  non-positive variance (PSD estimator, rounding only) with a test; removed a
+  `# type: ignore` I had put in a test; softened a citation to a Lo (2002) section title I
+  could not check. Remote CI still unreadable (repository moved, not in session scope);
+  `git push` works.
+- Next: P2 (White Reality Check / Hansen SPA). Q1, Q3, Q4 still await the maintainer.
+
 ## 2026-12-10 UTC — M7.6 Effective number of trials by ONC clustering — done
 - What: `effective_number_of_trials(..., method="onc", *, seed=None)`; new private
   `stats/_clustering.py` (ONC base + top-level recursion of MLAM snippets 4.1–4.2, NumPy

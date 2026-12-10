@@ -32,7 +32,7 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 | Area | Tools | Status |
 |------|-------|--------|
 | Sharpe statistics | Sharpe ratio, IID annualization, **Probabilistic Sharpe Ratio** | ✅ |
-| | Standard error under non-normality, Minimum Track Record Length, Lo (2002) annualization | ✅ |
+| | Standard error under non-normality and under autocorrelation (HAC), Minimum Track Record Length, Lo (2002) annualization | ✅ |
 | | Stationary block bootstrap confidence interval for the Sharpe ratio | ✅ |
 | | Test of equal Sharpe ratios of two strategies (Jobson–Korkie/Memmel, Ledoit–Wolf HAC) | ✅ |
 | Selection bias | Expected maximum Sharpe over N trials, **Deflated Sharpe Ratio**, effective number of independent trials (eigenvalue rules or ONC clustering) | ✅ |

@@ -17,6 +17,7 @@ src/quantskeptic/
 │   ├── _clustering.py   # ONC clustering (k-means, silhouette) for the effective trials
 │   ├── bootstrap.py     # stationary bootstrap, Sharpe ratio confidence interval
 │   ├── sharpe_difference.py  # test of equal Sharpe ratios (Memmel, Ledoit–Wolf HAC)
+│   ├── _hac.py          # prewhitened QS-kernel long-run covariance (Sharpe SE, difference test)
 │   └── multiple_testing.py  # Bonferroni, Holm, BHY, Sharpe haircuts
 ├── cv/                  # leakage-free cross-validation (sklearn-compatible splitters)
 │   ├── _purging.py      # shared label-span validation and purging helpers

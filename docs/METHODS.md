@@ -13,7 +13,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 |---|--------|--------|--------|
 | 1 | Sharpe ratio, annualization | `stats/sharpe.py` | done (M0) |
 | 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | done (M1.3) |
-| 3 | Sharpe standard error under non-normality | `stats/sharpe.py` | done (M1.1) |
+| 3 | Sharpe standard error under non-normality; HAC variant (Lo 2002) | `stats/sharpe.py`, `stats/_hac.py` | done (M1.1; HAC P1) |
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2; Monte Carlo check R2026-49.4) |
 | 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
@@ -64,6 +64,18 @@ kurtosis (`scipy.stats.skew(bias=False)`, `kurtosis(fisher=False, bias=False)`),
 non-positive only when `γ4 < 1 + γ3²`, which plug-in moments never give and corrected
 moments give only at very small `T` (0.03–0.4 % of samples at `T = 6`, ≈ 4 % of Gaussian
 samples at `T = 4`, none at `T ≥ 12` in the D24 study); the functions then raise `ValueError`.
+
+**HAC variant** (`method="hac"`, P1; Lo 2002, "Non-IID returns", GMM delta method; D33).
+With `γ = E[r²]` and `σ² = γ − μ²` (`1/T` moments), `SR = f(μ, γ) = μ / √(γ − μ²)`,
+`∇f = (γ / σ³, −μ / (2σ³))`, and
+`σ(SR̂)² = ∇f' Ψ̂ ∇f / T`, `Ψ̂` the long-run covariance of `y_t = (r_t − μ, r_t² − γ)`,
+estimated exactly as in §16 steps 1–4 (columns standardized, prewhitened QS kernel,
+Andrews bandwidth) with the small-sample factor `T / (T − 2)` (two estimated moments).
+Minimum `T`: 4. For IID returns it tends to the Mertens term above; for Gaussian AR(1)
+returns with coefficient `φ`: `T·Var(SR̂) → (1 + φ)/(1 − φ) + SR² (1 + φ²) / (2(1 − φ²))`
+(delta method on `(μ, σ²)`, `T·Var(σ̂²) → 2σ⁴(1 + φ²)/(1 − φ²)`, zero covariance); used as
+the test target. Lo (2002) uses the Newey–West kernel; the library reuses the §16
+estimator (D33). PSR, MinTRL and DSR keep the IID (Mertens) variance.
 
 ## 4. Probabilistic Sharpe Ratio (PSR)
 

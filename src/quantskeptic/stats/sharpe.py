@@ -6,12 +6,20 @@ All functions work on per-period, non-annualized excess returns (see DECISIONS.m
 from __future__ import annotations
 
 import math
+from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
 from scipy import stats
 
 from quantskeptic._validation import ReturnsLike, as_returns_array, check_finite_float
+from quantskeptic.stats._hac import _hac_long_run_covariance, _normalize_scale
+
+SharpeStdErrorMethod = Literal["mertens", "hac"]
+_STD_ERROR_METHODS: tuple[str, ...] = ("mertens", "hac")
+# Minimum number of observations of the HAC standard error: the estimate fits a 2-variable
+# VAR(1) on T - 1 rows and uses the small-sample factor T / (T - 2) (D33).
+_HAC_MIN_OBS = 4
 
 __all__ = [
     "annualize_sharpe",
@@ -357,24 +365,36 @@ def _sharpe_variance_term(sr: float, skew: float, kurt: float) -> float:
     return variance_term
 
 
-def sharpe_std_error(returns: ReturnsLike) -> float:
-    """Compute the standard error of the per-period Sharpe ratio under non-normal returns.
+def sharpe_std_error(returns: ReturnsLike, method: SharpeStdErrorMethod = "mertens") -> float:
+    """Compute the standard error of the per-period Sharpe ratio.
 
-    Asymptotic standard error of the estimated Sharpe ratio for IID returns with
-    arbitrary skewness and kurtosis (Mertens 2002; Opdyke 2007), in the form used by
-    Bailey & López de Prado (2012):
+    - ``method="mertens"`` (default): asymptotic standard error for IID returns with
+      arbitrary skewness and kurtosis (Mertens 2002; Opdyke 2007), in the form used by
+      Bailey & López de Prado (2012):
 
-    ``sigma(SR) = sqrt((1 - g3 * SR + (g4 - 1) / 4 * SR^2) / (T - 1))``
+      ``sigma(SR) = sqrt((1 - g3 * SR + (g4 - 1) / 4 * SR^2) / (T - 1))``
 
-    where ``SR`` is the per-period sample Sharpe ratio, ``g3`` the sample skewness and
-    ``g4`` the sample **non-excess** (Pearson) kurtosis (3 for a Gaussian), both
-    bias-corrected. For Gaussian returns it reduces to Lo's (2002) IID result
-    ``sqrt((1 + SR^2 / 2) / (T - 1))``. Serial correlation is not accounted for.
+      where ``SR`` is the per-period sample Sharpe ratio, ``g3`` the sample skewness and
+      ``g4`` the sample **non-excess** (Pearson) kurtosis (3 for a Gaussian), both
+      bias-corrected. For Gaussian returns it reduces to Lo's (2002) IID result
+      ``sqrt((1 + SR^2 / 2) / (T - 1))``. Serial correlation is not accounted for.
+    - ``method="hac"``: Lo's (2002) GMM standard error, valid under serial correlation,
+      heteroskedasticity and fat tails. By the delta method, ``sigma(SR)^2 = g' Psi g / T``
+      with ``g = (gamma / sigma^3, -mu / (2 sigma^3))`` the gradient of
+      ``mu / sqrt(gamma - mu^2)`` with respect to ``(mu, gamma = E[r^2])`` and ``Psi`` the
+      long-run covariance of ``(r - mu, r^2 - gamma)``, estimated with the same prewhitened
+      Quadratic Spectral kernel and Andrews (1991) bandwidth as
+      :func:`sharpe_ratio_difference_test` (Ledoit & Wolf 2008), times ``T / (T - 2)``
+      (DECISIONS D33). For IID returns it agrees with ``"mertens"`` up to ``O(1/T)``; with
+      positively autocorrelated returns it is larger.
 
     Parameters
     ----------
     returns : array-like of shape (n_observations,)
-        Per-period excess returns. At least 3 observations.
+        Per-period excess returns. At least 3 observations (``"mertens"``) or 4
+        (``"hac"``).
+    method : {"mertens", "hac"}, default "mertens"
+        Variance estimator.
 
     Returns
     -------
@@ -384,10 +404,19 @@ def sharpe_std_error(returns: ReturnsLike) -> float:
     Raises
     ------
     ValueError
-        On invalid returns (fewer than 3 observations, non-finite values, zero
-        volatility) or if the variance term is not positive, which only happens for
-        very short series (bias-corrected kurtosis below ``1 + g3^2``, see
-        DECISIONS.md D24).
+        On invalid returns (too few observations, non-finite values, zero volatility),
+        an unknown ``method``, or if the estimated variance is not positive: for
+        ``"mertens"`` this only happens for very short series (bias-corrected kurtosis below
+        ``1 + g3^2``, see DECISIONS.md D24), for ``"hac"`` only through rounding.
+
+    Notes
+    -----
+    The ``"hac"`` variance uses the ``1/T`` moments of Lo (2002) and Ledoit & Wolf (2008);
+    the Sharpe ratio itself uses ``T - 1`` (METHODS §1), a difference of order ``1/T``.
+    Lo (2002) estimates ``Psi`` with the Newey & West (1987) kernel; the library uses
+    the prewhitened QS kernel of its Sharpe difference test for consistency (D33). For
+    Gaussian AR(1) returns with coefficient ``rho``, the asymptotic variance is
+    ``(1 + rho) / (1 - rho) + SR^2 (1 + rho^2) / (2 (1 - rho^2))`` (tested).
 
     References
     ----------
@@ -400,6 +429,15 @@ def sharpe_std_error(returns: ReturnsLike) -> float:
     Bailey, D. H. & López de Prado, M. (2012). The Sharpe Ratio Efficient Frontier.
     Journal of Risk 15(2). The variance term is the denominator of Eq. (9).
 
+    Lo, A. W. (2002). The Statistics of Sharpe Ratios. Financial Analysts Journal 58(4),
+    36-52. GMM estimator for non-IID returns.
+
+    Ledoit, O. & Wolf, M. (2008). Robust Performance Hypothesis Testing with the Sharpe
+    Ratio. Journal of Empirical Finance 15(5), 850-859. Section 3.1.
+
+    Andrews, D. W. K. & Monahan, J. C. (1992). An Improved Heteroskedasticity and
+    Autocorrelation Consistent Covariance Matrix Estimator. Econometrica 60(4), 953-966.
+
     Examples
     --------
     >>> import numpy as np
@@ -407,12 +445,53 @@ def sharpe_std_error(returns: ReturnsLike) -> float:
     >>> se = sharpe_std_error(r)
     >>> bool(abs(se - np.sqrt(1.0 / 2519)) < 1e-3)
     True
+    >>> bool(abs(sharpe_std_error(r, method="hac") / se - 1.0) < 0.1)
+    True
 
     """
+    if method not in _STD_ERROR_METHODS:
+        raise ValueError(f"method must be one of {_STD_ERROR_METHODS}, got {method!r}.")
+    if method == "hac":
+        r = as_returns_array(returns, min_obs=_HAC_MIN_OBS)
+        sharpe_ratio(r)  # rejects zero volatility and overflowing moments
+        variance = _hac_sharpe_variance(_normalize_scale(r))
+        # The QS-kernel estimate is positive semi-definite, so only rounding of a singular
+        # long-run covariance could give 0 (never observed in fuzzing); refuse it rather than
+        # return a zero standard error.
+        if not variance > 0.0:
+            raise ValueError(
+                "the HAC variance of the Sharpe ratio is not positive for these returns; "
+                "use method='mertens' or a longer track record."
+            )
+        return math.sqrt(variance)
     r = as_returns_array(returns, min_obs=3)
     sr, skew, kurt = _sharpe_moments(r)
     variance_term = _sharpe_variance_term(sr, skew, kurt)
     return float(np.sqrt(variance_term / (r.shape[0] - 1)))
+
+
+def _hac_sharpe_variance(x: npt.NDArray[np.float64]) -> float:
+    """``Var(SR)`` by the HAC delta method, Lo (2002) GMM with the Ledoit-Wolf estimator.
+
+    ``f(mu, gamma) = mu / sqrt(gamma - mu^2)``, ``Var = grad f' Psi grad f / T`` with ``Psi``
+    the long-run covariance of ``(x - mu, x^2 - gamma)``. ``x`` is scaled to ``max|x|`` in
+    ``[0.5, 1)`` (the Sharpe ratio is scale-invariant), so fourth moments stay finite.
+    """
+    n_obs = x.shape[0]
+    mu = float(x.mean())
+    gamma = float(np.mean(x * x))
+    y = np.column_stack([x - mu, x * x - gamma])
+    denom = (gamma - mu**2) ** 1.5  # 1/T variance, as Lo (2002) and Ledoit & Wolf (2008)
+    gradient = np.array([gamma / denom, -mu / (2.0 * denom)])
+    # Same column standardization as the Ledoit-Wolf test (D29): the prewhitening cap and
+    # the bandwidth rule then see unit-free columns. Psi transforms as D Psi D. A constant
+    # |x| gives an all-zero second column, which keeps scale 1.
+    col_scale = np.sqrt(np.mean(y * y, axis=0))
+    col_scale = np.where(col_scale > 0.0, col_scale, 1.0)
+    gradient = gradient * col_scale
+    psi, _ = _hac_long_run_covariance(y / col_scale)
+    psi *= n_obs / (n_obs - 2.0)  # small-sample factor, 2 estimated moments (D33)
+    return float(gradient @ psi @ gradient / n_obs)
 
 
 def minimum_track_record_length(

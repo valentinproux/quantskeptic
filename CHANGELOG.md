@@ -102,6 +102,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `effective_number_of_trials(..., method="onc", seed=...)`: number of clusters of the
   trials by the Optimal Number of Clusters algorithm (López de Prado & Lewis 2019), with a
   self-contained seeded k-means (no scikit-learn needed).
+- `sharpe_std_error(returns, method="hac")`: standard error of the Sharpe ratio under
+  serial correlation and heteroskedasticity (Lo 2002 GMM delta method, with the
+  prewhitened QS-kernel estimator of the Ledoit–Wolf test); the default `"mertens"` is
+  unchanged.
 
 ### Changed
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more

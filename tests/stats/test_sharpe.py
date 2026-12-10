@@ -3,12 +3,13 @@ from __future__ import annotations
 import itertools
 import math
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 import pytest
-from scipy import optimize, stats
+from scipy import optimize, signal, stats
 
 from quantskeptic import (
     annualize_sharpe,
@@ -19,6 +20,7 @@ from quantskeptic import (
     sharpe_std_error,
 )
 from quantskeptic.data import gaussian_returns
+from quantskeptic.stats._hac import _hac_long_run_covariance
 from quantskeptic.stats.sharpe import _eta, _psr_from_moments, _sharpe_moments
 
 # ---------------------------------------------------------------- sharpe_ratio
@@ -328,6 +330,140 @@ def test_sharpe_std_error_rejects_degenerate_variance_term() -> None:
     # Same degenerate sample as the PSR test below: the variance term is ~ -1.91.
     with pytest.raises(ValueError, match="variance term"):
         sharpe_std_error([3.985, 9.138, 4.515])
+
+
+# ---------------------------------------------------------------- sharpe_std_error, HAC
+
+
+def _gaussian_ar1(rng: np.random.Generator, reps: int, n_obs: int, phi: float, sr: float) -> Any:
+    """``reps`` stationary Gaussian AR(1) series with unit variance and mean ``sr``."""
+    burn = 200  # phi^200 < 1e-44 for |phi| <= 0.6: the start value is forgotten
+    e = rng.standard_normal((reps, n_obs + burn)) * math.sqrt(1.0 - phi**2)
+    return sr + signal.lfilter([1.0], [1.0, -phi], e, axis=1)[:, burn:]
+
+
+def _ar1_sharpe_variance(phi: float, sr: float) -> float:
+    """Asymptotic ``T * Var(SR-hat)`` for Gaussian AR(1) returns (derived independently).
+
+    Delta method on ``(mu, sigma^2)``: ``T Var(mu-hat) -> sigma^2 (1 + phi) / (1 - phi)``,
+    ``T Var(sigma^2-hat) -> 2 sigma^4 sum_k phi^(2|k|) = 2 sigma^4 (1 + phi^2) / (1 - phi^2)``
+    (Isserlis), and their covariance is 0 (odd Gaussian moments), so with gradient
+    ``(1 / sigma, -SR / (2 sigma^2))``: ``(1 + phi)/(1 - phi) + SR^2 (1 + phi^2) /
+    (2 (1 - phi^2))``. At phi = 0 this is Lo's IID ``1 + SR^2 / 2``.
+    """
+    return (1.0 + phi) / (1.0 - phi) + sr**2 * (1.0 + phi**2) / (2.0 * (1.0 - phi**2))
+
+
+def test_ar1_sharpe_variance_closed_form_matches_monte_carlo() -> None:
+    # Validates the closed form used below without the library's estimator: the std of
+    # SR-hat over 4 000 series has relative MC error ~ 1 / sqrt(8000) ~ 1.1 %; the O(1/T)
+    # finite-sample terms are < 1 % at T = 1000; 4 % tolerance.
+    rng = np.random.default_rng(31)
+    for phi in (-0.3, 0.6):
+        x = _gaussian_ar1(rng, 4_000, 1_000, phi, 0.5)
+        sr = x.mean(axis=1) / x.std(axis=1, ddof=1)
+        expected = math.sqrt(_ar1_sharpe_variance(phi, 0.5) / 1_000)
+        assert sr.std(ddof=1) == pytest.approx(expected, rel=0.04)
+
+
+@pytest.mark.parametrize("phi", [-0.3, 0.3, 0.6])
+def test_sharpe_std_error_hac_matches_ar1_closed_form(phi: float) -> None:
+    # Mean HAC standard error over 300 Gaussian AR(1) series (T = 1000, SR = 0.5) vs the
+    # closed form. Over 10 seeds the largest relative error was 0.54 %; 1.2 % tolerance.
+    # Dropping the (1 + phi^2) / (1 - phi^2) factor of the SR^2 term moves the target by
+    # 1.7-1.8 % at phi = -0.3 and 0.6, and the IID formula is off by 25-40 %.
+    x = _gaussian_ar1(np.random.default_rng(7), 300, 1_000, phi, 0.5)
+    se = np.array([sharpe_std_error(row, method="hac") for row in x])
+    expected = math.sqrt(_ar1_sharpe_variance(phi, 0.5) / 1_000)
+    assert se.mean() == pytest.approx(expected, rel=0.012)
+
+
+def test_sharpe_std_error_hac_agrees_with_mertens_population_value_on_iid_skewed_returns() -> None:
+    # IID shifted exponential returns: skewness 2, non-excess kurtosis 9, SR = 0.3, so the
+    # Mertens variance is 1 - 2 * 0.3 + 8 / 4 * 0.09 = 0.58 (population moments). Over 10
+    # seeds the mean HAC standard error (300 series, T = 1000) was within 0.7 %; 1.5 %
+    # tolerance. The Gaussian formula 1 + SR^2 / 2 would be 34 % off.
+    rng = np.random.default_rng(8)
+    x = rng.exponential(1.0, (300, 1_000)) - 1.0 + 0.3
+    se = np.array([sharpe_std_error(row, method="hac") for row in x])
+    assert se.mean() == pytest.approx(math.sqrt(0.58 / 1_000), rel=0.015)
+
+
+def test_sharpe_std_error_hac_confidence_interval_coverage_under_autocorrelation() -> None:
+    # Calibration: 95 % intervals SR-hat +- 1.96 se around the true SR = 0.1 for 400 AR(1)
+    # series with phi = 0.5 (T = 500). The binomial std of a coverage near 0.95 is ~ 1.1 %;
+    # HAC must be within 3.5 % of 0.95. The IID formula underestimates the std by a factor
+    # sqrt(3), so its coverage is ~ P(|Z| < 1.96 / sqrt(3)) = 0.74; it must stay < 0.82.
+    x = _gaussian_ar1(np.random.default_rng(9), 400, 500, 0.5, 0.1)
+    sr = x.mean(axis=1) / x.std(axis=1, ddof=1)
+    hac = np.array([sharpe_std_error(row, method="hac") for row in x])
+    iid = np.array([sharpe_std_error(row) for row in x])
+    assert np.mean(np.abs(sr - 0.1) < 1.96 * hac) == pytest.approx(0.95, abs=0.035)
+    assert np.mean(np.abs(sr - 0.1) < 1.96 * iid) < 0.82
+
+
+def test_sharpe_std_error_hac_conventions_on_a_short_series() -> None:
+    # Pins the documented conventions that Monte Carlo cannot resolve (O(1/T) effects): 1/T
+    # moments, gradient (gamma / sigma^3, -mu / (2 sigma^3)) on standardized columns, the
+    # factor T / (T - 2) and the final division by T. Psi comes from the HAC helper, which
+    # is validated against a VAR(1) closed form in tests/stats/test_hac.py.
+    r = np.array([0.03, -0.01, 0.02, 0.05, -0.04, 0.01, 0.00, 0.06, -0.02, 0.03, 0.01, -0.01])
+    n = r.size
+    mu, gamma = r.mean(), np.mean(r**2)
+    sigma3 = (gamma - mu**2) ** 1.5
+    y = np.column_stack([r - mu, r**2 - gamma])
+    d = np.sqrt(np.mean(y**2, axis=0))
+    psi, _ = _hac_long_run_covariance(y / d)
+    g = np.array([gamma / sigma3, -mu / (2 * sigma3)]) * d
+    expected = math.sqrt(g @ psi @ g * n / (n - 2) / n)
+    assert sharpe_std_error(r, method="hac") == pytest.approx(expected, rel=1e-12)
+
+
+def test_sharpe_std_error_hac_is_invariant_to_scale_and_sign() -> None:
+    r = _gaussian_ar1(np.random.default_rng(10), 1, 400, 0.4, 0.2)[0]
+    se = sharpe_std_error(r, method="hac")
+    # Powers of two are exact through the internal normalization: bit-identical.
+    for scale in (2.0**-600, 2.0**-30, 2.0**200):
+        assert sharpe_std_error(r * scale, method="hac") == se
+    assert sharpe_std_error(r * 3.7, method="hac") == pytest.approx(se, rel=1e-10)
+    # SR -> -SR flips the gradient's gamma term and the cross covariance together.
+    assert sharpe_std_error(-r, method="hac") == pytest.approx(se, rel=1e-10)
+    as_series = pd.Series(r, index=pd.date_range("2020-01-01", periods=r.size))
+    assert sharpe_std_error(as_series, method="hac") == se
+
+
+def test_sharpe_std_error_hac_edge_cases() -> None:
+    with pytest.raises(ValueError, match="at least 4"):
+        sharpe_std_error([0.01, 0.02, 0.03], method="hac")
+    assert math.isfinite(sharpe_std_error([0.01, 0.03, -0.02, 0.05], method="hac"))
+    with pytest.raises(ValueError, match="returns"):
+        sharpe_std_error([0.01, 0.01, 0.01, 0.01], method="hac")
+    with pytest.raises(ValueError, match="returns"):
+        sharpe_std_error([0.01, np.nan, 0.02, 0.03], method="hac")
+    with pytest.raises(ValueError, match="overflow"):
+        sharpe_std_error([1e308, -1e308, 1e308, -1e308], method="hac")
+    with pytest.raises(ValueError, match="method must be one of"):
+        sharpe_std_error([0.01, 0.02, 0.03], method="newey_west")
+    # Constant |r| (random signs): the squared-return column is identically zero, so only
+    # the mean column matters; it is white noise, giving ~ the IID value 1 / sqrt(T).
+    signs = np.random.default_rng(11).choice([-1.0, 1.0], 2_000)
+    se = sharpe_std_error(0.01 * signs, method="hac")
+    assert se == pytest.approx(1.0 / math.sqrt(2_000), rel=0.15)
+    # Very short series stay finite and positive (no variance-term failure as in Mertens).
+    assert sharpe_std_error([3.985, 9.138, 4.515, 5.0], method="hac") > 0.0
+
+
+def test_sharpe_std_error_hac_refuses_a_non_positive_variance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Unreachable except through rounding (the QS estimate is PSD); simulate a singular
+    # long-run covariance to check that no zero or NaN standard error is returned.
+    monkeypatch.setattr(
+        "quantskeptic.stats.sharpe._hac_long_run_covariance",
+        lambda y: (np.zeros((2, 2)), 0.0),
+    )
+    with pytest.raises(ValueError, match="HAC variance"):
+        sharpe_std_error([0.01, 0.03, -0.02, 0.05], method="hac")
 
 
 def test_psr_equals_normal_cdf_of_standardized_sharpe() -> None:

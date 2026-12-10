@@ -276,4 +276,23 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## Proposed (agent suggestions — implement only after M5 is complete)
 
-_(empty)_
+- [x] **P1** HAC standard error of the Sharpe ratio (Lo 2002, GMM under serial
+  correlation) as `sharpe_std_error(..., method="hac")`, reusing the Ledoit–Wolf
+  prewhitened QS estimator. size: M. deps: M7.3. VISION in scope: "standard errors under
+  non-normality and autocorrelation"; only the IID form existed. Accept: Gaussian AR(1)
+  closed form; agrees with Mertens on IID skewed returns; coverage Monte Carlo under
+  autocorrelation; default behavior unchanged.
+  (Done; private `stats/_hac.py` shared with the difference test — D33, METHODS §3.)
+- [ ] **P2** Data-snooping test of the best of N strategies: White's (2000) Reality Check
+  and Hansen's (2005) Superior Predictive Ability test (consistent `SPA_c`, plus the
+  lower/upper bounds), stationary bootstrap of the performance differentials against a
+  benchmark. size: M. deps: M7.2. VISION in scope: multiple-testing corrections. Accept:
+  frozen result dataclass (statistic, p-values, n_bootstrap, block length); seeded;
+  reuses `stationary_bootstrap`; size Monte Carlo under the least-favourable null (all
+  differentials mean 0) within tolerance and power when one strategy beats the benchmark;
+  SPA p-value ≤ RC p-value when poor strategies are added (Hansen's point); reference
+  implementation check against a direct loop.
+- [ ] **P3** Romano & Wolf (2005) StepM: stepwise multiple testing that identifies *which*
+  of N strategies beat the benchmark with familywise error control, on the same bootstrap
+  as P2. size: M. deps: P2. Accept: FWER Monte Carlo ≤ α under a partial null; rejects at
+  least what a single-step Reality Check rejects; deterministic for a fixed seed.

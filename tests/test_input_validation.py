@@ -358,5 +358,6 @@ def test_sharpe_statistics_of_subnormal_scale_returns_are_exact(exponent: int) -
     scale = 2.0**exponent
     assert qs.sharpe_ratio(_R * scale) == qs.sharpe_ratio(_R)
     assert qs.sharpe_std_error(_R * scale) == qs.sharpe_std_error(_R)
+    assert qs.sharpe_std_error(_R * scale, "hac") == qs.sharpe_std_error(_R, "hac")
     assert qs.minimum_track_record_length(_R * scale) == qs.minimum_track_record_length(_R)
     assert qs.annualize_sharpe_lo(_R * scale, 12) == qs.annualize_sharpe_lo(_R, 12)
