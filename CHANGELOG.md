@@ -99,6 +99,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `effective_number_of_trials(trial_returns, method="galwey")`: effective number of
   independent trials from the eigenvalues of the trials' correlation matrix (Galwey 2009;
   also Li & Ji 2005 and Nyholt 2004), to use as `N` in the Deflated Sharpe Ratio.
+- `effective_number_of_trials(..., method="onc", seed=...)`: number of clusters of the
+  trials by the Optimal Number of Clusters algorithm (López de Prado & Lewis 2019), with a
+  self-contained seeded k-means (no scikit-learn needed).
 
 ### Changed
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more

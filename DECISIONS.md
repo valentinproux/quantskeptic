@@ -571,3 +571,38 @@ Alternatives considered: 10⁷ (admits S = 24, 1.3 GB); a user-overridable `max_
 argument (API growth for a case nobody needs; can be added later without breaking callers);
 streaming the combinations to make memory flat (PBO stores one result per combination
 anyway, and the run time stays exponential).
+
+### D32 — ONC as `method="onc"` of `effective_number_of_trials`, NumPy k-means (2026-12-10, agent, M7.6)
+Decision: (1) `effective_number_of_trials(..., method="onc", *, seed=None)` returns the
+number of clusters found by ONC (López de Prado & Lewis 2019; snippets 4.1–4.2 of López de
+Prado 2020); `seed` is keyword-only and validated for every method (additive change to an
+unreleased function). (2) Private `stats/_clustering.py` with its own k-means and
+silhouette: scikit-learn is an optional extra and library code may not import it. k-means
+follows scikit-learn's `KMeans` used by the book: greedy k-means++ seeding (`2 + ⌊ln k⌋`
+candidates), Lloyd iterations stopped when labels repeat or the squared centre shift is
+≤ `1e-4 ×` mean column variance, empty clusters re-seeded at the farthest point. (3)
+Conventions where the book's code divides by zero or fails: `t = mean/std = ±∞` for a
+zero spread with nonzero mean (a perfect cluster ranks first), 0 for a zero mean
+(singletons); one k-means cluster (all trials perfectly correlated) has silhouettes 0, so
+ONC returns 1; two singleton clusters below the mean are not re-clustered (k-means needs
+≥ 3 variables for `k ∈ 2..n−1`); `M = 2` raises (cannot choose between 1 and 2); `D² <
+1e-12` is set to 0 (rounding of `ρ = 1` would otherwise give 1e-8 distances that k-means
+splits). (4) Cost: no limit on `M`; measured 0.6 s (M = 50), 2.5 s (M = 100), 11 s
+(M = 200), dominated by `10 × (M − 2)` k-means runs; documented in the docstring.
+Why: BACKLOG M7.6. Plain k-means++ (one candidate) merged blocks of a 10 × 10 structure at
+`ρ = 0.5` in 1 seed of 5 (7 clusters found while the true partition scores q = 32.8 vs
+14.8); with greedy seeding, 35/35 prototype structures (2–10 blocks, M up to 100, unequal
+sizes) gave exactly `b`. Without the shift tolerance and the "farthest point already on its
+centre" guard, near-duplicate rows made Lloyd cycle to the 300-iteration cap (30× slower).
+Verification: silhouette vs scikit-learn and vs a double loop (1e-12); recursion branches
+(accept, reject, singleton guard) by stubbing the base clustering, each test asserting its
+own t-stat preconditions; public behavior on block factor models. Caveat: the snippets were
+implemented from my knowledge of the book; I could not retrieve its text in this session to
+compare line by line. Behavior-level checks are independent of that, but a reviewer with
+the book should compare `_cluster_top` with snippet 4.2 (in particular: the final
+comparison uses the mean t over all new clusters against the mean t of the redone ones).
+Alternatives considered: scipy's `kmeans2` (plain k-means++, warns on empty clusters);
+requiring scikit-learn for `"onc"` (an optional dependency inside a core statistic);
+capping `M` (users choose; the cost is documented); also returning the cluster labels or
+the clustered Sharpe variance of López & Lewis (API growth; possible follow-up).
+

@@ -474,3 +474,78 @@ def test_effective_trials_edge_cases(trials: np.ndarray, method: str, match: str
         return
     with pytest.raises(ValueError, match=match):
         quantskeptic.effective_number_of_trials(trials, method)
+
+
+# ---------------------------------------------------------------- ONC (M7.6, D32)
+
+
+def _block_trials(sizes: list[int], noise: float, seed: int, n_obs: int = 1000) -> np.ndarray:
+    """Independent factors, one per block, copied ``size`` times plus idiosyncratic noise."""
+    rng = np.random.default_rng(seed)
+    factors = rng.normal(0.0, 0.01, (n_obs, len(sizes)))
+    return np.repeat(factors, sizes, axis=1) + rng.normal(0.0, noise, (n_obs, sum(sizes)))
+
+
+@pytest.mark.parametrize(
+    ("sizes", "noise"),
+    [
+        ([5, 5], 0.001),
+        ([4, 4, 4], 0.005),  # within-block correlation 0.8
+        ([7, 7, 7, 7, 7], 0.008),  # 0.61
+        ([2, 3, 6, 9], 0.005),  # unequal blocks
+        ([4] * 8, 0.01),  # 8 blocks at correlation 0.5
+    ],
+)
+def test_onc_recovers_the_number_of_blocks(sizes: list[int], noise: float) -> None:
+    # Population: b independent blocks, so the number of independent trials is b. Checked
+    # on 3 data/k-means seeds each; prototype runs on 35 block structures up to M = 100
+    # (5 x 20, 10 x 10 at correlation 0.5) all recovered b (D32).
+    for seed in range(3):
+        trials = _block_trials(sizes, noise, seed)
+        n_eff = quantskeptic.effective_number_of_trials(trials, "onc", seed=seed)
+        assert n_eff == float(len(sizes))
+
+
+def test_onc_versus_galwey_on_the_factor_model() -> None:
+    # Factor model of test_effective_trials_recovers_population_values_of_a_factor_model:
+    # 6 blocks of 15 trials, within-block correlation 1 / 1.09. ONC finds the 6 blocks;
+    # Galwey's eigenvalue rule also counts the 84 small noise eigenvalues (population
+    # value 23.99) -- the two answer different questions (D32).
+    from quantskeptic.stats.deflated import _effective_number_from_eigenvalues
+
+    rho = 1.0 / 1.09
+    population = np.array([1.0 + 14.0 * rho] * 6 + [1.0 - rho] * 84)
+    galwey_population = _effective_number_from_eigenvalues(population, "galwey")
+    trials = _block_trials([15] * 6, 0.003, seed=13, n_obs=4000)
+    assert quantskeptic.effective_number_of_trials(trials, "onc", seed=0) == 6.0
+    galwey = quantskeptic.effective_number_of_trials(trials, "galwey")
+    assert galwey == pytest.approx(galwey_population, rel=0.02)
+    assert galwey > 20.0
+
+
+def test_onc_is_reproducible_and_order_invariant_on_blocks() -> None:
+    trials = _block_trials([3, 5, 4], 0.006, seed=21)
+    first = quantskeptic.effective_number_of_trials(trials, "onc", seed=5)
+    assert quantskeptic.effective_number_of_trials(trials, "onc", seed=5) == first
+    gen = np.random.default_rng(5)
+    assert quantskeptic.effective_number_of_trials(trials, "onc", seed=gen) == first
+    perm = np.random.default_rng(1).permutation(12)
+    shuffled = pd.DataFrame(trials[:, perm] * np.linspace(0.5, 3.0, 12))  # order and scale
+    assert quantskeptic.effective_number_of_trials(shuffled, "onc", seed=9) == first == 3.0
+
+
+def test_onc_edge_cases() -> None:
+    base = _walsh(32, 1)[:, 0]
+    identical = np.column_stack([0.002 + c * base for c in (0.01, 0.02, 0.5, 3.0)])
+    # Perfectly correlated trials: k-means cannot split them, one cluster (like the
+    # eigenvalue rules); the 1e-16 rounding of their correlations is not split either.
+    assert quantskeptic.effective_number_of_trials(identical, "onc", seed=0) == 1.0
+    # Uncorrelated trials: ONC cannot return M; any partition of noise is arbitrary.
+    orthogonal = 0.001 + 0.01 * _walsh(32, 12)
+    assert 2.0 <= quantskeptic.effective_number_of_trials(orthogonal, "onc", seed=0) <= 11.0
+    assert quantskeptic.effective_number_of_trials(_walsh(32, 1), "onc") == 1.0
+    with pytest.raises(ValueError, match="at least 3 trials"):
+        quantskeptic.effective_number_of_trials(_walsh(32, 2), "onc")
+    bad_seed: Any = "0"
+    with pytest.raises(ValueError, match="seed"):
+        quantskeptic.effective_number_of_trials(orthogonal, "onc", seed=bad_seed)

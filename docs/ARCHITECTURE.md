@@ -14,6 +14,7 @@ src/quantskeptic/
 ├── stats/               # Sharpe-ratio statistics
 │   ├── sharpe.py        # sharpe_ratio, annualize, sharpe_std_error, PSR, minTRL
 │   ├── deflated.py      # expected_max_sharpe, deflated_sharpe_ratio, effective trials
+│   ├── _clustering.py   # ONC clustering (k-means, silhouette) for the effective trials
 │   ├── bootstrap.py     # stationary bootstrap, Sharpe ratio confidence interval
 │   ├── sharpe_difference.py  # test of equal Sharpe ratios (Memmel, Ledoit–Wolf HAC)
 │   └── multiple_testing.py  # Bonferroni, Holm, BHY, Sharpe haircuts

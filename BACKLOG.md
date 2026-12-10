@@ -264,11 +264,13 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   change below it.
   (Done; `C(S, S/2)` / `C(N, k)` ≤ 10⁶, checked before any enumeration — D31.)
 
-- [ ] **M7.6** Effective number of trials by clustering: Optimal Number of Clusters (ONC,
+- [x] **M7.6** Effective number of trials by clustering: Optimal Number of Clusters (ONC,
   López de Prado & Lewis 2019) on the angular distance of the trials' correlations, as a
   `method="onc"` of `effective_number_of_trials`. size: M. deps: M7.4. Accept: recovers `b`
   on block-correlated trials; seeded k-means; compared with Galwey on the factor model of
   the M7.4 tests; decision on cost (ONC is O(M^2) per k-means run).
+  (Done; `method="onc"` and keyword `seed` in `effective_number_of_trials`, private
+  `stats/_clustering.py`; ~2.5 s for M = 100, ~11 s for M = 200 — D32, METHODS §17.)
 
 ---
 

@@ -14,6 +14,28 @@ Template:
 
 ---
 
+## 2026-12-10 UTC — M7.6 Effective number of trials by ONC clustering — done
+- What: `effective_number_of_trials(..., method="onc", *, seed=None)`; new private
+  `stats/_clustering.py` (ONC base + top-level recursion of MLAM snippets 4.1–4.2, NumPy
+  greedy-k-means++/Lloyd k-means, silhouette). D32, METHODS §17, ARCHITECTURE, README,
+  CHANGELOG; "onc" added to the hypothesis fuzz test.
+- Validation: silhouette equals scikit-learn's `silhouette_samples` and a textbook double
+  loop (1e-12, singletons included); ONC recovers `b` on block factor models (2–8 blocks,
+  unequal sizes, within-block ρ down to 0.5; 3 seeds each; 35/35 in the prototype sweep up
+  to M = 100); 6 on the M7.4 factor model where Galwey gives ≈ 24 (population 23.99);
+  identical trials → 1; recursion accept / reject / singleton guard by stubbed base
+  partitions with asserted t-stat preconditions. Gate green, 1452 tests, coverage 100 %.
+- Notes: Self-review: plain k-means++ merged blocks (10 × 10 at ρ = 0.5 → 7) → greedy
+  seeding as scikit-learn; Lloyd cycled to the 300-iteration cap on near-duplicate rows →
+  centre-shift tolerance + relocation guard; identical trials produced a single-cluster
+  silhouette warning → defined as 0 and `D²` rounding clamp; a precondition I assumed for
+  the "reject" test was false (the snippet compares the mean over all new clusters with the
+  mean of the redone ones) → configuration found by exhaustive search; a test comment
+  claimed Galwey ≈ 9.5 → measured 23.99 and corrected; removed a `# type: ignore` from a
+  test. Snippets implemented from knowledge of the book, not checked against its text this
+  session (D32 caveat). Remote CI still unreadable (repository moved).
+- Next: M7 is complete; Proposed is empty. Q3/Q4 (renames, release) await the maintainer.
+
 ## 2026-12-10 UTC — M7.5 Explicit size limit for combinatorial requests — done
 - What: shared `check_n_combinations` / `MAX_COMBINATIONS = 10⁶` in `_validation.py`;
   `probability_of_backtest_overfitting` (after the `n_blocks` checks, so `S ≤ 22`) and the

@@ -13,10 +13,13 @@ from scipy import stats
 from quantskeptic._validation import (
     ReturnsLike,
     ReturnsMatrixLike,
+    SeedLike,
     as_returns_array,
     as_returns_matrix,
     check_finite_float,
+    check_seed,
 )
+from quantskeptic.stats._clustering import optimal_number_of_clusters
 from quantskeptic.stats.sharpe import (
     _ZERO_VOLATILITY_RTOL,
     _psr_from_moments,
@@ -32,8 +35,8 @@ __all__ = [
     "expected_max_sharpe",
 ]
 
-EffectiveTrialsMethod = Literal["galwey", "li_ji", "nyholt"]
-_EFFECTIVE_METHODS: tuple[str, ...] = ("galwey", "li_ji", "nyholt")
+EffectiveTrialsMethod = Literal["galwey", "li_ji", "nyholt", "onc"]
+_EFFECTIVE_METHODS: tuple[str, ...] = ("galwey", "li_ji", "nyholt", "onc")
 # Eigenvalues of a correlation matrix carry rounding errors of order M * eps; 1e-9 * M is a
 # ~1e6 margin while far below any meaningful fractional part (D30).
 _LI_JI_INTEGER_TOL = 1e-9
@@ -296,7 +299,10 @@ def deflated_sharpe_ratio_from_trials(trial_returns: ReturnsMatrixLike) -> Defla
 
 
 def effective_number_of_trials(
-    trial_returns: ReturnsMatrixLike, method: EffectiveTrialsMethod = "galwey"
+    trial_returns: ReturnsMatrixLike,
+    method: EffectiveTrialsMethod = "galwey",
+    *,
+    seed: SeedLike = None,
 ) -> float:
     """Estimate the effective number of independent trials from the trials' correlations.
 
@@ -310,7 +316,10 @@ def effective_number_of_trials(
     - ``"li_ji"`` (Li & Ji 2005): ``M_eff = sum_i f(|lambda_i|)`` with
       ``f(x) = 1{x >= 1} + (x - floor(x))``;
     - ``"nyholt"`` (Nyholt 2004): ``M_eff = 1 + (M - 1) (1 - Var(lambda) / M)``, with the
-      sample variance (``ddof = 1``) of the eigenvalues.
+      sample variance (``ddof = 1``) of the eigenvalues;
+    - ``"onc"`` (López de Prado & Lewis 2019): the number of clusters found by the
+      Optimal Number of Clusters algorithm, an integer in ``[2, M - 1]``, or 1 when all
+      trials are perfectly correlated (see Notes).
 
     All three give ``M`` for uncorrelated trials and 1 for perfectly correlated ones. They
     differ in between: for ``b`` blocks of ``s`` perfectly correlated trials (``M = b s``)
@@ -327,8 +336,11 @@ def effective_number_of_trials(
     trial_returns : array-like of shape (n_observations, n_trials)
         Returns of the ``M`` trials over the same periods (the matrix passed to
         :func:`deflated_sharpe_ratio_from_trials`).
-    method : {"galwey", "li_ji", "nyholt"}, default "galwey"
-        Eigenvalue rule.
+    method : {"galwey", "li_ji", "nyholt", "onc"}, default "galwey"
+        Eigenvalue rule, or ``"onc"`` for clustering.
+    seed : int, numpy.random.Generator or None, default None
+        Seed of the k-means initializations of ``"onc"`` (keyword-only); validated but
+        unused by the eigenvalue rules, which are deterministic.
 
     Returns
     -------
@@ -339,15 +351,30 @@ def effective_number_of_trials(
     ------
     ValueError
         If the matrix is invalid (not 2-D, NaN/inf, fewer than 2 rows), a column has zero
-        volatility (its correlations are undefined), or ``method`` is unknown.
+        volatility (its correlations are undefined), ``method`` is unknown, ``seed`` is
+        invalid, or ``method="onc"`` with exactly 2 trials (the silhouette cannot compare
+        one cluster with two).
 
     Notes
     -----
     These rules come from genetics (correlated tests of linked markers); López de Prado &
-    Lewis (2019) estimate ``N`` instead as a number of clusters of the trials. With few
-    observations (``T <= M``) the sample correlation matrix has at least ``M - T + 1`` zero
-    eigenvalues, which lowers ``M_eff`` (Galwey's value cannot exceed the rank ``T - 1``,
-    Li & Ji's ``2 (T - 1)``): use ``T`` well above ``M``.
+    Lewis (2019) estimate ``N`` instead as a number of clusters of the trials.
+
+    ONC (López de Prado 2020, snippets 4.1-4.2) runs k-means on the rows of the angular
+    distance matrix ``sqrt((1 - rho) / 2)`` for every ``k`` in ``2..M - 1``, 10 seeded
+    initializations each, keeps the partition with the highest ``mean / std`` of the
+    silhouette coefficients, then re-clusters the clusters whose own silhouette t-stat is
+    below the average, keeping the result only if it improves. It recovers ``b`` on ``b``
+    clearly separated groups, where Galwey's value also counts the within-group noise
+    (example below). It is stochastic (fixed by ``seed``), cannot return ``M`` (nor 1
+    unless all trials are perfectly positively correlated), and is arbitrary for
+    uncorrelated trials (any ``k`` fits noise equally badly). Its cost grows like ``M^3``
+    per k-means sweep: about 0.6 s for ``M = 50``, 2.5 s for ``M = 100`` and 11 s for
+    ``M = 200`` (D32).
+
+    With few observations (``T <= M``) the sample correlation matrix has at least
+    ``M - T + 1`` zero eigenvalues, which lowers ``M_eff`` (Galwey's value cannot exceed the
+    rank ``T - 1``, Li & Ji's ``2 (T - 1)``): use ``T`` well above ``M``.
 
     References
     ----------
@@ -363,6 +390,11 @@ def effective_number_of_trials(
     33(7), 559-568.
     López de Prado, M. & Lewis, M. J. (2019). Detection of False Investment Strategies
     Using Unsupervised Learning Methods. Quantitative Finance 19(9), 1555-1565.
+    López de Prado, M. (2020). Machine Learning for Asset Managers. Cambridge University
+    Press, ch. 4, snippets 4.1-4.2 (ONC).
+    Rousseeuw, P. J. (1987). Silhouettes: a graphical aid to the interpretation and
+    validation of cluster analysis. Journal of Computational and Applied Mathematics 20,
+    53-65.
 
     Examples
     --------
@@ -379,12 +411,33 @@ def effective_number_of_trials(
     >>> math.ceil(effective_number_of_trials(trials, method="galwey"))
     10
 
+    Clustering finds the 5 groups themselves:
+
+    >>> effective_number_of_trials(trials[:, ::4], method="onc", seed=0)  # 5 groups of 5
+    5.0
+
     """
     if method not in _EFFECTIVE_METHODS:
         raise ValueError(f"method must be one of {_EFFECTIVE_METHODS}, got {method!r}.")
+    rng = check_seed(seed)
     matrix = as_returns_matrix(trial_returns, min_obs=2, min_cols=1)
+    if method == "onc":
+        return _onc_number_of_clusters(_correlation_matrix(matrix), rng)
     eigenvalues = np.linalg.eigvalsh(_correlation_matrix(matrix))
     return _effective_number_from_eigenvalues(eigenvalues, method)
+
+
+def _onc_number_of_clusters(corr: npt.NDArray[np.float64], rng: np.random.Generator) -> float:
+    """Return the number of ONC clusters of the trials (1 for a single trial)."""
+    m = corr.shape[0]
+    if m == 1:
+        return 1.0
+    if m == 2:
+        raise ValueError(
+            "method='onc' needs at least 3 trials: k-means is tried for 2..M - 1 clusters, "
+            "so with 2 trials it cannot choose between 1 and 2; use an eigenvalue method."
+        )
+    return float(len(optimal_number_of_clusters(corr, rng)))
 
 
 def _correlation_matrix(matrix: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:

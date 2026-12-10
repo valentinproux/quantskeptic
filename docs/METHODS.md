@@ -27,7 +27,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
 | 15 | Stationary bootstrap confidence interval for the Sharpe ratio | `stats/bootstrap.py` | done (M7.2) |
 | 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
-| 17 | Effective number of independent trials (eigenvalue rules) | `stats/deflated.py` | done (M7.4) |
+| 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done (M7.4, M7.6) |
 
 ---
 
@@ -402,4 +402,22 @@ Li & Ji), `M − s + 1` (Nyholt); equicorrelation `ρ = 0.5`, `M = 10` → 6 (Li
 not rounded; for the DSR round up. Details (D30): per-column power-of-two scaling before the
 correlation; Li & Ji's `⌊·⌋` taken with a `10⁻⁹ M` tolerance (its `f` is discontinuous at
 integers ≥ 2); a zero-volatility column raises `ValueError`.
+
+ONC (M7.6, D32; López de Prado & Lewis 2019; López de Prado 2020, *Machine Learning for
+Asset Managers*, snippets 4.1–4.2): `M_eff` = number of clusters of the trials.
+- Observations: rows of `D = sqrt((1 − ρ)/2)` (`M × M`), Euclidean distances between rows;
+  `D² < 10⁻¹²` (rounding of `ρ = 1`) set to 0.
+- Base: for 10 initializations × `k = 2..K`, k-means (greedy k-means++, Lloyd, scikit-learn
+  stopping rule); keep the partition maximizing `q = mean(s)/std(s)` of the silhouettes
+  `s_i = (b_i − a_i)/max(a_i, b_i)` (Rousseeuw 1987; 0 for singletons; `std` with
+  `ddof = 0`). `K = M − 1` at the top level.
+- Top: per cluster `t_g = mean/std` of its silhouettes; if at least 2 clusters have
+  `t_g < mean_g t_g`, re-run the top level on their trials (`K` = their count − 1) and keep
+  the kept clusters + the new ones only if the mean `t` over all of them exceeds the mean
+  `t` of the re-clustered ones.
+- Conventions (D32): `t = ±∞` for zero spread with nonzero mean, 0 for zero mean; a single
+  k-means cluster has silhouettes 0; two singleton clusters below the mean are not
+  re-clustered; `M = 1` → 1, `M = 2` raises. Seeded by `seed`.
+Checks: recovers `b` on `b` blocks (equal and unequal sizes, within-block `ρ` down to 0.5);
+identical trials → 1; silhouette equals scikit-learn's.
 
