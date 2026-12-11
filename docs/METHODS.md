@@ -28,6 +28,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 15 | Stationary bootstrap confidence interval for the Sharpe ratio | `stats/bootstrap.py` | done (M7.2) |
 | 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
 | 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done (M7.4, M7.6) |
+| 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA) | `stats/data_snooping.py` | done (P2) |
 
 ---
 
@@ -433,3 +434,31 @@ Asset Managers*, snippets 4.1–4.2): `M_eff` = number of clusters of the trials
 Checks: recovers `b` on `b` blocks (equal and unequal sizes, within-block `ρ` down to 0.5);
 identical trials → 1; silhouette equals scikit-learn's.
 
+## 18. Data-snooping tests: White's Reality Check and Hansen's SPA
+
+White, H. (2000). *A Reality Check for Data Snooping.* Econometrica 68(5). Hansen, P. R.
+(2005). *A Test for Superior Predictive Ability.* Journal of Business & Economic Statistics
+23(4). Politis & Romano (1994), stationary bootstrap (§15).
+
+Returns `r_{t,k}` of `N` strategies and a benchmark `b_t` (0 if omitted), `t = 1..T`;
+differentials `d_{t,k} = r_{t,k} − b_t` (larger is better), means `d̄_k`.
+`H0: max_k E[d_k] ≤ 0` (no strategy beats the benchmark). Stationary-bootstrap resamples of
+whole rows of `d` (§15, mean block length `L`, `p = 1/L`, default `L = T^{1/3}`), column means
+`d̄*_{b,k}`, `b = 1..B`.
+- **Reality Check (White):** `V = max_k √T d̄_k`; `V*_b = max_k √T (d̄*_{b,k} − d̄_k)`;
+  `p = #{V*_b > V} / B`. `T ≥ 2`.
+- **SPA (Hansen):** `ω̂_k² = R̃_k(0) + 2 Σ_{i=1}^{T−1} (1 − i/T)(1 − p)^i R̃_k(i)` (circular
+  autocovariances, §15), the exact bootstrap variance of `√T d̄*_k`; equal to Hansen's
+  `γ̂(0) + 2 Σ κ(T, i) γ̂(i)`, `κ(T, i) = (1 − i/T)(1 − p)^i + (i/T)(1 − p)^{T−i}`, on
+  ordinary autocovariances. `t_k = √T d̄_k / ω̂_k`, `T_SPA = max(0, max_k t_k)`.
+  `T*_b = max(0, max_k √T (d̄*_{b,k} − d̄_k + μ̂_k) / ω̂_k)` with
+  `μ̂^l_k = min(d̄_k, 0)`, `μ̂^c_k = d̄_k · 1{t_k < −√(2 log log T)}`, `μ̂^u_k = 0`
+  (Hansen's `Z* = d* − g(d̄)`, `g_l(x) = max(x, 0)`, `g_c(x) = x · 1{x ≥ −ω̂ √(2 log log T / T)}`,
+  `g_u(x) = x`). `p_i = #{T*_b > T_SPA} / B`, `p_l ≤ p_c ≤ p_u`; reported `pvalue = p_c`.
+  `T_SPA = 0` → all p-values 1 (D34). `T ≥ 3` (`log log T > 0`).
+- Same seed ⇒ same resamples for both tests. A constant differential (a strategy equal to
+  the benchmark) raises `ValueError`; so does a vanishing `ω̂²` (`L` so long that every
+  resample is a rotation of the sample). D34.
+Checks: direct-loop reference from Hansen's `g` form (exact p-values); `ω̂²` vs Monte Carlo
+bootstrap variance and vs the `κ` form; `N = 1` IID bootstrap vs `1 − Φ(t)`; size at the
+least favourable null; power; poor strategies inflate the RC p-value but not `p_c`.

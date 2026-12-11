@@ -634,3 +634,45 @@ Mertens population value on IID exponential returns (skew 2, kurtosis 9); covera
 Alternatives considered: Newey–West with Lo's fixed lag (a second HAC estimator with a
 user-chosen lag); a separate public function `sharpe_std_error_hac` (more API surface for
 the same quantity); returning the bandwidth (would change the return type to a dataclass).
+
+
+### D34 — White's Reality Check and Hansen's SPA test in `stats/data_snooping.py` (2026-12-11, agent, P2)
+Decision: (1) Two public functions on one private bootstrap core: `reality_check` →
+`RealityCheckResult` and `superior_predictive_ability` → `SPAResult` (acronym as in
+`PBOResult`). Inputs: a `(T, N)` returns matrix and an optional benchmark series (default 0,
+i.e. excess returns); performance = mean return differential, the measure of both papers
+when "loss" is minus the return. (2) Bootstrap: the existing stationary bootstrap (§15) of
+whole rows (keeps cross-strategy dependence); resample means computed as `counts @ d / T`
+(no `(B, T, N)` array); default `L = T^{1/3}` as in the Sharpe confidence interval; with the
+same seed both functions use the same resamples. (3) `ω̂_k²` is the exact stationary-bootstrap
+variance of `√T d̄*_k` (Hansen's κ-weighted estimator), computed from circular autocovariances
+by FFT, not the empirical variance of the `B` resamples: deterministic and free of Monte
+Carlo noise. (4) **`T_SPA = 0` ⇒ all SPA p-values are 1.** Both `T_SPA` and `T*` have a point
+mass at 0; the literal share `#{T* > 0}/B` is small when the recentering pushes every
+bootstrap maximum below 0, i.e. exactly when every strategy is clearly worse than the
+benchmark, which would reject the null on evidence for it (measured: size 0.11 instead of
+0.07 for N = 1 at T = 250). `P*(T* ≥ 0) = 1` is the p-value at that atom; elsewhere the
+strict inequality of the paper is kept (ties have probability 0). (5) The differentials are
+scaled by a power of two (exact) before computing, so p-values are scale-invariant and
+squares cannot underflow or overflow; the RC statistic is reported back in return units
+(`ValueError` if it overflows). (6) Constant differentials (a strategy equal to the
+benchmark) raise `ValueError` instead of producing an undefined studentized statistic; the RC
+alone could handle them but the two functions validate inputs the same way.
+(7) `best_index` is the argmax of `d̄_k` (RC) and of `t_k` (SPA), first on ties.
+Why: VISION "multiple-testing corrections": the DSR and the haircut correct a single Sharpe
+ratio for the number of trials; RC/SPA test the best strategy directly, under dependence.
+Verification: direct-loop reference written from Hansen's `g` functions (exact equality of
+all p-values, 3 block lengths, a strategy recentered by `μ^c`); `ω̂²` vs Hansen's κ form
+(1e-11) and vs 200 000 bootstrap resamples (2 %); `N = 1`, `L = 1` vs `1 − Φ(t)` (0.01);
+size at the least favourable null over 800 markets (T = 500; RC 0.046–0.061, SPA_c
+0.054–0.070 over three seeds, converging to 0.05 as T grows: 0.054 at T = 1000, 0.042 at
+T = 2000); power 0.87 for one strategy at 0.15 sd; 100 poor strategies raise the mean RC
+p-value from 0.11 to 0.40 while SPA_c is unchanged (Hansen's motivating result); 9 formula
+mutants killed; 5 000 local fuzz examples clean.
+Caveat: implemented from my knowledge of both papers; I could not retrieve their text this
+session, so the published empirical numbers were not reproduced. The statistical behavior
+above is checked independently of that.
+Alternatives considered: one function returning both tests (mixes a conservative and a
+recommended test in one result); generic loss differentials as input (the library works on
+returns; users can pass excess differentials directly with no benchmark); the empirical
+bootstrap variance for `ω̂²` (Monte Carlo noise in the statistic itself).

@@ -14,6 +14,28 @@ Template:
 
 ---
 
+## 2026-12-11 UTC — P2 White Reality Check and Hansen SPA test — done
+- What: new `stats/data_snooping.py`: `reality_check` → `RealityCheckResult` and
+  `superior_predictive_ability` → `SPAResult` (consistent p-value plus lower/upper bounds),
+  on the existing stationary bootstrap of whole rows of the differentials (resample means as
+  `counts @ d / T`), `ω̂²` as the exact bootstrap variance by FFT. D34, METHODS §18,
+  ARCHITECTURE, README, CHANGELOG; both added to the hypothesis fuzz suite.
+- Validation: direct-loop reference written from Hansen's `g` functions (all p-values
+  equal, 3 block lengths); `ω̂²` vs Hansen's κ form (1e-11) and vs 200 000 resamples (2 %);
+  `N = 1` IID bootstrap vs `1 − Φ(t)`; size at the least favourable null (RC 0.05–0.06,
+  SPA_c 0.05–0.07 at T = 500, → 0.05 as T grows); power 0.87; 100 poor strategies raise the
+  mean RC p-value 0.11 → 0.40 with SPA_c unchanged. 9 formula mutants killed, 5 000 local
+  fuzz examples clean. Gate green, 1499 tests, coverage 100 %.
+- Notes: Self-review: found that the paper's strict `#{T* > T_SPA}` rejects the null when
+  every strategy is clearly worse (T_SPA = 0 with recentered bootstrap maxima below 0; size
+  0.11 for N = 1) → p-value 1 at that atom (D34); removed two `# type: ignore` I had put in
+  a test helper; softened section/lemma citations I could not check (papers implemented
+  from memory, D34 caveat); made the reference case non-degenerate (p-values were at the
+  floor). Remote CI still unreadable (GitHub API refuses the moved repository); `git push`
+  works. Local gate needs the project venv (`source .venv/bin/activate`): the system `mypy`
+  has no stubs.
+- Next: P3 (Romano–Wolf StepM on the same bootstrap). Q1, Q3, Q4 still await the maintainer.
+
 ## 2026-12-11 UTC — P1 HAC standard error of the Sharpe ratio — done
 - What: all milestones were complete and `Proposed` empty, so I groomed it (P1–P3, within
   VISION "In scope"). P1: `sharpe_std_error(returns, method="mertens" | "hac")`, Lo (2002)

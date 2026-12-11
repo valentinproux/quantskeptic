@@ -283,7 +283,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   closed form; agrees with Mertens on IID skewed returns; coverage Monte Carlo under
   autocorrelation; default behavior unchanged.
   (Done; private `stats/_hac.py` shared with the difference test — D33, METHODS §3.)
-- [ ] **P2** Data-snooping test of the best of N strategies: White's (2000) Reality Check
+- [x] **P2** Data-snooping test of the best of N strategies: White's (2000) Reality Check
   and Hansen's (2005) Superior Predictive Ability test (consistent `SPA_c`, plus the
   lower/upper bounds), stationary bootstrap of the performance differentials against a
   benchmark. size: M. deps: M7.2. VISION in scope: multiple-testing corrections. Accept:
@@ -292,6 +292,8 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   differentials mean 0) within tolerance and power when one strategy beats the benchmark;
   SPA p-value ≤ RC p-value when poor strategies are added (Hansen's point); reference
   implementation check against a direct loop.
+  (Done; `stats/data_snooping.py`: `reality_check`, `superior_predictive_ability`; p-value 1
+  when `T_SPA = 0` — D34, METHODS §18.)
 - [ ] **P3** Romano & Wolf (2005) StepM: stepwise multiple testing that identifies *which*
   of N strategies beat the benchmark with familywise error control, on the same bootstrap
   as P2. size: M. deps: P2. Accept: FWER Monte Carlo ≤ α under a partial null; rejects at

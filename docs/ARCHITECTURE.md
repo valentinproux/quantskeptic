@@ -16,6 +16,7 @@ src/quantskeptic/
 │   ├── deflated.py      # expected_max_sharpe, deflated_sharpe_ratio, effective trials
 │   ├── _clustering.py   # ONC clustering (k-means, silhouette) for the effective trials
 │   ├── bootstrap.py     # stationary bootstrap, Sharpe ratio confidence interval
+│   ├── data_snooping.py # White Reality Check, Hansen SPA (best of N vs a benchmark)
 │   ├── sharpe_difference.py  # test of equal Sharpe ratios (Memmel, Ledoit–Wolf HAC)
 │   ├── _hac.py          # prewhitened QS-kernel long-run covariance (Sharpe SE, difference test)
 │   └── multiple_testing.py  # Bonferroni, Holm, BHY, Sharpe haircuts

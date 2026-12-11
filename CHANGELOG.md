@@ -106,6 +106,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   serial correlation and heteroskedasticity (Lo 2002 GMM delta method, with the
   prewhitened QS-kernel estimator of the Ledoit–Wolf test); the default `"mertens"` is
   unchanged.
+- `reality_check` (White 2000) and `superior_predictive_ability` (Hansen 2005): data-snooping
+  tests of whether the best of N strategies beats a benchmark, by stationary bootstrap;
+  results `RealityCheckResult` and `SPAResult` (consistent p-value with lower and upper
+  bounds).
 
 ### Changed
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more

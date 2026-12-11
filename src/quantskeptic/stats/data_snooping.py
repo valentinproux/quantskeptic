@@ -1,0 +1,401 @@
+"""Data-snooping tests of the best of N strategies: White's Reality Check and Hansen's SPA.
+
+When the best of N strategies is picked by its backtest, its individual t-statistic is
+biased upwards. Both tests ask whether *any* strategy beats a benchmark, taking the search
+over all N strategies into account: the null hypothesis is ``max_k E[d_k] <= 0`` for the
+performance differentials ``d_k = r_k - r_benchmark``, and the distribution of the maximum
+under the null is approximated by the stationary bootstrap (Politis & Romano 1994), which
+keeps both the serial dependence and the cross-correlation of the strategies.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+import numpy.typing as npt
+
+from quantskeptic._validation import (
+    ReturnsLike,
+    ReturnsMatrixLike,
+    SeedLike,
+    as_returns_array,
+    as_returns_matrix,
+    check_seed,
+)
+from quantskeptic.stats.bootstrap import (
+    _CHUNK_ENTRIES,
+    _check_block_length,
+    _check_count,
+    _stationary_indices,
+)
+from quantskeptic.stats.sharpe import _ZERO_VOLATILITY_RTOL
+
+__all__ = ["RealityCheckResult", "SPAResult", "reality_check", "superior_predictive_ability"]
+
+FloatArray = npt.NDArray[np.float64]
+
+_STAT_OVERFLOW_MESSAGE = (
+    "the performance differentials overflow float64; values this large are not per-period returns."
+)
+
+
+@dataclass(frozen=True)
+class RealityCheckResult:
+    """Result of :func:`reality_check`.
+
+    Attributes
+    ----------
+    statistic : float
+        White's statistic ``V = max_k sqrt(T) * mean(d_k)``, in per-period return units.
+    pvalue : float
+        Bootstrap p-value of ``H0: max_k E[d_k] <= 0``.
+    best_index : int
+        Column of the strategy with the largest mean differential (first one on ties).
+    mean_block_length : float
+        Mean block length of the stationary bootstrap.
+    n_bootstrap : int
+        Number of bootstrap resamples.
+
+    """
+
+    statistic: float
+    pvalue: float
+    best_index: int
+    mean_block_length: float
+    n_bootstrap: int
+
+
+@dataclass(frozen=True)
+class SPAResult:
+    """Result of :func:`superior_predictive_ability`.
+
+    Attributes
+    ----------
+    statistic : float
+        Hansen's studentized statistic ``max(0, max_k sqrt(T) * mean(d_k) / omega_k)``.
+    pvalue : float
+        Consistent p-value ``SPA_c`` (Hansen's recommended test).
+    pvalue_lower : float
+        Lower bound ``SPA_l`` of the p-value (liberal: every strategy with a negative mean
+        is treated as being on the boundary of the null only by its sample mean).
+    pvalue_upper : float
+        Upper bound ``SPA_u`` (conservative: least favourable configuration, every mean
+        differential 0, as in the Reality Check). ``pvalue_lower <= pvalue <= pvalue_upper``.
+    best_index : int
+        Column with the largest studentized mean differential (first one on ties).
+    mean_block_length : float
+        Mean block length of the stationary bootstrap.
+    n_bootstrap : int
+        Number of bootstrap resamples.
+
+    """
+
+    statistic: float
+    pvalue: float
+    pvalue_lower: float
+    pvalue_upper: float
+    best_index: int
+    mean_block_length: float
+    n_bootstrap: int
+
+
+def _differentials(
+    returns: ReturnsMatrixLike, benchmark: ReturnsLike | None, min_obs: int
+) -> tuple[FloatArray, int]:
+    """Validate and return the ``(T, N)`` differentials ``r_k - b``, scaled by a power of two.
+
+    Returns ``(d, exponent)`` with the original differentials equal to ``d * 2**exponent``.
+    Both statistics are computed in units where ``max |d|`` lies in ``[0.5, 1)``: the
+    p-values are invariant to that scale, and squares neither underflow nor overflow.
+    Multiplying by a power of two is exact, so the scale does not change any rounding.
+    """
+    r = as_returns_matrix(returns, min_obs=min_obs)
+    if benchmark is None:
+        d = r
+    else:
+        b = as_returns_array(benchmark, min_obs=min_obs)
+        if b.shape[0] != r.shape[0]:
+            raise ValueError(
+                f"benchmark must have one value per row of returns ({r.shape[0]}), "
+                f"got {b.shape[0]}."
+            )
+        with np.errstate(over="ignore", invalid="ignore"):
+            d = r - b[:, None]
+        if not np.all(np.isfinite(d)):
+            raise ValueError(_STAT_OVERFLOW_MESSAGE)
+    exponent = math.frexp(float(np.max(np.abs(d))))[1]  # 0 for an all-zero matrix
+    d = np.ldexp(d, -exponent)
+    # Same zero-volatility rule as sharpe_ratio: a constant differential (for instance a
+    # strategy equal to the benchmark) has no sampling variability to test against.
+    with np.errstate(under="ignore"):
+        std = d.std(axis=0)
+    constant = std <= _ZERO_VOLATILITY_RTOL * np.max(np.abs(d), axis=0)
+    if np.any(constant):
+        columns = np.flatnonzero(constant).tolist()
+        raise ValueError(
+            f"the performance differential of column(s) {columns} against the benchmark is "
+            "constant (e.g. the strategy is the benchmark); remove them before testing."
+        )
+    return d, exponent
+
+
+def _block_length(mean_block_length: float | None, n_obs: int) -> float:
+    if mean_block_length is None:
+        return float(n_obs ** (1.0 / 3.0))
+    return _check_block_length(mean_block_length)
+
+
+def _bootstrap_means(d: FloatArray, p: float, n_boot: int, rng: np.random.Generator) -> FloatArray:
+    """``(n_boot, N)`` column means of stationary-bootstrap resamples of the rows of ``d``.
+
+    The mean of a resample is ``counts @ d / T``, where ``counts[t]`` is the number of times
+    row ``t`` was drawn; this avoids materialising the ``(n_boot, T, N)`` resampled array.
+    """
+    n_obs, n_cols = d.shape
+    chunk = max(1, _CHUNK_ENTRIES // n_obs)
+    means = np.empty((n_boot, n_cols))
+    for first in range(0, n_boot, chunk):
+        rows = min(chunk, n_boot - first)
+        idx = _stationary_indices(n_obs, rows, p, rng)
+        flat = idx + (np.arange(rows, dtype=np.intp) * n_obs)[:, None]
+        counts = np.bincount(flat.ravel(), minlength=rows * n_obs).reshape(rows, n_obs)
+        means[first : first + rows] = (counts @ d) / n_obs
+    return means
+
+
+def _stationary_bootstrap_variance(d: FloatArray, p: float) -> FloatArray:
+    """Exact stationary-bootstrap variance ``Var*(sqrt(T) * mean(d*_k))`` of each column.
+
+    ``omega_k^2 = R(0) + 2 sum_{i=1}^{T-1} (1 - i/T) (1 - p)^i R(i)`` with ``R(i)`` the
+    circular autocovariance of column ``k`` (Politis & Romano 1994, written with circular
+    autocovariances as in METHODS §15; equal to Hansen's (2005) ``omega_hat^2`` with weights
+    ``kappa(T, i) = (1 - i/T)(1 - p)^i + (i/T)(1 - p)^(T - i)`` on the ordinary ones).
+    Circular autocovariances for all lags come from one FFT per column.
+    """
+    n_obs = d.shape[0]
+    centered = d - d.mean(axis=0)
+    spectrum = np.fft.rfft(centered, axis=0)
+    with np.errstate(under="ignore"):
+        autocov = np.fft.irfft(np.abs(spectrum) ** 2, n=n_obs, axis=0) / n_obs
+        lags = np.arange(1, n_obs)
+        weights = (1.0 - lags / n_obs) * (1.0 - p) ** lags
+    variance: FloatArray = autocov[0] + 2.0 * (weights @ autocov[1:])
+    return variance
+
+
+def reality_check(
+    returns: ReturnsMatrixLike,
+    benchmark: ReturnsLike | None = None,
+    mean_block_length: float | None = None,
+    n_bootstrap: int = 1000,
+    seed: SeedLike = None,
+) -> RealityCheckResult:
+    """White's (2000) Reality Check for data snooping: does any strategy beat a benchmark.
+
+    With differentials ``d_k,t = r_k,t - b_t`` (``b = 0`` if no benchmark is given, i.e.
+    the returns are already in excess of the benchmark) and their means ``d̄_k``, the
+    statistic is ``V = max_k sqrt(T) d̄_k``. Its null distribution at the least favourable
+    configuration (every ``E[d_k] = 0``) is approximated by
+    ``V*_b = max_k sqrt(T) (d̄*_k,b - d̄_k)``, where ``d̄*_b`` are the column means of
+    stationary-bootstrap resamples of the rows of ``d`` (whole rows, so the dependence
+    across strategies is kept). The p-value is the share of ``V*_b > V``.
+
+    The test is conservative when poor strategies are included: they enter the bootstrap
+    maximum as if their mean were 0. :func:`superior_predictive_ability` corrects this.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations, n_strategies)
+        Per-period returns of the ``N`` strategies searched over (at least 2 rows).
+    benchmark : array-like of shape (n_observations,), optional
+        Per-period returns of the benchmark. If omitted, the benchmark is 0 and
+        ``returns`` must already be excess returns.
+    mean_block_length : float, optional
+        Expected block length of the stationary bootstrap (``>= 1``), default ``T ** (1/3)``
+        as in :func:`sharpe_ratio_confidence_interval`; ``1`` is the IID bootstrap.
+    n_bootstrap : int, default 1000
+        Number of bootstrap resamples (``>= 1``).
+    seed : int, numpy.random.Generator or None
+        Source of randomness. With the same seed and settings, :func:`reality_check` and
+        :func:`superior_predictive_ability` use the same resamples.
+
+    Returns
+    -------
+    RealityCheckResult
+        Statistic (per-period return units), p-value, best column and settings used.
+
+    Raises
+    ------
+    ValueError
+        On invalid inputs, if the benchmark length differs from ``T``, if the differential
+        of a strategy is constant (e.g. it is the benchmark), or if the values overflow.
+
+    References
+    ----------
+    White, H. (2000). A Reality Check for Data Snooping. Econometrica 68(5), 1097-1126.
+    Politis, D. N. & Romano, J. P. (1994). The Stationary Bootstrap. Journal of the
+    American Statistical Association 89(428), 1303-1313.
+
+    Examples
+    --------
+    >>> from quantskeptic.data import noise_strategies
+    >>> noise = noise_strategies(500, 20, seed=0)
+    >>> res = reality_check(noise, n_bootstrap=500, seed=1)
+    >>> bool(res.pvalue > 0.05), res.n_bootstrap
+    (True, 500)
+
+    """
+    d, exponent = _differentials(returns, benchmark, min_obs=2)
+    n_obs = d.shape[0]
+    length = _block_length(mean_block_length, n_obs)
+    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    rng = check_seed(seed)
+
+    mean = d.mean(axis=0)
+    root_t = math.sqrt(n_obs)
+    best = int(np.argmax(mean))
+    statistic = root_t * float(mean[best])
+    boot = _bootstrap_means(d, 1.0 / length, n_boot, rng)
+    boot_stat = root_t * np.max(boot - mean, axis=1)
+    pvalue = float(np.mean(boot_stat > statistic))
+    try:  # back to return units; math.ldexp raises instead of returning inf
+        reported = math.ldexp(statistic, exponent)
+    except OverflowError:
+        raise ValueError(_STAT_OVERFLOW_MESSAGE) from None
+    return RealityCheckResult(
+        statistic=reported,
+        pvalue=pvalue,
+        best_index=best,
+        mean_block_length=length,
+        n_bootstrap=n_boot,
+    )
+
+
+def superior_predictive_ability(
+    returns: ReturnsMatrixLike,
+    benchmark: ReturnsLike | None = None,
+    mean_block_length: float | None = None,
+    n_bootstrap: int = 1000,
+    seed: SeedLike = None,
+) -> SPAResult:
+    """Hansen's (2005) test for Superior Predictive Ability of the best of N strategies.
+
+    Same null hypothesis as :func:`reality_check` (``max_k E[d_k] <= 0``) with two changes
+    that make the test more powerful and much less sensitive to the inclusion of poor
+    strategies:
+
+    1. **Studentization:** ``T_SPA = max(0, max_k sqrt(T) d̄_k / omega_k)``, where
+       ``omega_k^2`` is the exact stationary-bootstrap variance of ``sqrt(T) d̄*_k``.
+    2. **Recentering:** bootstrap statistics
+       ``T*_b = max(0, max_k sqrt(T) (d̄*_k,b - d̄_k + mu_k) / omega_k)``, where ``mu_k``
+       estimates how far strategy ``k`` lies below the null boundary:
+
+       - consistent (``pvalue``): ``mu_k = d̄_k`` if
+         ``sqrt(T) d̄_k / omega_k < -sqrt(2 log log T)``, else ``0``;
+       - lower bound (``pvalue_lower``): ``mu_k = min(d̄_k, 0)``;
+       - upper bound (``pvalue_upper``): ``mu_k = 0`` (least favourable configuration).
+
+    Each p-value is the share of ``T*_b > T_SPA``, and 1 when ``T_SPA = 0`` (no strategy
+    beats the benchmark in the sample, so the null cannot be rejected). Clearly poor
+    strategies (consistent version) no longer inflate the bootstrap maximum, so adding them
+    barely changes the p-value, unlike the Reality Check's.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations, n_strategies)
+        Per-period returns of the ``N`` strategies searched over (at least 3 rows, so that
+        ``log log T > 0``).
+    benchmark : array-like of shape (n_observations,), optional
+        Per-period returns of the benchmark. If omitted, the benchmark is 0 and
+        ``returns`` must already be excess returns.
+    mean_block_length : float, optional
+        Expected block length of the stationary bootstrap (``>= 1``), default ``T ** (1/3)``;
+        ``1`` is the IID bootstrap.
+    n_bootstrap : int, default 1000
+        Number of bootstrap resamples (``>= 1``).
+    seed : int, numpy.random.Generator or None
+        Source of randomness (same resamples as :func:`reality_check` for the same seed).
+
+    Returns
+    -------
+    SPAResult
+        Studentized statistic, consistent p-value and its lower and upper bounds, best
+        column and settings used.
+
+    Raises
+    ------
+    ValueError
+        On invalid inputs, if the benchmark length differs from ``T``, if the differential
+        of a strategy is constant, or if a bootstrap variance ``omega_k^2`` vanishes (a
+        block length so long that every resample is a rotation of the sample).
+
+    References
+    ----------
+    Hansen, P. R. (2005). A Test for Superior Predictive Ability. Journal of Business &
+    Economic Statistics 23(4), 365-380 (studentized statistic, recentering ``mu^l``,
+    ``mu^c``, ``mu^u`` and stationary-bootstrap implementation).
+    White, H. (2000). A Reality Check for Data Snooping. Econometrica 68(5), 1097-1126.
+    Politis, D. N. & Romano, J. P. (1994). The Stationary Bootstrap. Journal of the
+    American Statistical Association 89(428), 1303-1313 (bootstrap variance of the mean).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from quantskeptic.data import noise_strategies
+    >>> r = noise_strategies(1000, 20, seed=0)
+    >>> r[:, 3] += 0.0015  # one genuinely better strategy
+    >>> res = superior_predictive_ability(r, n_bootstrap=500, seed=1)
+    >>> res.best_index, bool(res.pvalue < 0.05)
+    (3, True)
+    >>> bool(res.pvalue_lower <= res.pvalue <= res.pvalue_upper)
+    True
+
+    """
+    d, _ = _differentials(returns, benchmark, min_obs=3)
+    n_obs = d.shape[0]
+    length = _block_length(mean_block_length, n_obs)
+    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    rng = check_seed(seed)
+    p = 1.0 / length
+
+    mean = d.mean(axis=0)
+    variance = _stationary_bootstrap_variance(d, p)
+    # omega^2 is a variance of a non-constant resampled mean, positive in exact arithmetic;
+    # it only vanishes when p is so small that every resample is a rotation of the sample.
+    if not np.all(variance > _ZERO_VOLATILITY_RTOL * np.mean(d * d, axis=0)):
+        raise ValueError(
+            "the bootstrap variance of a mean differential vanishes: mean_block_length "
+            f"({length!r}) is too long for T = {n_obs}; use a shorter block."
+        )
+    omega = np.sqrt(variance)
+    root_t = math.sqrt(n_obs)
+    tstats = root_t * mean / omega
+    best = int(np.argmax(tstats))
+    statistic = max(float(tstats[best]), 0.0)
+
+    threshold = -math.sqrt(2.0 * math.log(math.log(n_obs)))
+    recentering = {
+        "lower": np.minimum(mean, 0.0),
+        "consistent": np.where(tstats < threshold, mean, 0.0),
+        "upper": np.zeros_like(mean),
+    }
+    boot = _bootstrap_means(d, p, n_boot, rng) - mean
+    pvalues = {}
+    for name, mu in recentering.items():
+        boot_stat = np.maximum(np.max(root_t * (boot + mu) / omega, axis=1), 0.0)
+        # Both T_SPA and T* have a point mass at 0. With no strategy above the benchmark in
+        # the sample (T_SPA = 0) the null cannot be rejected: P*(T* >= 0) = 1. The strict
+        # share of T* > 0 would reject whenever the recentering pushes every bootstrap
+        # maximum below 0, i.e. precisely when all strategies are clearly worse (D34).
+        pvalues[name] = 1.0 if statistic == 0.0 else float(np.mean(boot_stat > statistic))
+    return SPAResult(
+        statistic=statistic,
+        pvalue=pvalues["consistent"],
+        pvalue_lower=pvalues["lower"],
+        pvalue_upper=pvalues["upper"],
+        best_index=best,
+        mean_block_length=length,
+        n_bootstrap=n_boot,
+    )

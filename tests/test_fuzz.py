@@ -175,6 +175,50 @@ def test_stationary_bootstrap(
     _check(lambda: qs.stationary_bootstrap(n_obs, mean_block_length, n_bootstrap, seed), valid)
 
 
+@_FUZZ
+@given(
+    matrix_like,
+    st.one_of(st.none(), returns_like),
+    block_length_like,
+    st.one_of(st.integers(1, 40), small_int, scalar),
+    st.integers(0, 2**32),
+)
+def test_reality_check(
+    r: Any, benchmark: Any, mean_block_length: Any, n_bootstrap: Any, seed: int
+) -> None:
+    def valid(res: qs.RealityCheckResult) -> None:
+        _finite(res.statistic)
+        _probability(res.pvalue)
+        assert 0 <= res.best_index < np.shape(r)[1]
+
+    _check(lambda: qs.reality_check(r, benchmark, mean_block_length, n_bootstrap, seed), valid)
+
+
+@_FUZZ
+@given(
+    matrix_like,
+    st.one_of(st.none(), returns_like),
+    block_length_like,
+    st.one_of(st.integers(1, 40), small_int, scalar),
+    st.integers(0, 2**32),
+)
+def test_superior_predictive_ability(
+    r: Any, benchmark: Any, mean_block_length: Any, n_bootstrap: Any, seed: int
+) -> None:
+    def valid(res: qs.SPAResult) -> None:
+        _finite(res.statistic)
+        assert res.statistic >= 0.0
+        for pvalue in (res.pvalue_lower, res.pvalue, res.pvalue_upper):
+            _probability(pvalue)
+        assert res.pvalue_lower <= res.pvalue <= res.pvalue_upper
+        assert 0 <= res.best_index < np.shape(r)[1]
+
+    _check(
+        lambda: qs.superior_predictive_ability(r, benchmark, mean_block_length, n_bootstrap, seed),
+        valid,
+    )
+
+
 def _same_length_pair(elements: Any) -> Any:
     return st.integers(0, 40).flatmap(
         lambda n: st.tuples(

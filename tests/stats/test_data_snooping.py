@@ -1,0 +1,358 @@
+"""Tests for White's Reality Check and Hansen's SPA test (task P2)."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import stats
+
+import quantskeptic as qs
+from quantskeptic.stats import data_snooping as ds_module
+from quantskeptic.stats.bootstrap import stationary_bootstrap
+from quantskeptic.stats.data_snooping import (
+    RealityCheckResult,
+    SPAResult,
+    reality_check,
+    superior_predictive_ability,
+)
+
+# ---------------------------------------------------------------- independent references
+
+
+def _hansen_variance(d: np.ndarray, p: float) -> np.ndarray:
+    """Hansen (2005) ``omega_hat^2`` with kappa weights on ordinary autocovariances.
+
+    ``omega^2 = gamma(0) + 2 sum_{i=1}^{T-1} kappa(T, i) gamma(i)``,
+    ``kappa(T, i) = (1 - i/T)(1 - p)^i + (i/T)(1 - p)^(T - i)``,
+    ``gamma(i) = (1/T) sum_{j=1}^{T-i} (d_j - mean)(d_{j+i} - mean)``: a different
+    parametrization from the module's circular autocovariances computed by FFT.
+    """
+    n = d.shape[0]
+    c = d - d.mean(axis=0)
+    out = (c * c).sum(axis=0) / n
+    for i in range(1, n):
+        kappa = (1 - i / n) * (1 - p) ** i + (i / n) * (1 - p) ** (n - i)
+        out = out + 2 * kappa * (c[: n - i] * c[i:]).sum(axis=0) / n
+    return out
+
+
+def _reference_tests(d: np.ndarray, idx: np.ndarray, p: float) -> tuple[float, float, list[float]]:
+    """RC and SPA by a direct loop over the resamples ``d[idx[b]]``.
+
+    Written from White (2000) and Hansen (2005) section 2 with Hansen's ``g`` functions
+    (``Z*_k = d*_k - g(d̄_k)``), not from the module's recentering terms ``mu``.
+    Returns ``(rc_statistic, rc_pvalue, [spa_l, spa_c, spa_u])``.
+    """
+    n = d.shape[0]
+    mean = d.mean(axis=0)
+    omega = np.sqrt(_hansen_variance(d, p))
+    v = math.sqrt(n) * float(mean.max())
+    t_spa = max(0.0, float((math.sqrt(n) * mean / omega).max()))
+    bound = -omega * math.sqrt(2 * math.log(math.log(n)) / n)
+    g_functions = [np.maximum(mean, 0.0), mean * (mean >= bound), mean]  # l, c, u
+    v_star = []
+    t_star: list[list[float]] = [[], [], []]
+    for row in idx:
+        boot_mean = d[row].mean(axis=0)
+        v_star.append(math.sqrt(n) * float((boot_mean - mean).max()))
+        for k, g in enumerate(g_functions):
+            t_star[k].append(max(0.0, float((math.sqrt(n) * (boot_mean - g) / omega).max())))
+    rc_p = float(np.mean(np.array(v_star) > v))
+    if t_spa == 0.0:
+        return v, rc_p, [1.0, 1.0, 1.0]
+    return v, rc_p, [float(np.mean(np.array(t) > t_spa)) for t in t_star]
+
+
+def _ar1(rng: np.random.Generator, n: int, k: int, phi: float) -> np.ndarray:
+    e = rng.normal(size=(n, k))
+    for t in range(1, n):
+        e[t] += phi * e[t - 1]
+    return e
+
+
+# ---------------------------------------------------------------- known values
+
+
+@pytest.mark.parametrize("mean_block_length", [1.0, 3.0, 7.5])
+def test_matches_direct_loop_reference(mean_block_length: float) -> None:
+    # Same seed, one chunk: the module draws the same indices as stationary_bootstrap.
+    rng = np.random.default_rng(5)
+    r = _ar1(rng, 80, 6, 0.3) * 0.01
+    r[:, 1] += 0.002  # a good strategy
+    r[:, 4] -= 0.02  # a clearly poor one (mu^c recenters it)
+    b = rng.normal(0.0, 0.005, 80)
+    d = r - b[:, None]
+    idx = stationary_bootstrap(80, mean_block_length, 400, seed=11)
+    v, rc_p, spa = _reference_tests(d, idx, 1.0 / mean_block_length)
+
+    rc = reality_check(r, b, mean_block_length, 400, seed=11)
+    sp = superior_predictive_ability(r, b, mean_block_length, 400, seed=11)
+    assert rc.statistic == pytest.approx(v, rel=1e-12)
+    assert rc.pvalue == rc_p
+    assert [sp.pvalue_lower, sp.pvalue, sp.pvalue_upper] == spa
+    assert rc.best_index == sp.best_index == 1
+    assert 0.0 < rc.pvalue < 1.0  # not a degenerate comparison
+    assert sp.pvalue < sp.pvalue_upper  # the poor strategy matters for SPA_u only
+
+
+def test_reference_case_where_poor_strategy_is_recentered() -> None:
+    # Precondition of the previous test, checked: column 4 is below -sqrt(2 log log T).
+    rng = np.random.default_rng(5)
+    r = _ar1(rng, 80, 6, 0.3) * 0.01
+    r[:, 4] -= 0.02
+    d = r - rng.normal(0.0, 0.005, 80)[:, None]
+    tstat = math.sqrt(80) * d.mean(axis=0) / np.sqrt(_hansen_variance(d, 1 / 3.0))
+    assert tstat[4] < -math.sqrt(2 * math.log(math.log(80)))
+
+
+@pytest.mark.parametrize("p", [1.0, 0.25, 0.05, 1e-3])
+def test_bootstrap_variance_equals_hansen_kappa_form(p: float) -> None:
+    rng = np.random.default_rng(3)
+    d = np.column_stack(
+        [rng.normal(size=50), np.cumsum(rng.normal(size=50)), rng.exponential(size=50)]
+    )
+    np.testing.assert_allclose(
+        ds_module._stationary_bootstrap_variance(d, p), _hansen_variance(d, p), rtol=1e-11
+    )
+
+
+def test_bootstrap_variance_matches_monte_carlo() -> None:
+    # omega^2 is the exact variance of sqrt(T) * mean(d*) under the stationary bootstrap
+    # (Politis & Romano 1994). 200 000 resamples: relative SE of a sample variance
+    # ~ sqrt(2 / 200 000) = 0.3 % for near-Gaussian means; tolerance 2 % (~6 SE).
+    rng = np.random.default_rng(0)
+    d = rng.normal(size=(60, 3))
+    d[:, 1] = np.cumsum(d[:, 1]) * 0.3  # strongly persistent column
+    idx = stationary_bootstrap(60, 4.0, 200_000, seed=1)
+    boot = np.stack([d[idx, k].mean(axis=1) for k in range(3)], axis=1)
+    np.testing.assert_allclose(
+        60 * boot.var(axis=0), ds_module._stationary_bootstrap_variance(d, 0.25), rtol=0.02
+    )
+
+
+def test_single_strategy_iid_bootstrap_matches_normal_tail() -> None:
+    # N = 1, IID bootstrap (L = 1): omega^2 = sigma_hat^2 (ddof 0) exactly, and the bootstrap
+    # law of sqrt(T)(mean* - mean) / sigma_hat is ~ N(0, 1) for Gaussian data (T = 400), so
+    # every p-value ~ 1 - Phi(t). 20 000 resamples: MC SE ~ 0.002; tolerance 0.01 also
+    # covers the O(T^-1/2) skewness term of the bootstrap distribution.
+    rng = np.random.default_rng(8)
+    r = rng.normal(0.08, 1.0, (400, 1))
+    t = math.sqrt(400) * r.mean() / r.std()
+    expected = float(stats.norm.sf(t))
+    assert 0.01 < expected < 0.2  # a p-value in the interesting range
+    rc = reality_check(r, mean_block_length=1.0, n_bootstrap=20_000, seed=2)
+    sp = superior_predictive_ability(r, mean_block_length=1.0, n_bootstrap=20_000, seed=2)
+    assert rc.statistic == pytest.approx(math.sqrt(400) * r.mean(), rel=1e-12)
+    assert sp.statistic == pytest.approx(t, rel=1e-12)
+    for pvalue in (rc.pvalue, sp.pvalue, sp.pvalue_lower, sp.pvalue_upper):
+        assert pvalue == pytest.approx(expected, abs=0.01)
+
+
+# ---------------------------------------------------------------- calibration and power
+
+
+def test_size_at_the_least_favourable_null() -> None:
+    # 800 markets of 5 IID N(0, 1) strategies with mean 0 (least favourable configuration),
+    # T = 500, B = 199, default block length. Binomial SE of a 5 % rate over 800 markets:
+    # 0.0077. Measured over three seeds: RC 0.046-0.061, SPA_c and SPA_u 0.054-0.070 (the
+    # studentized tests are slightly oversized at T = 500 because omega_k is estimated;
+    # 0.054 at T = 1000, 0.042 at T = 2000). Accept [0.03, 0.09]: 2 SE below, 3 SE plus the
+    # measured finite-sample excess above. SPA_l is liberal by construction (it treats the
+    # sample means as if they were the true ones) and rejects at least as often as SPA_c.
+    rng = np.random.default_rng(1)
+    rejections = np.zeros(4)
+    for _ in range(800):
+        r = rng.normal(size=(500, 5))
+        rc = reality_check(r, n_bootstrap=199, seed=rng)
+        sp = superior_predictive_ability(r, n_bootstrap=199, seed=rng)
+        rejections += np.array([rc.pvalue, sp.pvalue, sp.pvalue_upper, sp.pvalue_lower]) <= 0.05
+    rc_rate, c_rate, u_rate, l_rate = rejections / 800
+    for rate in (rc_rate, c_rate, u_rate):
+        assert 0.03 <= rate <= 0.09
+    assert l_rate >= c_rate
+
+
+def test_power_when_one_strategy_beats_the_benchmark() -> None:
+    # One of 5 strategies has mean 0.15 sd (t ~ 3.4 at T = 500): measured power 0.87-0.88
+    # for both tests over 150 markets; binomial SE ~ 0.027, so > 0.75 is ~4.5 SE of margin.
+    rng = np.random.default_rng(2)
+    hits_rc = hits_spa = 0
+    for _ in range(150):
+        r = rng.normal(size=(500, 5))
+        r[:, 2] += 0.15
+        rc = reality_check(r, n_bootstrap=199, seed=rng)
+        sp = superior_predictive_ability(r, n_bootstrap=199, seed=rng)
+        hits_rc += rc.pvalue <= 0.05
+        hits_spa += sp.pvalue <= 0.05
+    assert hits_rc / 150 > 0.75
+    assert hits_spa / 150 > 0.75
+
+
+def test_poor_strategies_inflate_reality_check_but_not_spa() -> None:
+    # Hansen (2005): adding poor alternatives makes the RC p-value larger (they
+    # enter its bootstrap maximum as if their mean were 0), while SPA_c recenters them away.
+    # 40 markets: 5 strategies (one with mean 0.12 sd) and the same 5 plus 100 strategies
+    # with mean -0.3 sd. Measured: mean RC p-value 0.11 -> 0.40; SPA_c unchanged in every
+    # market; SPA_u (no recentering) behaves like the RC.
+    rc_before, rc_after, spa_before, spa_after, u_after = [], [], [], [], []
+    for seed in range(40):
+        rng = np.random.default_rng(seed)
+        good = rng.normal(size=(500, 5))
+        good[:, 0] += 0.12
+        both = np.hstack([good, rng.normal(size=(500, 100)) - 0.3])
+        rc_before.append(reality_check(good, n_bootstrap=500, seed=seed).pvalue)
+        rc_after.append(reality_check(both, n_bootstrap=500, seed=seed).pvalue)
+        spa_before.append(superior_predictive_ability(good, n_bootstrap=500, seed=seed).pvalue)
+        sp = superior_predictive_ability(both, n_bootstrap=500, seed=seed)
+        spa_after.append(sp.pvalue)
+        u_after.append(sp.pvalue_upper)
+        assert sp.pvalue <= rc_after[-1]
+    assert np.mean(rc_after) - np.mean(rc_before) > 0.2
+    assert np.max(np.abs(np.subtract(spa_after, spa_before))) <= 0.01
+    assert np.mean(u_after) - np.mean(spa_after) > 0.2
+
+
+# ---------------------------------------------------------------- properties
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_pvalue_bounds_are_ordered(seed: int) -> None:
+    # mu^l <= mu^c <= mu^u = 0 elementwise, so with common resamples T*_l <= T*_c <= T*_u.
+    rng = np.random.default_rng(seed)
+    r = _ar1(rng, 120, 8, 0.2) + rng.normal(0.0, 0.25, 8)  # mixed true means
+    sp = superior_predictive_ability(r, n_bootstrap=300, seed=seed)
+    assert 0.0 <= sp.pvalue_lower <= sp.pvalue <= sp.pvalue_upper <= 1.0
+
+
+def test_no_strategy_above_benchmark_gives_pvalue_one() -> None:
+    # T_SPA = 0: the null cannot be rejected, even when the recentering of the consistent
+    # and lower versions pushes every bootstrap maximum below 0.
+    rng = np.random.default_rng(4)
+    r = rng.normal(-0.5, 1.0, (200, 3))
+    assert np.all(r.mean(axis=0) < 0)
+    sp = superior_predictive_ability(r, n_bootstrap=200, seed=0)
+    assert sp.statistic == 0.0
+    assert (sp.pvalue_lower, sp.pvalue, sp.pvalue_upper) == (1.0, 1.0, 1.0)
+    assert reality_check(r, n_bootstrap=200, seed=0).pvalue > 0.5
+
+
+def test_scale_and_benchmark_invariance() -> None:
+    rng = np.random.default_rng(6)
+    r = _ar1(rng, 150, 4, 0.2) * 0.01 + 0.001
+    b = rng.normal(0.0005, 0.01, 150)
+    base_rc = reality_check(r, b, n_bootstrap=300, seed=3)
+    base_spa = superior_predictive_ability(r, b, n_bootstrap=300, seed=3)
+    # Excess returns passed directly are the same test as returns with a benchmark.
+    excess = r - b[:, None]
+    assert reality_check(excess, n_bootstrap=300, seed=3).pvalue == base_rc.pvalue
+    assert superior_predictive_ability(excess, n_bootstrap=300, seed=3) == base_spa
+    # Positive rescaling: p-values unchanged, RC statistic in return units scales with it.
+    for scale in (8.0, 3.7, 1e-150, 1e150):
+        rc = reality_check(r * scale, b * scale, n_bootstrap=300, seed=3)
+        sp = superior_predictive_ability(r * scale, b * scale, n_bootstrap=300, seed=3)
+        assert rc.pvalue == base_rc.pvalue
+        assert rc.statistic == pytest.approx(base_rc.statistic * scale, rel=1e-12)
+        assert (sp.pvalue_lower, sp.pvalue, sp.pvalue_upper) == (
+            base_spa.pvalue_lower,
+            base_spa.pvalue,
+            base_spa.pvalue_upper,
+        )
+        assert sp.statistic == pytest.approx(base_spa.statistic, rel=1e-12)
+
+
+def test_column_permutation() -> None:
+    rng = np.random.default_rng(7)
+    r = rng.normal(0.0, 1.0, (200, 5))
+    r[:, 1] += 0.2
+    perm = [3, 1, 4, 0, 2]
+    rc, rc_p = (reality_check(x, n_bootstrap=300, seed=1) for x in (r, r[:, perm]))
+    sp, sp_p = (superior_predictive_ability(x, n_bootstrap=300, seed=1) for x in (r, r[:, perm]))
+    assert rc_p.pvalue == rc.pvalue
+    assert (sp_p.pvalue_lower, sp_p.pvalue, sp_p.pvalue_upper) == (
+        sp.pvalue_lower,
+        sp.pvalue,
+        sp.pvalue_upper,
+    )
+    assert perm[rc_p.best_index] == rc.best_index == 1
+    assert perm[sp_p.best_index] == sp.best_index == 1
+
+
+def test_seed_reproducibility_and_result_fields() -> None:
+    r = pd.DataFrame(np.random.default_rng(9).normal(0.0, 0.01, (100, 3)))
+    bench = pd.Series(np.random.default_rng(10).normal(0.0, 0.01, 100))
+    rc = reality_check(r, bench, n_bootstrap=50, seed=4)
+    assert rc == reality_check(r.to_numpy(), bench.to_numpy(), n_bootstrap=50, seed=4)
+    assert isinstance(rc, RealityCheckResult)
+    assert rc.n_bootstrap == 50
+    assert rc.mean_block_length == pytest.approx(100 ** (1 / 3))
+    sp = superior_predictive_ability(r, bench, mean_block_length=2, n_bootstrap=50, seed=4)
+    assert isinstance(sp, SPAResult)
+    assert isinstance(sp.best_index, int)
+    assert isinstance(sp.statistic, float)
+    assert sp.mean_block_length == 2.0
+    assert sp == superior_predictive_ability(r, bench, 2.0, 50, np.random.default_rng(4))
+    assert qs.reality_check is reality_check
+    assert qs.superior_predictive_ability is superior_predictive_ability
+
+
+def test_bootstrap_means_in_several_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Chunking only bounds memory: the chunked means are means of valid resamples, and with
+    # one chunk the module reproduces stationary_bootstrap exactly (reference test above).
+    rng = np.random.default_rng(12)
+    d = rng.normal(size=(30, 2))
+    monkeypatch.setattr(ds_module, "_CHUNK_ENTRIES", 70)  # 2 resamples per chunk
+    means = ds_module._bootstrap_means(d, 0.5, 7, np.random.default_rng(0))
+    assert means.shape == (7, 2)
+    assert np.all(means >= d.min(axis=0))
+    assert np.all(means <= d.max(axis=0))
+    assert len({tuple(row) for row in means}) == 7
+
+
+# ---------------------------------------------------------------- invalid input
+
+
+def test_invalid_inputs_raise() -> None:
+    rng = np.random.default_rng(13)
+    r = rng.normal(size=(50, 3))
+    for test in (reality_check, superior_predictive_ability):
+        with pytest.raises(ValueError, match="one value per row"):
+            test(r, np.zeros(49))
+        with pytest.raises(ValueError, match=r"column\(s\) \[1\]"):
+            test(r, r[:, 1])  # strategy 1 is the benchmark
+        with pytest.raises(ValueError, match="constant"):
+            test(np.column_stack([r[:, 0], np.full(50, 0.01)]))
+        with pytest.raises(ValueError, match="2-D"):
+            test(r[:, 0])
+        with pytest.raises(ValueError, match="NaN"):
+            test(np.where(r > 2.5, np.nan, r))
+        with pytest.raises(ValueError, match="n_bootstrap"):
+            test(r, n_bootstrap=0)
+        with pytest.raises(ValueError, match="mean_block_length"):
+            test(r, mean_block_length=0.5)
+        with pytest.raises(ValueError, match="overflow"):
+            test(np.column_stack([np.full(4, 1e308), [1e308, 0, 1e308, 0]]), np.full(4, -1e308))
+    with pytest.raises(ValueError, match="at least 2 rows"):
+        reality_check([[0.1, 0.2]])
+    with pytest.raises(ValueError, match="at least 3 rows"):
+        superior_predictive_ability([[0.1, 0.2], [0.0, 0.3]])
+    with pytest.raises(ValueError, match="too long"):
+        superior_predictive_ability(r, mean_block_length=1e300)
+
+
+def test_reality_check_statistic_overflow() -> None:
+    # Finite differentials ~1e308 whose sqrt(T) * mean overflows in return units.
+    big = np.column_stack([np.linspace(1.0e308, 1.7e308, 100), np.linspace(1.7e308, 1e308, 100)])
+    with pytest.raises(ValueError, match="overflow"):
+        reality_check(big, n_bootstrap=10, seed=0)
+    # The studentized SPA statistic is unit-free and stays finite.
+    assert math.isfinite(superior_predictive_ability(big, n_bootstrap=10, seed=0).statistic)
+
+
+def test_minimal_valid_sizes() -> None:
+    rc = reality_check([[0.1], [-0.2]], n_bootstrap=5, seed=0)
+    assert 0.0 <= rc.pvalue <= 1.0
+    sp = superior_predictive_ability([[0.1], [-0.2], [0.3]], n_bootstrap=5, seed=0)
+    assert 0.0 <= sp.pvalue <= 1.0

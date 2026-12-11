@@ -7,6 +7,12 @@ from quantskeptic.stats.bootstrap import (
     sharpe_ratio_confidence_interval,
     stationary_bootstrap,
 )
+from quantskeptic.stats.data_snooping import (
+    RealityCheckResult,
+    SPAResult,
+    reality_check,
+    superior_predictive_ability,
+)
 from quantskeptic.stats.deflated import (
     DeflatedSharpeResult,
     deflated_sharpe_ratio,
@@ -37,6 +43,8 @@ from quantskeptic.stats.sharpe_difference import (
 __all__ = [
     "DeflatedSharpeResult",
     "HaircutSharpeResult",
+    "RealityCheckResult",
+    "SPAResult",
     "SharpeConfidenceInterval",
     "SharpeDifferenceResult",
     "adjust_pvalues",
@@ -49,11 +57,13 @@ __all__ = [
     "haircut_sharpe",
     "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
+    "reality_check",
     "sharpe_ratio",
     "sharpe_ratio_confidence_interval",
     "sharpe_ratio_difference_test",
     "sharpe_std_error",
     "sharpe_to_tstat",
     "stationary_bootstrap",
+    "superior_predictive_ability",
     "tstat_to_pvalue",
 ]
