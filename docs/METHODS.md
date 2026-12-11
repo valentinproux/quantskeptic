@@ -16,7 +16,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 3 | Sharpe standard error under non-normality; HAC variant (Lo 2002) | `stats/sharpe.py`, `stats/_hac.py` | done (M1.1; HAC P1) |
 | 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
 | 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2; Monte Carlo check R2026-49.4) |
-| 6 | Expected maximum Sharpe over N trials | `stats/deflated.py` | done (M1.5) |
+| 6 | Expected maximum Sharpe over N trials; Minimum Backtest Length | `stats/deflated.py` | done (M1.5; MinBTL P4) |
 | 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6; calibration study M5.4) |
 | 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4; size limit M7.5) |
 | 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
@@ -115,6 +115,17 @@ the approximation is +2.3 % high at N = 10, +0.9 % at N = 100, +0.4 % at N = 100
 −7.9 % at N = 2, so a "within 2 % for N = 10" check cannot pass; tests use per-N
 tolerances (DECISIONS.md D7). `N = 1` is undefined in the formula (`Φ⁻¹(0)`) and returns 0.
 `N` must be an integer for now (fractional effective N is revisited with M7.4).
+
+**Minimum Backtest Length** (Bailey, Borwein, López de Prado & Zhu 2014, *Pseudo-Mathematics
+and Financial Charlatanism*, Notices of the AMS 61(5)). With `N` no-skill configurations
+(true SR 0) and `y` years of IID normal returns, each annualized SR estimate has variance
+`≈ 1/y`, so `E[max_N] ≈ sqrt(1/y) · Z(N)` with `Z(N)` the bracket above (`V = 1`). Setting
+`E[max_N]` to a target annualized `SR`:
+`MinBTL = ((1 − γ) Φ⁻¹(1 − 1/N) + γ Φ⁻¹(1 − 1/(N·e)))² / SR²` years, `< 2 ln N / SR²`.
+`N = 1` → 0. Paper example: `N = 45`, `SR = 1` → 5 years. Implemented as
+`expected_max_sharpe(N, 1)² / SR²`, so it inherits the approximation error above: the Monte
+Carlo mean best SR over MinBTL years is `exact/approx · SR` (0.9875 · SR at `N = 45`).
+Checks: paper example, stdlib-only reference, the `2 ln N` bound, Monte Carlo. D36.
 
 ## 7. Deflated Sharpe Ratio (DSR)
 

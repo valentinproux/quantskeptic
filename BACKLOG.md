@@ -300,3 +300,24 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   least what a single-step Reality Check rejects; deterministic for a fixed seed.
   (Done; `stepm` → `StepMResult` in `stats/data_snooping.py`, studentized by `ω̂_k` or
   basic; decisions match the RC / SPA_u p-value convention exactly — D35, METHODS §18.)
+- [x] **P4** Minimum Backtest Length (Bailey, Borwein, López de Prado & Zhu 2014):
+  `minimum_backtest_length(n_trials, sharpe_ratio)`, the years of data below which the best
+  of `N` no-skill configurations is expected to reach an annualized Sharpe ratio
+  `sharpe_ratio` by luck. size: S. deps: M1.5. VISION in scope: "expected maximum Sharpe
+  under multiple trials" (the backtest-length side of the same result). Accept: the paper's
+  "45 configurations ↔ 5 years at SR 1" example; below the `2 ln N / SR²` bound; Monte
+  Carlo: the mean best annualized Sharpe of `N` noise strategies over `MinBTL` years is
+  close to `sharpe_ratio`; `N = 1` → 0.
+  (Done; in `stats/deflated.py`, as `expected_max_sharpe(N, 1)² / SR²` — D36, METHODS §6.)
+- [ ] **P5** Data-driven mean block length for the stationary bootstrap (Politis & White
+  2004 with the Patton, Politis & White 2009 correction): `optimal_block_length(returns)`,
+  flat-top lag window and the automatic bandwidth rule. size: M. deps: M7.2. VISION in
+  scope: supports the bootstrap tools (§15, §18), which today default to `T^{1/3}`.
+  Accept: Gaussian AR(1) closed form `(2φ/(1−φ²))^{2/3} T^{1/3}` approached on long
+  series; ≈ 1 on IID data; capped at the paper's `b_max`; default behavior of the existing
+  bootstrap functions unchanged.
+- [ ] **P6** Fuzz harness: `test_sharpe_ratio_confidence_interval` in `tests/test_fuzz.py`
+  draws `n_bootstrap` from `scalar` (integers up to 2**70), so a valid-but-huge count can
+  allocate gigabytes (seen with P3's tests, D35 notes). size: S. deps: M6.3. Accept: the
+  test uses the `bootstrap_count` strategy like the P2/P3 fuzz tests; invalid counts are
+  still exercised.

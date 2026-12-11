@@ -33,6 +33,7 @@ __all__ = [
     "deflated_sharpe_ratio_from_trials",
     "effective_number_of_trials",
     "expected_max_sharpe",
+    "minimum_backtest_length",
 ]
 
 EffectiveTrialsMethod = Literal["galwey", "li_ji", "nyholt", "onc"]
@@ -111,6 +112,75 @@ def expected_max_sharpe(n_trials: int, sr_variance: float) -> float:
     z_mode = float(stats.norm.isf(1.0 / n))
     z_tail = float(stats.norm.isf(1.0 / (n * math.e)))
     return math.sqrt(variance) * ((1.0 - gamma) * z_mode + gamma * z_tail)
+
+
+def minimum_backtest_length(n_trials: int, sharpe_ratio: float) -> float:
+    """Minimum Backtest Length (MinBTL), in years, for ``n_trials`` tried configurations.
+
+    If ``N`` independent strategy configurations with no skill (true Sharpe ratio 0) are
+    backtested on ``y`` years of IID normal returns, each annualized Sharpe ratio estimate
+    has variance ``1 / y``, so the best of them is expected to reach
+    ``expected_max_sharpe(N, 1 / y)``. MinBTL is the number of years at which that
+    expected maximum equals the annualized ``sharpe_ratio``:
+
+    ``MinBTL = ((1 - gamma) * Phi^-1(1 - 1/N) + gamma * Phi^-1(1 - 1/(N e)))^2 / SR^2``
+
+    A backtest shorter than MinBTL lets the researcher find, by luck alone, a
+    configuration whose in-sample annualized Sharpe ratio is at least ``sharpe_ratio``
+    on average. The bound ``MinBTL < 2 ln(N) / SR^2`` of the paper always holds.
+
+    Parameters
+    ----------
+    n_trials : int
+        Number of (effectively) independent configurations ``N`` tried (>= 1). For
+        ``N = 1`` there is no selection and 0 is returned.
+    sharpe_ratio : float
+        Annualized Sharpe ratio (> 0) that the best configuration should not be expected
+        to reach by luck (``E[max_N]`` in the paper).
+
+    Returns
+    -------
+    float
+        Minimum backtest length in years (>= 0).
+
+    Raises
+    ------
+    ValueError
+        If ``n_trials`` is not an integer >= 1 or ``sharpe_ratio`` is not a finite
+        positive number.
+
+    References
+    ----------
+    Bailey, D. H., Borwein, J. M., López de Prado, M. & Zhu, Q. J. (2014).
+    Pseudo-Mathematics and Financial Charlatanism: The Effects of Backtest Overfitting on
+    Out-of-Sample Performance. Notices of the American Mathematical Society 61(5),
+    Minimum Backtest Length.
+
+    Examples
+    --------
+    With 5 years of data, about 45 configurations are enough to expect an annualized
+    Sharpe ratio of 1 from noise alone:
+
+    >>> round(minimum_backtest_length(45, 1.0), 2)
+    5.0
+    >>> minimum_backtest_length(1, 1.0)
+    0.0
+
+    """
+    target = check_finite_float(sharpe_ratio, "sharpe_ratio")
+    if not target > 0.0:
+        raise ValueError(f"sharpe_ratio must be finite and positive, got {sharpe_ratio}.")
+    # E[max_N] = sqrt(1 / y) * Z(N) with Z(N) = expected_max_sharpe(N, 1); solve for y.
+    ratio = expected_max_sharpe(n_trials, 1.0) / target
+    # ``ratio * ratio`` (not ``** 2``, which raises OverflowError on Python floats) so that
+    # an overflow surfaces as inf and is reported as a ValueError below.
+    years = ratio * ratio
+    if not math.isfinite(years):
+        raise ValueError(
+            f"sharpe_ratio={sharpe_ratio!r} is too small: the minimum backtest length "
+            "overflows float64."
+        )
+    return years
 
 
 def _deflated_sharpe_from_moments(

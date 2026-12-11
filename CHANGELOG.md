@@ -113,6 +113,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `stepm` (Romano & Wolf 2005) → `StepMResult`: stepwise identification of the strategies
   that beat the benchmark with familywise error control, studentized or basic, on the
   same bootstrap.
+- `minimum_backtest_length` (Bailey, Borwein, López de Prado & Zhu 2014): the years of data
+  below which the best of N no-skill configurations is expected to reach a given annualized
+  Sharpe ratio by luck (MinBTL).
 
 ### Changed
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more

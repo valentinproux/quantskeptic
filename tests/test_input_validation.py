@@ -136,6 +136,7 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
 _FLOAT_PARAMS: list[tuple[str, Callable[[Any], object]]] = [
     ("minimum_track_record_length alpha", lambda v: qs.minimum_track_record_length(_R, alpha=v)),
     ("expected_max_sharpe sr_variance", lambda v: qs.expected_max_sharpe(10, v)),
+    ("minimum_backtest_length sharpe_ratio", lambda v: qs.minimum_backtest_length(10, v)),
     ("deflated_sharpe_ratio sr_variance", lambda v: qs.deflated_sharpe_ratio(_R, 10, v)),
     ("gaussian_returns mean", lambda v: qs.gaussian_returns(5, mean=v, seed=0)),
     ("gaussian_returns vol", lambda v: qs.gaussian_returns(5, vol=v, seed=0)),

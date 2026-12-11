@@ -13,7 +13,7 @@ src/quantskeptic/
 ├── _validation.py       # shared input checks (as_returns_array, check_seed, ...)
 ├── stats/               # Sharpe-ratio statistics
 │   ├── sharpe.py        # sharpe_ratio, annualize, sharpe_std_error, PSR, minTRL
-│   ├── deflated.py      # expected_max_sharpe, deflated_sharpe_ratio, effective trials
+│   ├── deflated.py      # expected_max_sharpe, MinBTL, deflated_sharpe_ratio, effective trials
 │   ├── _clustering.py   # ONC clustering (k-means, silhouette) for the effective trials
 │   ├── bootstrap.py     # stationary bootstrap, Sharpe ratio confidence interval
 │   ├── data_snooping.py # White Reality Check, Hansen SPA, Romano–Wolf StepM

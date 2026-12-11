@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-12 UTC — P4 Minimum Backtest Length — done
+- What: all milestones and P1–P3 were done, so I groomed `Proposed` (P4–P6). P4:
+  `minimum_backtest_length(n_trials, sharpe_ratio)` (years) in `stats/deflated.py`, as
+  `expected_max_sharpe(N, 1)² / SR²`; exported; fuzz and float-validation tables extended.
+  D36, METHODS §6, ARCHITECTURE, README, CHANGELOG.
+- Validation: paper example 45 configurations ↔ 5 years at SR 1 (4.998); stdlib-only
+  reference; `< 2 ln N / SR²` for N up to 2**60; Monte Carlo (N = 45, 2 000 replications)
+  mean best annualized SR 0.989 vs predicted 0.9875 (`exact/approx`). Gate green, 1593
+  tests, coverage 100 %.
+- Notes: Self-review: `(Z / SR) ** 2` raised `OverflowError` (not `ValueError`) for a
+  subnormal target → `ratio * ratio` plus an explicit overflow `ValueError`, tested. Remote CI
+  still unreadable (repository moved to `valentinproux/quantskeptic`, outside session scope);
+  `git push` works. The local `main` branch was stale behind a detached HEAD at session start.
+- Next: P5 (Politis–White optimal block length). Q1–Q4 still await the maintainer.
+
 ## 2026-12-11 UTC — P3 Romano–Wolf StepM — done
 - What: `stepm(returns, benchmark=None, alpha=0.05, studentize=True, ...)` → `StepMResult`
   in `stats/data_snooping.py`, on the P2 bootstrap core (`ω̂` helper factored out of the

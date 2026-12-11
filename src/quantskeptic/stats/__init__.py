@@ -21,6 +21,7 @@ from quantskeptic.stats.deflated import (
     deflated_sharpe_ratio_from_trials,
     effective_number_of_trials,
     expected_max_sharpe,
+    minimum_backtest_length,
 )
 from quantskeptic.stats.multiple_testing import (
     HaircutSharpeResult,
@@ -58,6 +59,7 @@ __all__ = [
     "effective_number_of_trials",
     "expected_max_sharpe",
     "haircut_sharpe",
+    "minimum_backtest_length",
     "minimum_track_record_length",
     "probabilistic_sharpe_ratio",
     "reality_check",

@@ -327,6 +327,16 @@ def test_expected_max_sharpe(n_trials: Any, sr_variance: Any) -> None:
 
 
 @_FUZZ
+@given(small_int, st.one_of(st.floats(0.01, 5.0), scalar))
+def test_minimum_backtest_length(n_trials: Any, sharpe_ratio: Any) -> None:
+    def valid(x: float) -> None:
+        _finite(x)
+        assert x >= 0.0
+
+    _check(lambda: qs.minimum_backtest_length(n_trials, sharpe_ratio), valid)
+
+
+@_FUZZ
 @given(returns_like, small_int, st.one_of(st.floats(0.0, 1.0), scalar))
 def test_deflated_sharpe_ratio(r: Any, n_trials: Any, sr_variance: Any) -> None:
     _check(lambda: qs.deflated_sharpe_ratio(r, n_trials, sr_variance), _probability)

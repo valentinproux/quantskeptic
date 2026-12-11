@@ -707,3 +707,22 @@ Caveat: implemented from my knowledge of the paper, not checked against its text
 session. Alternatives considered: nested-bootstrap studentization (B² cost, the paper's
 "operative" variant); returning step-down adjusted p-values (Romano & Wolf 2016; possible
 follow-up); `>` with `np.quantile` defaults (disagrees with the RC p-value on ties).
+
+
+### D36 — Minimum Backtest Length as `minimum_backtest_length` (2026-12-12, agent, P4)
+Decision: (1) `minimum_backtest_length(n_trials, sharpe_ratio)` in `stats/deflated.py`,
+returning years, computed as `expected_max_sharpe(N, 1)² / SR²`, so it shares one
+implementation (and its D7 accuracy notes, `N = 1` → 0, `isf` for huge `N`) with the DSR
+benchmark. (2) The argument is `sharpe_ratio` (annualized), the name Q3 recommends for the
+rest of the API, rather than the paper's `E[max_N]` or `sr_annual`. (3) No default target:
+the paper's figures use 1, but the choice is the user's. (4) A target so small that the
+result overflows float64 raises `ValueError` rather than returning `inf` (an `inf` would read
+as "never enough data", which is not what the formula says).
+Verification: the paper's "45 configurations ↔ 5 years at SR 1" (4.998); a reference written
+with `statistics.NormalDist`; the `2 ln N / SR²` bound for `N` up to 2**60; Monte Carlo
+(N = 45, weekly IID normal returns over 260 weeks, 2 000 replications): mean best annualized
+SR 0.989 vs the predicted `exact/approx = 0.9875`.
+Caveat: the paper's example was recalled, not re-read this session; the Monte Carlo and the
+bound check the result independently.
+Alternatives considered: returning periods instead of years (the paper states MinBTL in
+years with annualized SR); exposing the `2 ln N` bound as an option (it is only a bound).
