@@ -294,7 +294,9 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   implementation check against a direct loop.
   (Done; `stats/data_snooping.py`: `reality_check`, `superior_predictive_ability`; p-value 1
   when `T_SPA = 0` — D34, METHODS §18.)
-- [ ] **P3** Romano & Wolf (2005) StepM: stepwise multiple testing that identifies *which*
+- [x] **P3** Romano & Wolf (2005) StepM: stepwise multiple testing that identifies *which*
   of N strategies beat the benchmark with familywise error control, on the same bootstrap
   as P2. size: M. deps: P2. Accept: FWER Monte Carlo ≤ α under a partial null; rejects at
   least what a single-step Reality Check rejects; deterministic for a fixed seed.
+  (Done; `stepm` → `StepMResult` in `stats/data_snooping.py`, studentized by `ω̂_k` or
+  basic; decisions match the RC / SPA_u p-value convention exactly — D35, METHODS §18.)

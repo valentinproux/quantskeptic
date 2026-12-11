@@ -676,3 +676,34 @@ Alternatives considered: one function returning both tests (mixes a conservative
 recommended test in one result); generic loss differentials as input (the library works on
 returns; users can pass excess differentials directly with no benchmark); the empirical
 bootstrap variance for `ω̂²` (Monte Carlo noise in the statistic itself).
+
+
+### D35 — Romano–Wolf StepM as `stepm` in `stats/data_snooping.py` (2026-12-11, agent, P3)
+Decision: (1) `stepm(returns, benchmark=None, alpha=0.05, studentize=True, ...)` →
+`StepMResult` (rejected mask, statistics, critical value of each step, settings); name and
+result after the paper's "StepM". Same bootstrap core, inputs, validation and seed
+semantics as `reality_check` / `superior_predictive_ability` (D34). (2) **Studentization by
+the fixed `ω̂_k`** (Hansen's exact stationary-bootstrap standard deviation) rather than
+re-estimating a standard error inside every resample: `ω̂_k` is the bootstrap standard
+deviation of `√T d̄*_k`, so `s*` is exactly standardized under the bootstrap law, no nested
+loop is needed, and studentized StepM step 1 coincides with SPA_u. `studentize=False` gives
+Romano & Wolf's basic method, whose step 1 is White's Reality Check. (3) Critical value =
+"inverted cdf" (1 − α) quantile and rejection on `s_k ≥ c_j`: this makes the decision
+identical to "bootstrap p-value `#{M* > s}/B ≤ α`", the convention of `reality_check`, ties
+included (tested on a case with an exact tie), so StepM rejects at least what the single-step
+test rejects with the same seed, exactly. (4) Only `s_k > 0` can be rejected: for `α` near 1
+the critical value can be negative, and rejecting `E[d_k] ≤ 0` for a strategy with a negative
+sample mean would contradict the data (same reasoning as D34 (4)). (5) Return the critical
+values of all steps (the last one rejects nothing new, or the last strategy) for
+transparency; no adjusted p-values (Romano & Wolf 2005 do not define them; a later paper
+does).
+Verification: direct-loop reference (2 block lengths × basic/studentized, 3 steps on the test
+market); step-1 equivalence with RC and SPA_u on 30 markets (both outcomes occur); FWER under
+a partial null (2 false, 6 true nulls of which 4 on the boundary, T = 500, 600 markets):
+0.028–0.048 measured, power 0.78–0.80; complete-null rejection rate equal market by market
+to SPA_u / RC (0.06 at T = 500 and 2 000); 7 mutants killed (incl. `>` for `≥` via the tie
+case and the positivity guard via `α = 0.95`); 9 000 local fuzz examples clean.
+Caveat: implemented from my knowledge of the paper, not checked against its text this
+session. Alternatives considered: nested-bootstrap studentization (B² cost, the paper's
+"operative" variant); returning step-down adjusted p-values (Romano & Wolf 2016; possible
+follow-up); `>` with `np.quantile` defaults (disagrees with the RC p-value on ties).

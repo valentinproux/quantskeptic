@@ -136,6 +136,9 @@ def test_sharpe_std_error(r: Any, method: Any) -> None:
 
 
 block_length_like = st.one_of(st.none(), st.floats(1.0, 50.0), scalar)
+# Bootstrap counts without valid-but-huge integers (an n_bootstrap of 4e8 is valid input
+# that needs ~10 GB, as C(40, 20) PBO combinations above).
+bootstrap_count = st.one_of(st.integers(1, 40), small_int, any_float, not_a_number)
 
 
 @_FUZZ
@@ -180,7 +183,7 @@ def test_stationary_bootstrap(
     matrix_like,
     st.one_of(st.none(), returns_like),
     block_length_like,
-    st.one_of(st.integers(1, 40), small_int, scalar),
+    bootstrap_count,
     st.integers(0, 2**32),
 )
 def test_reality_check(
@@ -199,7 +202,7 @@ def test_reality_check(
     matrix_like,
     st.one_of(st.none(), returns_like),
     block_length_like,
-    st.one_of(st.integers(1, 40), small_int, scalar),
+    bootstrap_count,
     st.integers(0, 2**32),
 )
 def test_superior_predictive_ability(
@@ -215,6 +218,41 @@ def test_superior_predictive_ability(
 
     _check(
         lambda: qs.superior_predictive_ability(r, benchmark, mean_block_length, n_bootstrap, seed),
+        valid,
+    )
+
+
+@_FUZZ
+@given(
+    matrix_like,
+    st.one_of(st.none(), returns_like),
+    st.one_of(st.floats(0.01, 0.99), scalar),
+    st.one_of(st.booleans(), not_a_number),
+    block_length_like,
+    bootstrap_count,
+    st.integers(0, 2**32),
+)
+def test_stepm(
+    r: Any,
+    benchmark: Any,
+    alpha: Any,
+    studentize: Any,
+    mean_block_length: Any,
+    n_bootstrap: Any,
+    seed: int,
+) -> None:
+    def valid(res: qs.StepMResult) -> None:
+        n_cols = np.shape(r)[1]
+        assert res.rejected.shape == res.statistics.shape == (n_cols,)
+        assert res.rejected.dtype == bool
+        _finite_array(res.statistics)
+        _finite_array(res.critical_values)
+        assert 1 <= res.critical_values.shape[0] <= n_cols + 1
+        assert np.all(np.diff(res.critical_values) <= 0)
+        assert np.all(res.statistics[res.rejected] > 0)
+
+    _check(
+        lambda: qs.stepm(r, benchmark, alpha, studentize, mean_block_length, n_bootstrap, seed),
         valid,
     )
 

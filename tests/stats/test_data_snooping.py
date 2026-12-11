@@ -1,4 +1,4 @@
-"""Tests for White's Reality Check and Hansen's SPA test (task P2)."""
+"""Tests for White's Reality Check, Hansen's SPA test (task P2) and StepM (task P3)."""
 
 from __future__ import annotations
 
@@ -356,3 +356,187 @@ def test_minimal_valid_sizes() -> None:
     assert 0.0 <= rc.pvalue <= 1.0
     sp = superior_predictive_ability([[0.1], [-0.2], [0.3]], n_bootstrap=5, seed=0)
     assert 0.0 <= sp.pvalue <= 1.0
+
+
+# ---------------------------------------------------------------- StepM (task P3)
+
+
+def _reference_stepm(
+    d: np.ndarray, idx: np.ndarray, p: float, alpha: float, studentize: bool
+) -> tuple[np.ndarray, list[float]]:
+    """Romano & Wolf (2005) StepM by a direct loop over the resamples ``d[idx[b]]``.
+
+    Critical values are numpy's ``inverted_cdf`` (1 - alpha) quantile of the bootstrap
+    maxima over the hypotheses not yet rejected; reject ``H_k`` if ``s_k >= c_j > ...`` and
+    ``s_k > 0``, until a step rejects nothing new.
+    """
+    n = d.shape[0]
+    mean = d.mean(axis=0)
+    scale = np.sqrt(_hansen_variance(d, p)) if studentize else np.ones(d.shape[1])
+    s = math.sqrt(n) * mean / scale
+    boot = np.array([math.sqrt(n) * (d[row].mean(axis=0) - mean) / scale for row in idx])
+    rejected = np.zeros(d.shape[1], dtype=bool)
+    crit = []
+    while not rejected.all():
+        c = float(np.quantile(boot[:, ~rejected].max(axis=1), 1 - alpha, method="inverted_cdf"))
+        crit.append(c)
+        new = ~rejected & (s >= c) & (s > 0)
+        if not new.any():
+            break
+        rejected |= new
+    return rejected, crit
+
+
+def _stepping_market() -> np.ndarray:
+    # Two good strategies among six; StepM needs three steps here (checked in the test).
+    rng = np.random.default_rng(17)
+    r = rng.normal(size=(300, 6)) * 0.01
+    r[:, 0] += 0.003
+    r[:, 1] += 0.0016
+    return r
+
+
+@pytest.mark.parametrize("studentize", [True, False])
+@pytest.mark.parametrize("mean_block_length", [1.0, 6.0])
+def test_stepm_matches_direct_loop_reference(studentize: bool, mean_block_length: float) -> None:
+    r = _stepping_market()
+    idx = stationary_bootstrap(300, mean_block_length, 400, seed=17)
+    rejected, crit = _reference_stepm(r, idx, 1.0 / mean_block_length, 0.05, studentize)
+    res = qs.stepm(r, None, 0.05, studentize, mean_block_length, 400, seed=17)
+    np.testing.assert_array_equal(res.rejected, rejected)
+    np.testing.assert_allclose(res.critical_values, crit, rtol=1e-12)
+    assert len(crit) >= 2  # at least one step after the first
+    assert res.rejected[0]
+
+
+def test_stepm_steps_down_on_the_stepping_market() -> None:
+    res = qs.stepm(_stepping_market(), n_bootstrap=400, seed=17)
+    assert len(res.critical_values) >= 3  # two rejection steps, then a final one
+    first_step = (res.statistics >= res.critical_values[0]) & (res.statistics > 0)
+    assert res.rejected.sum() > first_step.sum()  # stepping down rejected more
+    assert np.all(res.rejected[first_step])
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_stepm_first_step_is_the_single_step_test(seed: int) -> None:
+    # Same seed => same resamples: StepM rejects something iff the RC (unstudentized) or
+    # SPA_u (studentized) p-value is <= alpha and the best sample mean is positive.
+    rng = np.random.default_rng(seed)
+    r = rng.normal(0.0, 1.0, (200, 5)) + rng.normal(0.0, 0.12, 5)
+    rc = reality_check(r, n_bootstrap=300, seed=seed)
+    sp = superior_predictive_ability(r, n_bootstrap=300, seed=seed)
+    basic = qs.stepm(r, studentize=False, n_bootstrap=300, seed=seed)
+    stud = qs.stepm(r, studentize=True, n_bootstrap=300, seed=seed)
+    assert basic.rejected.any() == (rc.pvalue <= 0.05 and rc.statistic > 0)
+    assert stud.rejected.any() == (sp.pvalue_upper <= 0.05)
+    if rc.pvalue <= 0.05 and rc.statistic > 0:
+        assert basic.rejected[rc.best_index]
+    assert np.all(np.diff(basic.critical_values) <= 0)
+    assert np.all(np.diff(stud.critical_values) <= 0)
+
+
+def test_stepm_first_step_cases_both_occur() -> None:
+    # Precondition of the parametrized test above: both outcomes are exercised.
+    outcomes = set()
+    for seed in range(30):
+        rng = np.random.default_rng(seed)
+        r = rng.normal(0.0, 1.0, (200, 5)) + rng.normal(0.0, 0.12, 5)
+        outcomes.add(bool(qs.stepm(r, studentize=False, n_bootstrap=300, seed=seed).rejected.any()))
+    assert outcomes == {True, False}
+
+
+@pytest.mark.parametrize("studentize", [True, False])
+def test_stepm_familywise_error_under_a_partial_null(studentize: bool) -> None:
+    # 8 strategies: 2 beat the benchmark (0.2 and 0.12 sd), 4 on the boundary (mean 0) and
+    # 2 below it; T = 500, B = 199, 600 markets. FWER = P(any of the 6 true nulls rejected).
+    # Measured over two seeds: 0.033-0.048 studentized, 0.028-0.035 basic; binomial SE at
+    # 0.05 is 0.009, so <= 0.075 allows ~3 SE of Monte Carlo noise. Under the complete
+    # null the rejection rate equals that of the single-step test (measured 0.06 at
+    # T = 500 and 2 000, same as SPA_u / RC). Power: share of the 2 false nulls rejected,
+    # measured 0.78-0.80; > 0.7 leaves ~6 SE of margin.
+    mu = np.array([0.2, 0.12, 0.0, 0.0, 0.0, 0.0, -0.1, -0.3])
+    rng = np.random.default_rng(1)
+    false_rejections = 0
+    power = 0.0
+    for _ in range(600):
+        r = rng.normal(size=(500, 8)) + mu
+        res = qs.stepm(r, studentize=studentize, n_bootstrap=199, seed=rng)
+        false_rejections += bool(res.rejected[2:].any())
+        power += res.rejected[:2].mean()
+    assert false_rejections / 600 <= 0.075
+    assert power / 600 > 0.7
+
+
+def test_stepm_no_positive_differential_and_all_rejected() -> None:
+    rng = np.random.default_rng(14)
+    bad = rng.normal(-0.5, 1.0, (200, 3))
+    res = qs.stepm(bad, n_bootstrap=200, seed=0)
+    assert not res.rejected.any()
+    assert len(res.critical_values) == 1
+    good = rng.normal(1.0, 1.0, (200, 3))
+    res = qs.stepm(good, n_bootstrap=200, seed=0)
+    assert res.rejected.all()
+    assert res.rejected.dtype == bool
+
+
+def test_stepm_units_invariance_and_fields() -> None:
+    r = _stepping_market()
+    b = np.random.default_rng(15).normal(0.0, 0.002, 300)
+    base = qs.stepm(r, b, studentize=False, n_bootstrap=300, seed=2)
+    assert base.statistics == pytest.approx(math.sqrt(300) * (r - b[:, None]).mean(axis=0))
+    for scale in (4.0, 3.7, 1e-150):
+        res = qs.stepm(r * scale, b * scale, studentize=False, n_bootstrap=300, seed=2)
+        np.testing.assert_array_equal(res.rejected, base.rejected)
+        np.testing.assert_allclose(res.statistics, base.statistics * scale, rtol=1e-12)
+        np.testing.assert_allclose(res.critical_values, base.critical_values * scale, rtol=1e-12)
+        stud = qs.stepm(r * scale, b * scale, n_bootstrap=300, seed=2)
+        ref = qs.stepm(r, b, n_bootstrap=300, seed=2)
+        np.testing.assert_array_equal(stud.rejected, ref.rejected)
+        np.testing.assert_allclose(stud.statistics, ref.statistics, rtol=1e-12)
+    res = qs.stepm(pd.DataFrame(r), pd.Series(b), alpha=0.1, n_bootstrap=50, seed=3)
+    assert isinstance(res, qs.StepMResult)
+    assert (res.alpha, res.studentize, res.n_bootstrap) == (0.1, True, 50)
+    assert res.mean_block_length == pytest.approx(300 ** (1 / 3))
+    assert res.statistics.shape == res.rejected.shape == (6,)
+    np.testing.assert_array_equal(qs.stepm(r, b, 0.1, True, None, 50, 3).rejected, res.rejected)
+
+
+def test_stepm_invalid_inputs() -> None:
+    r = np.random.default_rng(16).normal(size=(50, 3))
+    for alpha in (0.0, 1.0, math.nan, "0.05", True):
+        with pytest.raises(ValueError, match="alpha"):
+            qs.stepm(r, alpha=alpha)
+    for flag in ("yes", 1, None):
+        with pytest.raises(ValueError, match="studentize"):
+            qs.stepm(r, studentize=flag)
+    with pytest.raises(ValueError, match="too long"):
+        qs.stepm(r, mean_block_length=1e300)
+    with pytest.raises(ValueError, match="constant"):
+        qs.stepm(r, r[:, 2])
+    big = np.column_stack([np.linspace(1.0e308, 1.7e308, 100), np.linspace(1.7e308, 1e308, 100)])
+    with pytest.raises(ValueError, match="overflow"):
+        qs.stepm(big, studentize=False, n_bootstrap=10, seed=0)
+    assert qs.stepm(big, n_bootstrap=10, seed=0).statistics.shape == (2,)
+
+
+def test_stepm_ties_follow_the_reality_check_pvalue_convention() -> None:
+    # T = 2, IID bootstrap: resample means are 0, 1.5 or 3, so the bootstrap maximum
+    # sqrt(T)(mean* - mean) equals the statistic sqrt(T) * 1.5 exactly in ~1/4 of the
+    # resamples. RC: #{V* > V} = 0, p = 0 <= alpha, so the step must reject on s >= c.
+    r = np.array([[0.0], [3.0]])
+    rc = reality_check(r, mean_block_length=1.0, n_bootstrap=400, seed=0)
+    res = qs.stepm(r, studentize=False, mean_block_length=1.0, n_bootstrap=400, seed=0)
+    assert rc.pvalue == 0.0
+    assert res.critical_values[0] == res.statistics[0]  # the tie
+    assert res.rejected[0]
+
+
+def test_stepm_never_rejects_a_negative_sample_mean() -> None:
+    # With alpha = 0.95 the critical value of the max of 3 centred statistics is negative
+    # (checked), below the statistic of a strategy slightly worse than the benchmark.
+    rng = np.random.default_rng(18)
+    r = rng.normal(0.0, 1.0, (400, 3))
+    r -= r.mean(axis=0) + np.array([0.01, 0.5, 0.5])  # sample means exactly -0.01, -0.5
+    res = qs.stepm(r, alpha=0.95, n_bootstrap=400, seed=1)
+    assert res.critical_values[0] < res.statistics[0] < 0.0
+    assert not res.rejected.any()

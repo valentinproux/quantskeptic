@@ -110,6 +110,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   tests of whether the best of N strategies beats a benchmark, by stationary bootstrap;
   results `RealityCheckResult` and `SPAResult` (consistent p-value with lower and upper
   bounds).
+- `stepm` (Romano & Wolf 2005) → `StepMResult`: stepwise identification of the strategies
+  that beat the benchmark with familywise error control, studentized or basic, on the
+  same bootstrap.
 
 ### Changed
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more

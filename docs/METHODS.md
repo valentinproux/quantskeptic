@@ -28,7 +28,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 15 | Stationary bootstrap confidence interval for the Sharpe ratio | `stats/bootstrap.py` | done (M7.2) |
 | 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
 | 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done (M7.4, M7.6) |
-| 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA) | `stats/data_snooping.py` | done (P2) |
+| 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA, Romano–Wolf StepM) | `stats/data_snooping.py` | done (P2, P3) |
 
 ---
 
@@ -434,7 +434,7 @@ Asset Managers*, snippets 4.1–4.2): `M_eff` = number of clusters of the trials
 Checks: recovers `b` on `b` blocks (equal and unequal sizes, within-block `ρ` down to 0.5);
 identical trials → 1; silhouette equals scikit-learn's.
 
-## 18. Data-snooping tests: White's Reality Check and Hansen's SPA
+## 18. Data-snooping tests: White's Reality Check, Hansen's SPA, Romano–Wolf StepM
 
 White, H. (2000). *A Reality Check for Data Snooping.* Econometrica 68(5). Hansen, P. R.
 (2005). *A Test for Superior Predictive Ability.* Journal of Business & Economic Statistics
@@ -462,3 +462,13 @@ whole rows of `d` (§15, mean block length `L`, `p = 1/L`, default `L = T^{1/3}`
 Checks: direct-loop reference from Hansen's `g` form (exact p-values); `ω̂²` vs Monte Carlo
 bootstrap variance and vs the `κ` form; `N = 1` IID bootstrap vs `1 − Φ(t)`; size at the
 least favourable null; power; poor strategies inflate the RC p-value but not `p_c`.
+- **StepM (Romano & Wolf 2005, Econometrica 73(4)):** which `H_k: E[d_k] ≤ 0` to reject,
+  familywise error rate `α`. `s_k = √T d̄_k / σ_k` with `σ_k = ω̂_k` (studentized, default)
+  or `σ_k = 1` (basic); `s*_{b,k} = √T (d̄*_{b,k} − d̄_k) / σ_k`. Step `j`, active set `A_j`
+  (not yet rejected, `A_1` = all): `c_j` = the (1 − α) quantile ("inverted cdf": smallest
+  bootstrap value `c` with `#{M*_b > c} ≤ αB`) of `M*_b = max_{k∈A_j} s*_{b,k}`; reject
+  `k ∈ A_j` with `s_k ≥ c_j` and `s_k > 0`; stop when a step rejects nothing new (or all are
+  rejected). `s ≥ c_j` ⇔ `#{M* > s}/B ≤ α`, so step 1 rejects iff the RC p-value (basic) or
+  `p_u` (studentized) is `≤ α` with the same seed. `c_j` non-increasing. `T ≥ 2`. D35.
+  Checks: direct-loop reference with numpy's `inverted_cdf` quantile; step-1 equivalence
+  with RC / SPA_u; FWER under a partial null; exact tie case; large-`α` case.

@@ -10,7 +10,9 @@ from quantskeptic.stats.bootstrap import (
 from quantskeptic.stats.data_snooping import (
     RealityCheckResult,
     SPAResult,
+    StepMResult,
     reality_check,
+    stepm,
     superior_predictive_ability,
 )
 from quantskeptic.stats.deflated import (
@@ -47,6 +49,7 @@ __all__ = [
     "SPAResult",
     "SharpeConfidenceInterval",
     "SharpeDifferenceResult",
+    "StepMResult",
     "adjust_pvalues",
     "annualize_sharpe",
     "annualize_sharpe_lo",
@@ -64,6 +67,7 @@ __all__ = [
     "sharpe_std_error",
     "sharpe_to_tstat",
     "stationary_bootstrap",
+    "stepm",
     "superior_predictive_ability",
     "tstat_to_pvalue",
 ]

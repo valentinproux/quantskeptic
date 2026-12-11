@@ -1,11 +1,12 @@
-"""Data-snooping tests of the best of N strategies: White's Reality Check and Hansen's SPA.
+"""Data-snooping tests: White's Reality Check, Hansen's SPA test and Romano–Wolf StepM.
 
 When the best of N strategies is picked by its backtest, its individual t-statistic is
 biased upwards. Both tests ask whether *any* strategy beats a benchmark, taking the search
 over all N strategies into account: the null hypothesis is ``max_k E[d_k] <= 0`` for the
 performance differentials ``d_k = r_k - r_benchmark``, and the distribution of the maximum
 under the null is approximated by the stationary bootstrap (Politis & Romano 1994), which
-keeps both the serial dependence and the cross-correlation of the strategies.
+keeps both the serial dependence and the cross-correlation of the strategies. StepM goes
+one step further and identifies which strategies beat the benchmark.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from quantskeptic._validation import (
     SeedLike,
     as_returns_array,
     as_returns_matrix,
+    check_bool,
+    check_finite_float,
     check_seed,
 )
 from quantskeptic.stats.bootstrap import (
@@ -32,9 +35,17 @@ from quantskeptic.stats.bootstrap import (
 )
 from quantskeptic.stats.sharpe import _ZERO_VOLATILITY_RTOL
 
-__all__ = ["RealityCheckResult", "SPAResult", "reality_check", "superior_predictive_ability"]
+__all__ = [
+    "RealityCheckResult",
+    "SPAResult",
+    "StepMResult",
+    "reality_check",
+    "stepm",
+    "superior_predictive_ability",
+]
 
 FloatArray = npt.NDArray[np.float64]
+BoolArray = npt.NDArray[np.bool_]
 
 _STAT_OVERFLOW_MESSAGE = (
     "the performance differentials overflow float64; values this large are not per-period returns."
@@ -97,6 +108,41 @@ class SPAResult:
     pvalue_lower: float
     pvalue_upper: float
     best_index: int
+    mean_block_length: float
+    n_bootstrap: int
+
+
+@dataclass(frozen=True)
+class StepMResult:
+    """Result of :func:`stepm`.
+
+    Attributes
+    ----------
+    rejected : numpy.ndarray of bool, shape (n_strategies,)
+        ``True`` for the strategies found to beat the benchmark (``E[d_k] > 0``), with
+        familywise error rate ``alpha``.
+    statistics : numpy.ndarray of float, shape (n_strategies,)
+        Individual statistics: ``sqrt(T) d̄_k / omega_k`` if studentized, else
+        ``sqrt(T) d̄_k`` in per-period return units.
+    critical_values : numpy.ndarray of float, shape (n_steps,)
+        Critical value ``c_j`` of each step, in the units of ``statistics``; non-increasing.
+        The last step is the one that rejected nothing new (or rejected the last strategy).
+    alpha : float
+        Familywise error rate.
+    studentize : bool
+        Whether the statistics are studentized.
+    mean_block_length : float
+        Mean block length of the stationary bootstrap.
+    n_bootstrap : int
+        Number of bootstrap resamples.
+
+    """
+
+    rejected: BoolArray
+    statistics: FloatArray
+    critical_values: FloatArray
+    alpha: float
+    studentize: bool
     mean_block_length: float
     n_bootstrap: int
 
@@ -183,6 +229,20 @@ def _stationary_bootstrap_variance(d: FloatArray, p: float) -> FloatArray:
         weights = (1.0 - lags / n_obs) * (1.0 - p) ** lags
     variance: FloatArray = autocov[0] + 2.0 * (weights @ autocov[1:])
     return variance
+
+
+def _bootstrap_std(d: FloatArray, length: float) -> FloatArray:
+    """``omega_k``: square root of :func:`_stationary_bootstrap_variance`, checked positive."""
+    variance = _stationary_bootstrap_variance(d, 1.0 / length)
+    # omega^2 is a variance of a non-constant resampled mean, positive in exact arithmetic;
+    # it only vanishes when p is so small that every resample is a rotation of the sample.
+    if not np.all(variance > _ZERO_VOLATILITY_RTOL * np.mean(d * d, axis=0)):
+        raise ValueError(
+            "the bootstrap variance of a mean differential vanishes: mean_block_length "
+            f"({length!r}) is too long for T = {d.shape[0]}; use a shorter block."
+        )
+    omega: FloatArray = np.sqrt(variance)
+    return omega
 
 
 def reality_check(
@@ -361,15 +421,7 @@ def superior_predictive_ability(
     p = 1.0 / length
 
     mean = d.mean(axis=0)
-    variance = _stationary_bootstrap_variance(d, p)
-    # omega^2 is a variance of a non-constant resampled mean, positive in exact arithmetic;
-    # it only vanishes when p is so small that every resample is a rotation of the sample.
-    if not np.all(variance > _ZERO_VOLATILITY_RTOL * np.mean(d * d, axis=0)):
-        raise ValueError(
-            "the bootstrap variance of a mean differential vanishes: mean_block_length "
-            f"({length!r}) is too long for T = {n_obs}; use a shorter block."
-        )
-    omega = np.sqrt(variance)
+    omega = _bootstrap_std(d, length)
     root_t = math.sqrt(n_obs)
     tstats = root_t * mean / omega
     best = int(np.argmax(tstats))
@@ -396,6 +448,148 @@ def superior_predictive_ability(
         pvalue_lower=pvalues["lower"],
         pvalue_upper=pvalues["upper"],
         best_index=best,
+        mean_block_length=length,
+        n_bootstrap=n_boot,
+    )
+
+
+def _critical_value(maxima: FloatArray, alpha: float) -> float:
+    """Smallest bootstrap maximum ``c`` with ``#{M*_b > c} <= alpha * B``.
+
+    ``s >= c`` holds exactly when the bootstrap p-value ``#{M*_b > s} / B`` of ``s`` is at
+    most ``alpha``, the p-value convention of :func:`reality_check`. It is the ``(1 - alpha)``
+    quantile of the bootstrap maxima ("inverted cdf" definition).
+    """
+    ordered = np.sort(maxima)
+    n_greater = ordered.shape[0] - np.searchsorted(ordered, ordered, side="right")
+    # n_greater is non-increasing and 0 at the largest value: argmax finds the first True.
+    return float(ordered[int(np.argmax(n_greater <= alpha * ordered.shape[0]))])
+
+
+def stepm(
+    returns: ReturnsMatrixLike,
+    benchmark: ReturnsLike | None = None,
+    alpha: float = 0.05,
+    studentize: bool = True,
+    mean_block_length: float | None = None,
+    n_bootstrap: int = 1000,
+    seed: SeedLike = None,
+) -> StepMResult:
+    """Romano & Wolf (2005) StepM: identify which of N strategies beat the benchmark.
+
+    The Reality Check and the SPA test only say whether *some* strategy beats the
+    benchmark. StepM tests every individual hypothesis ``H_k: E[d_k] <= 0`` for the
+    differentials ``d_k = r_k - b`` and identifies the strategies with ``E[d_k] > 0``,
+    controlling the familywise error rate (the probability of declaring at least one
+    strategy that does not beat the benchmark) at ``alpha``, asymptotically:
+
+    1. Statistics ``s_k = sqrt(T) d̄_k / omega_k`` (``omega_k`` the stationary-bootstrap
+       standard deviation of :func:`superior_predictive_ability`), or ``sqrt(T) d̄_k``
+       without studentization; bootstrap ``s*_b,k = sqrt(T) (d̄*_b,k - d̄_k) / omega_k``.
+    2. Step ``j``: with ``A_j`` the strategies not yet rejected (all at step 1), the critical
+       value ``c_j`` is the ``1 - alpha`` quantile of ``max_{k in A_j} s*_b,k`` over the
+       resamples; reject every ``k in A_j`` with ``s_k >= c_j`` and ``s_k > 0``.
+    3. Repeat until a step rejects nothing new.
+
+    Removing rejected strategies lowers the critical value, so StepM rejects at least the
+    strategies a single-step test rejects. Step 1 is the single-step test: it rejects the
+    best strategy exactly when the :func:`reality_check` p-value (``studentize=False``) or
+    the ``pvalue_upper`` of :func:`superior_predictive_ability` (``studentize=True``, the
+    default) is at most ``alpha``, with the same
+    seed. Only strategies with a positive sample mean differential can be rejected.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations, n_strategies)
+        Per-period returns of the ``N`` strategies (at least 2 rows).
+    benchmark : array-like of shape (n_observations,), optional
+        Per-period returns of the benchmark. If omitted, the benchmark is 0 and
+        ``returns`` must already be excess returns.
+    alpha : float, default 0.05
+        Familywise error rate, in ``(0, 1)``.
+    studentize : bool, default True
+        Studentize the statistics by the bootstrap standard deviations ``omega_k``.
+    mean_block_length : float, optional
+        Expected block length of the stationary bootstrap (``>= 1``), default ``T ** (1/3)``;
+        ``1`` is the IID bootstrap.
+    n_bootstrap : int, default 1000
+        Number of bootstrap resamples (``>= 1``).
+    seed : int, numpy.random.Generator or None
+        Source of randomness (same resamples as :func:`reality_check` for the same seed).
+
+    Returns
+    -------
+    StepMResult
+        Rejected strategies, their statistics, the critical value of each step and the
+        settings used.
+
+    Raises
+    ------
+    ValueError
+        On invalid inputs or parameters, if the benchmark length differs from ``T``, if the
+        differential of a strategy is constant, if a bootstrap variance vanishes (block
+        too long, studentized version), or if the unstudentized statistics overflow.
+
+    References
+    ----------
+    Romano, J. P. & Wolf, M. (2005). Stepwise Multiple Testing as Formalized Data
+    Snooping. Econometrica 73(4), 1237-1282 (StepM algorithm, basic and studentized).
+    White, H. (2000). A Reality Check for Data Snooping. Econometrica 68(5), 1097-1126.
+    Hansen, P. R. (2005). A Test for Superior Predictive Ability. Journal of Business &
+    Economic Statistics 23(4), 365-380 (studentization by ``omega_k``).
+
+    Examples
+    --------
+    >>> from quantskeptic.data import noise_strategies
+    >>> r = noise_strategies(1000, 20, seed=0)
+    >>> r[:, [4, 11]] += 0.002  # two genuinely better strategies
+    >>> res = stepm(r, n_bootstrap=500, seed=1)
+    >>> np.flatnonzero(res.rejected).tolist()
+    [4, 11]
+    >>> bool(np.all(np.diff(res.critical_values) <= 0))
+    True
+
+    """
+    d, exponent = _differentials(returns, benchmark, min_obs=2)
+    level = check_finite_float(alpha, "alpha")
+    if not 0.0 < level < 1.0:
+        raise ValueError(f"alpha must be in (0, 1), got {alpha!r}.")
+    studentized = check_bool(studentize, "studentize")
+    n_obs, n_cols = d.shape
+    length = _block_length(mean_block_length, n_obs)
+    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    rng = check_seed(seed)
+
+    mean = d.mean(axis=0)
+    scale = _bootstrap_std(d, length) if studentized else np.ones(n_cols)
+    root_t = math.sqrt(n_obs)
+    statistics = root_t * mean / scale
+    boot = root_t * (_bootstrap_means(d, 1.0 / length, n_boot, rng) - mean) / scale
+
+    rejected = np.zeros(n_cols, dtype=bool)
+    critical_values = []
+    while True:
+        active = ~rejected
+        critical = _critical_value(np.max(boot[:, active], axis=1), level)
+        critical_values.append(critical)
+        new = active & (statistics >= critical) & (statistics > 0.0)
+        rejected |= new
+        if not new.any() or rejected.all():
+            break
+
+    crit = np.array(critical_values)
+    if not studentized:  # back to return units (scaled by 2**exponent in _differentials)
+        with np.errstate(over="ignore"):
+            statistics = np.ldexp(statistics, exponent)
+            crit = np.ldexp(crit, exponent)
+        if not (np.all(np.isfinite(statistics)) and np.all(np.isfinite(crit))):
+            raise ValueError(_STAT_OVERFLOW_MESSAGE)
+    return StepMResult(
+        rejected=rejected,
+        statistics=statistics,
+        critical_values=crit,
+        alpha=level,
+        studentize=studentized,
         mean_block_length=length,
         n_bootstrap=n_boot,
     )

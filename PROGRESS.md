@@ -14,6 +14,27 @@ Template:
 
 ---
 
+## 2026-12-11 UTC — P3 Romano–Wolf StepM — done
+- What: `stepm(returns, benchmark=None, alpha=0.05, studentize=True, ...)` → `StepMResult`
+  in `stats/data_snooping.py`, on the P2 bootstrap core (`ω̂` helper factored out of the
+  SPA function, no behavior change); studentized by Hansen's `ω̂_k` or basic. D35, METHODS
+  §18, ARCHITECTURE, README, CHANGELOG; added to the fuzz suite.
+- Validation: direct-loop reference with numpy's `inverted_cdf` quantile (exact, 4 configs,
+  3-step market); step 1 equals the RC (basic) / SPA_u (studentized) decision on 30 markets;
+  FWER under a partial null 0.028–0.048 (≤ 0.075 tested), power 0.79; complete-null
+  rejections identical market by market to SPA_u / RC over 2 800 markets. Gate green, 1546
+  tests, coverage 100 %.
+- Notes: Self-review: `>` vs `≥` and the `s_k > 0` guard survived mutation → added an exact
+  tie case (T = 2 integer data) and an `α = 0.95` case; 7/7 mutants killed. A wide local
+  fuzz run was OOM-killed: valid-but-huge `n_bootstrap` (fuzz `scalar` draws integers up to
+  2**70; 4e8 resamples = 8.7 GiB) → the three new fuzz tests use a `bootstrap_count`
+  strategy without valid-but-huge counts, as the harness already does for PBO blocks; the
+  existing `test_sharpe_ratio_confidence_interval` fuzz test has the same latent issue
+  (not hit by the 60 derandomized examples) — left for the retro. 9 000 fuzz examples clean.
+  Remote CI still unreadable.
+- Next: all milestones and Proposed tasks are done; Q1, Q3, Q4 await the maintainer. The
+  next session should groom `Proposed` (max 3 tasks) or apply answered questions.
+
 ## 2026-12-11 UTC — P2 White Reality Check and Hansen SPA test — done
 - What: new `stats/data_snooping.py`: `reality_check` → `RealityCheckResult` and
   `superior_predictive_ability` → `SPAResult` (consistent p-value plus lower/upper bounds),
