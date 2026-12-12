@@ -116,6 +116,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `minimum_backtest_length` (Bailey, Borwein, López de Prado & Zhu 2014): the years of data
   below which the best of N no-skill configurations is expected to reach a given annualized
   Sharpe ratio by luck (MinBTL).
+- `optimal_block_length` (Politis & White 2004, with the Patton, Politis & White 2009
+  correction): data-driven mean block length for the stationary bootstrap, to pass as
+  `mean_block_length`; existing defaults are unchanged.
 
 ### Changed
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more

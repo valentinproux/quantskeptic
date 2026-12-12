@@ -8,6 +8,7 @@ blocks while producing a stationary resampled series.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -27,7 +28,12 @@ from quantskeptic.stats.sharpe import (
     sharpe_ratio,
 )
 
-__all__ = ["SharpeConfidenceInterval", "sharpe_ratio_confidence_interval", "stationary_bootstrap"]
+__all__ = [
+    "SharpeConfidenceInterval",
+    "optimal_block_length",
+    "sharpe_ratio_confidence_interval",
+    "stationary_bootstrap",
+]
 
 IntArray = npt.NDArray[np.intp]
 
@@ -127,6 +133,124 @@ def stationary_bootstrap(
     n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
     return _stationary_indices(n_obs, n_boot, 1.0 / length, rng)
+
+
+# Politis & White (2004), section 3.2: autocorrelations are "insignificant" below
+# c * sqrt(log10(T) / T) with c = 2, and K_T = max(5, sqrt(log10 T)) consecutive
+# insignificant lags end the search for the bandwidth.
+_PW_CRITICAL_CONSTANT = 2.0
+_PW_MIN_INSIGNIFICANT_LAGS = 5
+
+
+def _flat_top_window(t: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Trapezoidal flat-top lag window: 1 on ``|t| <= 1/2``, ``2(1 - |t|)`` up to 1, else 0."""
+    a = np.abs(t)
+    return np.where(a <= 0.5, 1.0, np.clip(2.0 * (1.0 - a), 0.0, None))
+
+
+def optimal_block_length(returns: ReturnsLike) -> float:
+    """Data-driven mean block length of the stationary bootstrap (Politis & White 2004).
+
+    Estimates the block length that minimises the mean squared error of the stationary
+    bootstrap estimate of the variance of the sample mean,
+
+    ``b_opt = (2 G^2 / D_SB)^(1/3) * T^(1/3)``, ``D_SB = 2 g(0)^2``,
+
+    ``g(0) = sum_{|k| <= M} lambda(k/M) R(k)``, ``G = sum_{|k| <= M} lambda(k/M) |k| R(k)``,
+
+    with ``R(k)`` the sample autocovariances, ``lambda`` the trapezoidal flat-top lag window
+    (1 on ``|t| <= 1/2``, ``2(1 - |t|)`` on ``1/2 < |t| <= 1``) and the bandwidth
+    ``M = 2 m``, where ``m`` is the smallest positive lag such that the next
+    ``K_T = max(5, sqrt(log10 T))`` sample autocorrelations are all below
+    ``2 sqrt(log10(T) / T)`` in absolute value (``M`` is capped at
+    ``min(ceil(sqrt(T)) + K_T, T - 1)``, also used when no such ``m`` exists). ``D_SB``
+    includes the correction of Patton, Politis & White (2009). The result is capped at
+    ``b_max = ceil(min(3 sqrt(T), T / 3))`` as in the authors' code, and floored at 1 (the
+    IID bootstrap), since a mean block length below 1 is not defined.
+
+    Use the result as ``mean_block_length`` of :func:`stationary_bootstrap`,
+    :func:`sharpe_ratio_confidence_interval` or the data-snooping tests. It targets the
+    variance of a mean; it is a reasonable, not optimal, choice for a Sharpe ratio.
+
+    Parameters
+    ----------
+    returns : array-like of shape (n_observations,)
+        Per-period returns (at least 3, not constant).
+
+    Returns
+    -------
+    float
+        Estimated mean block length, in ``[1, b_max]``.
+
+    Raises
+    ------
+    ValueError
+        If the returns are invalid (non-finite, not 1-D, fewer than 3) or constant.
+
+    References
+    ----------
+    Politis, D. N. & White, H. (2004). Automatic Block-Length Selection for the Dependent
+    Bootstrap. Econometric Reviews 23(1), 53-70.
+    Patton, A., Politis, D. N. & White, H. (2009). Correction to "Automatic Block-Length
+    Selection for the Dependent Bootstrap". Econometric Reviews 28(4), 372-375.
+    Politis, D. N. & Romano, J. P. (1995). Bias-corrected nonparametric spectral estimation.
+    Journal of Time Series Analysis 16(1), 67-103 (flat-top lag windows).
+
+    Examples
+    --------
+    >>> from quantskeptic.data import ar1_returns, gaussian_returns
+
+    AR(1) returns with ``phi = 0.5`` (population value ``(2 phi / (1 - phi^2))^(2/3)
+    T^(1/3) = 20.7``) and IID returns (population value 0, floored at 1):
+
+    >>> round(optimal_block_length(ar1_returns(5000, rho=0.5, seed=0)), 1)
+    18.0
+    >>> optimal_block_length(gaussian_returns(5000, seed=0)) < 3
+    True
+
+    """
+    x = as_returns_array(returns, min_obs=3)
+    n_obs = x.shape[0]
+    # Autocorrelations and the ratio G / g(0) are scale-invariant. Rescaling to unit
+    # maximum before centring avoids overflow of the mean (values near the float64 limit)
+    # and of the autocovariances, and their underflow at tiny scales.
+    scale = float(np.max(np.abs(x)))
+    if scale == 0.0:
+        raise ValueError("returns are constant: the block length is undefined.")
+    unit = x / scale
+    centred = unit - unit.mean()
+    spread = float(np.max(np.abs(centred)))
+    if spread == 0.0:
+        raise ValueError("returns are constant: the block length is undefined.")
+    centred = centred / spread
+
+    k_n = max(_PW_MIN_INSIGNIFICANT_LAGS, math.ceil(math.sqrt(math.log10(n_obs))))
+    m_max = min(math.ceil(math.sqrt(n_obs)) + k_n, n_obs - 1)
+    b_max = math.ceil(min(3.0 * math.sqrt(n_obs), n_obs / 3.0))
+
+    # R(k) = (1/T) sum_{t=0}^{T-1-k} e_t e_{t+k}, k = 0..m_max; R(0) >= 1/T since max |e| = 1.
+    acov = np.array([centred[: n_obs - k] @ centred[k:] for k in range(m_max + 1)]) / n_obs
+    insignificant = np.abs(acov[1:] / acov[0]) < _PW_CRITICAL_CONSTANT * math.sqrt(
+        math.log10(n_obs) / n_obs
+    )  # insignificant[j] refers to lag j + 1
+
+    bandwidth = m_max
+    for m in range(1, m_max - k_n + 1):
+        if insignificant[m : m + k_n].all():  # lags m + 1 .. m + K_T
+            bandwidth = min(2 * m, m_max)
+            break
+
+    lags = np.arange(1, bandwidth + 1, dtype=np.float64)
+    weights = _flat_top_window(lags / bandwidth)
+    g0 = acov[0] + 2.0 * float(np.sum(weights * acov[1 : bandwidth + 1]))
+    big_g = 2.0 * float(np.sum(weights * lags * acov[1 : bandwidth + 1]))
+    # (2 G^2 / D_SB)^(1/3) with D_SB = 2 g(0)^2 (PPW 2009) is |G / g(0)|^(2/3). The
+    # flat-top estimate g(0) can be ~0 (or negative) on strongly anti-persistent data: the
+    # formula then diverges and the cap b_max applies (inf from the division).
+    with np.errstate(divide="ignore", over="ignore"):
+        ratio = np.abs(np.float64(big_g) / np.float64(g0))
+    b_opt = float(ratio ** (2.0 / 3.0)) * n_obs ** (1.0 / 3.0)
+    return float(min(max(b_opt, 1.0), b_max))
 
 
 @dataclass(frozen=True)

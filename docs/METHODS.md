@@ -25,7 +25,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
 | 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
 | 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
-| 15 | Stationary bootstrap confidence interval for the Sharpe ratio | `stats/bootstrap.py` | done (M7.2) |
+| 15 | Stationary bootstrap confidence interval for the Sharpe ratio; automatic block length | `stats/bootstrap.py` | done (M7.2; block length P5) |
 | 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
 | 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done (M7.4, M7.6) |
 | 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA, Romano–Wolf StepM) | `stats/data_snooping.py` | done (P2, P3) |
@@ -379,6 +379,22 @@ Interval: for `b = 1..B` resamples, `SR*_b = mean(r*_b) / std(r*_b, ddof=1)` (§
 1995: optimal block-length order for variance estimation; their order for two-sided
 intervals, `T^{1/5}`, is shorter and keeps less dependence, D28), `B = 2000`. A resample with zero
 volatility (same rule as §1) raises `ValueError`. D28.
+
+**Automatic block length** (Politis, D. N. & White, H. (2004), *Automatic Block-Length
+Selection for the Dependent Bootstrap*, Econometric Reviews 23(1); Patton, Politis & White
+(2009), *Correction*, Econometric Reviews 28(4)). `optimal_block_length(r)`, opt-in (the
+defaults above are unchanged). `R̂(k) = (1/T) Σ_{t=1}^{T−k} (r_t − r̄)(r_{t+k} − r̄)`,
+`ρ̂(k) = R̂(k)/R̂(0)`. Bandwidth: `m̂` = smallest positive integer with
+`|ρ̂(m̂ + j)| < c √(log₁₀T / T)` for `j = 1..K_T`, `c = 2`, `K_T = max(5, ⌈√log₁₀T⌉)`;
+`M = 2m̂`, capped at `m_max = min(⌈√T⌉ + K_T, T − 1)` (also used if no `m̂` exists).
+Flat-top window `λ(t) = 1` on `|t| ≤ 1/2`, `2(1 − |t|)` on `1/2 < |t| ≤ 1`, else 0;
+`ĝ(0) = Σ_{|k|≤M} λ(k/M) R̂(k)`, `Ĝ = Σ_{|k|≤M} λ(k/M) |k| R̂(k)`, `D̂_SB = 2 ĝ(0)²` (the
+PPW correction; the 2004 paper's `D_SB` was wrong).
+`b̂ = (2Ĝ²/D̂_SB)^{1/3} T^{1/3} = |Ĝ/ĝ(0)|^{2/3} T^{1/3}`, clipped to `[1, b_max]`,
+`b_max = ⌈min(3√T, T/3)⌉`. Population values: AR(1) `(2φ/(1−φ²))^{2/3} T^{1/3}`; MA(1)
+`(2θ/(1+θ)²)^{2/3} T^{1/3}`; IID 0 (→ 1). `T ≥ 3`, not constant. D37.
+Checks: MA(1) and AR(1) closed forms on long series; direct two-sided transcription; IID;
+cap on over-differenced noise (`ĝ(0) → 0`); scale and shift invariance.
 
 ## 16. Test of equal Sharpe ratios of two strategies
 

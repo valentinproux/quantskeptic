@@ -337,6 +337,17 @@ def test_minimum_backtest_length(n_trials: Any, sharpe_ratio: Any) -> None:
 
 
 @_FUZZ
+@given(returns_like)
+def test_optimal_block_length(r: Any) -> None:
+    def valid(b: float) -> None:
+        _finite(b)
+        n_obs = len(np.asarray(r))
+        assert 1.0 <= b <= np.ceil(min(3.0 * np.sqrt(n_obs), n_obs / 3.0))
+
+    _check(lambda: qs.optimal_block_length(r), valid)
+
+
+@_FUZZ
 @given(returns_like, small_int, st.one_of(st.floats(0.0, 1.0), scalar))
 def test_deflated_sharpe_ratio(r: Any, n_trials: Any, sr_variance: Any) -> None:
     _check(lambda: qs.deflated_sharpe_ratio(r, n_trials, sr_variance), _probability)

@@ -726,3 +726,30 @@ Caveat: the paper's example was recalled, not re-read this session; the Monte Ca
 bound check the result independently.
 Alternatives considered: returning periods instead of years (the paper states MinBTL in
 years with annualized SR); exposing the `2 ln N` bound as an option (it is only a bound).
+
+
+### D37 — Politis–White automatic block length as `optimal_block_length` (2026-12-12, agent, P5)
+Decision: (1) `optimal_block_length(returns)` in `stats/bootstrap.py` returns the
+stationary-bootstrap block length only (not the circular-block one: the library has no
+circular block bootstrap). (2) Opt-in: the `T^{1/3}` defaults of
+`sharpe_ratio_confidence_interval` and the data-snooping tests (D28, D34) are unchanged, so
+no released behavior moves; users pass the result as `mean_block_length`. (3) `D_SB = 2 ĝ(0)²`
+per the 2009 correction. (4) Bandwidth search follows the paper literally (`m̂` the smallest
+*positive* lag followed by `K_T` insignificant autocorrelations); the `m_max` and `b_max` caps
+follow the authors' published code as I know it. (5) **Floored at 1**: the paper and code
+can return values below 1 (IID data, population value 0), which are not valid mean block
+lengths for `stationary_bootstrap`; 1 is the IID bootstrap. (6) The series is rescaled by
+`max |r|` before centring (the result is scale-invariant), so values near the float64 limit
+and subnormal values work; constant input raises `ValueError`. (7) 1-D input only; for the
+`(T, N)` data-snooping inputs a user can apply it per column and pick a summary (e.g. the
+maximum), a choice the papers do not make for us.
+Verification: MA(1) closed form `(2θ/(1+θ)²)^{2/3} T^{1/3}` within 0.2 % (T = 200 000, 10
+series); AR(1) `(2φ/(1−φ²))^{2/3} T^{1/3}` within 1.8 % (truncation at `M` biases slightly
+down); a direct two-sided transcription of the formulas matches to 1e-10 on 4 series; cap
+reached on over-differenced noise (`ĝ(0) = 0` in population); 4 000 local fuzz examples clean
+with RuntimeWarnings as errors (this found the overflow of the mean fixed by (6)).
+Caveat: implemented from my knowledge of the papers and of the authors' MATLAB code; I could
+not compare against a reference implementation (`arch`) in this session. The two closed
+forms check the estimator independently of my transcription.
+Alternatives considered: making `mean_block_length="auto"` the default (changes results of
+existing functions; would need a maintainer decision); the 2004 `D_SB` (known to be wrong).

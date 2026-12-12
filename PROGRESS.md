@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-12 UTC — P5 Politis–White automatic block length — done
+- What: `optimal_block_length(returns)` in `stats/bootstrap.py` (flat-top window, automatic
+  bandwidth, PPW 2009 `D_SB = 2 ĝ(0)²`, capped at `b_max`, floored at 1); opt-in, existing
+  bootstrap defaults unchanged; exported; fuzz test added. D37, METHODS §15, ARCHITECTURE,
+  README, CHANGELOG.
+- Validation: MA(1) closed form within 0.2 % and AR(1) within 1.8 % (T = 200 000, 10 series
+  each); direct two-sided transcription of the paper matches to 1e-10; IID → 1; cap on
+  over-differenced noise; scale/shift invariance. Gate green, 1617 tests, coverage 100 %.
+- Notes: Self-review: an operator-precedence bug (`x ** 2 ** (1/3)`) caught before the first
+  run; a wide fuzz run with warnings as errors showed the mean overflowing near the float64
+  limit (misreported as "constant") → rescale before centring, tested; removed an
+  unreachable guard; floor at 1 documented as a deviation (D37). Could not cross-check
+  against `arch` (install not permitted in this sandbox).
+- Next: P6 (fuzz harness bootstrap counts). Q1–Q4 still await the maintainer.
+
 ## 2026-12-12 UTC — P4 Minimum Backtest Length — done
 - What: all milestones and P1–P3 were done, so I groomed `Proposed` (P4–P6). P4:
   `minimum_backtest_length(n_trials, sharpe_ratio)` (years) in `stats/deflated.py`, as

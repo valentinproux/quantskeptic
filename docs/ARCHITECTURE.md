@@ -15,7 +15,7 @@ src/quantskeptic/
 │   ├── sharpe.py        # sharpe_ratio, annualize, sharpe_std_error, PSR, minTRL
 │   ├── deflated.py      # expected_max_sharpe, MinBTL, deflated_sharpe_ratio, effective trials
 │   ├── _clustering.py   # ONC clustering (k-means, silhouette) for the effective trials
-│   ├── bootstrap.py     # stationary bootstrap, Sharpe ratio confidence interval
+│   ├── bootstrap.py     # stationary bootstrap, Politis–White block length, Sharpe CI
 │   ├── data_snooping.py # White Reality Check, Hansen SPA, Romano–Wolf StepM
 │   ├── sharpe_difference.py  # test of equal Sharpe ratios (Memmel, Ledoit–Wolf HAC)
 │   ├── _hac.py          # prewhitened QS-kernel long-run covariance (Sharpe SE, difference test)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from quantskeptic.stats.bootstrap import (
     SharpeConfidenceInterval,
+    optimal_block_length,
     sharpe_ratio_confidence_interval,
     stationary_bootstrap,
 )
@@ -61,6 +62,7 @@ __all__ = [
     "haircut_sharpe",
     "minimum_backtest_length",
     "minimum_track_record_length",
+    "optimal_block_length",
     "probabilistic_sharpe_ratio",
     "reality_check",
     "sharpe_ratio",
