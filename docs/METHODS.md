@@ -28,7 +28,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 15 | Stationary bootstrap confidence interval for the Sharpe ratio; automatic block length | `stats/bootstrap.py` | done (M7.2; block length P5) |
 | 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
 | 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done (M7.4, M7.6) |
-| 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA, Romano–Wolf StepM) | `stats/data_snooping.py` | done (P2, P3) |
+| 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA, Romano–Wolf StepM and adjusted p-values) | `stats/data_snooping.py` | done (P2, P3; adjusted p-values P7) |
 
 ---
 
@@ -499,3 +499,13 @@ least favourable null; power; poor strategies inflate the RC p-value but not `p_
   `p_u` (studentized) is `≤ α` with the same seed. `c_j` non-increasing. `T ≥ 2`. D35.
   Checks: direct-loop reference with numpy's `inverted_cdf` quantile; step-1 equivalence
   with RC / SPA_u; FWER under a partial null; exact tie case; large-`α` case.
+  The level is applied to the share `#{M* > c}/B ≤ α`, not to the count against `αB`
+  (rounded in floating point, D38).
+- **Step-down adjusted p-values (Romano & Wolf 2016, Statistics & Probability Letters
+  113):** order `s_(1) ≥ … ≥ s_(N)`; raw `p̃_(j) = #{max_{k: s_k ≤ s_(j)} s*_{b,k} > s_(j)} / B`;
+  adjusted `p_(j) = max_{i ≤ j} p̃_(i)`; `p_k = 1` if `s_k ≤ 0`. Then StepM at level `α`
+  rejects `H_k` iff `p_k ≤ α`, for every `α` (same resamples), and `p` of the best
+  strategy is the RC p-value (basic) or `p_u` (studentized). D38.
+  Checks: equals the smallest level at which the direct-loop StepM rejects (all levels
+  `m/B`); `rejected == p ≤ α` over 7 levels × 20 markets; exact bootstrap tie; ties;
+  units invariance.

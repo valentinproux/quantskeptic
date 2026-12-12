@@ -250,6 +250,8 @@ def test_stepm(
         assert 1 <= res.critical_values.shape[0] <= n_cols + 1
         assert np.all(np.diff(res.critical_values) <= 0)
         assert np.all(res.statistics[res.rejected] > 0)
+        assert np.all((res.adjusted_pvalues >= 0) & (res.adjusted_pvalues <= 1))
+        np.testing.assert_array_equal(res.rejected, res.adjusted_pvalues <= res.alpha)
 
     _check(
         lambda: qs.stepm(r, benchmark, alpha, studentize, mean_block_length, n_bootstrap, seed),

@@ -753,3 +753,31 @@ not compare against a reference implementation (`arch`) in this session. The two
 forms check the estimator independently of my transcription.
 Alternatives considered: making `mean_block_length="auto"` the default (changes results of
 existing functions; would need a maintainer decision); the 2004 `D_SB` (known to be wrong).
+
+### D38 — Romano–Wolf step-down adjusted p-values on `StepMResult` (2026-12-12, agent, P7)
+Decision: (1) A new field `StepMResult.adjusted_pvalues` rather than a separate function: the
+p-values come from the same resamples and statistics as the StepM decision, and the field
+makes `rejected == adjusted_pvalues <= alpha` checkable on one result. Additive (no
+release yet). (2) Romano & Wolf (2016) formula: raw p-value of the j-th largest statistic
+against the bootstrap maximum over the hypotheses with statistics `≤ s_(j)` (the set StepM
+still tests when it reaches it), then running maximum in decreasing order of the
+statistics. Strict `>` count without `+1`, i.e. the RC p-value convention of D34/D35, so the
+best strategy's adjusted p-value is exactly the RC p-value (basic) or SPA `p_u`
+(studentized) and the equivalence with StepM holds for every `α`. (3) `p = 1` for a
+non-positive statistic, as StepM never rejects it (D35 (4)). (4) Ties need no special set:
+the monotone pass gives tied statistics the larger raw p-value of the group. (5) **Bug fix
+found while writing the equivalence test:** `_critical_value` compared the exceedance count
+with `alpha * B`, which is rounded (`0.29 * 100 = 28.999…`), so StepM at `α = 0.29`, `B = 100`
+did not reject a strategy with RC p-value exactly 0.29, contrary to D35 (3). It now compares
+the share `count / B ≤ α`, computed exactly as the p-values are; regression test added.
+Verification: brute-force reference = smallest level `m/B` at which the direct-loop StepM
+(numpy quantile, independent of the sorted formula) rejects, exact equality, basic and
+studentized; equivalence over 7 levels × 20 markets × 2 versions; 6 mutants killed (count vs
+share, `≥` for `>`, no monotone pass, no running maximum, no positivity guard).
+Caveat: formula implemented from my knowledge of Romano & Wolf (2016), not checked against
+its text this session; the defining property (smallest rejecting level of StepM) is what the
+tests verify, so a divergence from the paper's `+1`/`≥` conventions would be one of
+convention, documented here.
+Alternatives considered: `(#{…} + 1)/(B + 1)` p-values (never 0, but then
+`rejected ≠ p ≤ α` and the best strategy's p-value would differ from `reality_check`);
+a standalone function recomputing the bootstrap.

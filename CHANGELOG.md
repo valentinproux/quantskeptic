@@ -119,6 +119,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `optimal_block_length` (Politis & White 2004, with the Patton, Politis & White 2009
   correction): data-driven mean block length for the stationary bootstrap, to pass as
   `mean_block_length`; existing defaults are unchanged.
+- `StepMResult.adjusted_pvalues`: Romano & Wolf (2016) step-down adjusted p-values of
+  `stepm`, the smallest familywise error rate at which each strategy is declared to beat
+  the benchmark (`rejected == adjusted_pvalues <= alpha` for every `alpha`).
 
 ### Changed
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more
@@ -145,6 +148,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   PSR check; README AR(1) PSR size 8–10 %.
 
 ### Fixed
+- `stepm` compared the number of bootstrap exceedances with the rounded product `alpha * B`
+  (e.g. `0.29 * 100 = 28.999…`); it now compares the share with `alpha`, so it rejects
+  exactly when the bootstrap p-value is at most `alpha`, as documented.
 - Synthetic data generators reject boolean seeds (`seed=True` silently meant `seed=1`).
 - Experiments: `--quick` smoke runs write to a new temporary directory unless `--out-dir`
   is given, so they no longer overwrite the published `experiments/results/`.

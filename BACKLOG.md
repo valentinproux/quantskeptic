@@ -323,3 +323,10 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   test uses the `bootstrap_count` strategy like the P2/P3 fuzz tests; invalid counts are
   still exercised.
   (Done; the test now draws `n_bootstrap` from `bootstrap_count`.)
+- [x] **P7** Romano & Wolf (2016) step-down adjusted p-values for StepM, on the same
+  resamples. size: S. deps: P3. VISION in scope: multiple-testing corrections (StepM only
+  gave decisions at one `α`). Accept: `rejected == adjusted_pvalues <= alpha` for every
+  `alpha`; equals the smallest level at which a direct-loop StepM rejects; the best
+  strategy's value is the RC / SPA_u p-value; 1 for non-positive statistics; ties equal.
+  (Done; `StepMResult.adjusted_pvalues`; also fixed the `alpha * B` rounding of the StepM
+  critical value — D38, METHODS §18.)

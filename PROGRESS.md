@@ -14,6 +14,25 @@ Template:
 
 ---
 
+## 2026-12-12 UTC — P7 Romano–Wolf step-down adjusted p-values — done
+- What: all milestones and P1–P6 were done, so I groomed `Proposed` (P7). `StepMResult`
+  gains `adjusted_pvalues` (Romano & Wolf 2016) from the same resamples as `stepm`;
+  `rejected == adjusted_pvalues <= alpha` for every `alpha`. Fixed `_critical_value`
+  comparing the exceedance count with the rounded `alpha * B` (StepM did not reject at
+  `α = 0.29`, `B = 100` a strategy with RC p-value 0.29). D38, METHODS §18, README,
+  CHANGELOG (Added + Fixed); fuzz test checks the new invariant.
+- Validation: exact equality with a brute force = smallest level `m/B` at which the
+  direct-loop StepM rejects (basic and studentized); equivalence over 7 levels × 20 markets;
+  best strategy's value = RC p-value / SPA `p_u`; exact bootstrap tie; 6 mutants killed;
+  3 000 local fuzz examples clean. Gate green, 1641 tests, coverage 100 %.
+- Notes: Self-review: removed a redundant tie-group index (the monotone pass already equalizes
+  ties; its mutant survived for that reason), added an exact bootstrap-tie case to kill the
+  `≥` mutant, fixed a float-grid assertion in my test, dropped a page range I could not
+  verify. Remote CI still unreadable (GitHub API refuses the moved repository); `git push`
+  works. Local gate needs `source .venv/bin/activate` (system `mypy` has no stubs).
+- Next: groom `Proposed` again (candidate: opt-in `mean_block_length="auto"` using
+  `optimal_block_length` for the univariate Sharpe CI) or apply answers to Q1–Q4.
+
 ## 2026-12-12 UTC — P6 Fuzz harness bootstrap counts — done
 - What: `test_sharpe_ratio_confidence_interval` in `tests/test_fuzz.py` draws `n_bootstrap`
   from `bootstrap_count` (as the P2/P3 fuzz tests) instead of `scalar`, whose valid integers

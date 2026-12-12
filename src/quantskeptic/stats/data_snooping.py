@@ -127,6 +127,10 @@ class StepMResult:
     critical_values : numpy.ndarray of float, shape (n_steps,)
         Critical value ``c_j`` of each step, in the units of ``statistics``; non-increasing.
         The last step is the one that rejected nothing new (or rejected the last strategy).
+    adjusted_pvalues : numpy.ndarray of float, shape (n_strategies,)
+        Romano & Wolf (2016) step-down adjusted p-values: the smallest familywise error rate
+        at which StepM, on the same resamples, rejects ``H_k``; ``rejected`` equals
+        ``adjusted_pvalues <= alpha``. 1 for a non-positive statistic.
     alpha : float
         Familywise error rate.
     studentize : bool
@@ -141,6 +145,7 @@ class StepMResult:
     rejected: BoolArray
     statistics: FloatArray
     critical_values: FloatArray
+    adjusted_pvalues: FloatArray
     alpha: float
     studentize: bool
     mean_block_length: float
@@ -461,9 +466,37 @@ def _critical_value(maxima: FloatArray, alpha: float) -> float:
     quantile of the bootstrap maxima ("inverted cdf" definition).
     """
     ordered = np.sort(maxima)
-    n_greater = ordered.shape[0] - np.searchsorted(ordered, ordered, side="right")
+    n_boot = ordered.shape[0]
+    n_greater = n_boot - np.searchsorted(ordered, ordered, side="right")
     # n_greater is non-increasing and 0 at the largest value: argmax finds the first True.
-    return float(ordered[int(np.argmax(n_greater <= alpha * ordered.shape[0]))])
+    # Compare the share, not the count with alpha * B: the product is rounded (0.29 * 100 =
+    # 28.999...), so the count form could disagree with the p-value convention (D38).
+    return float(ordered[int(np.argmax(n_greater / n_boot <= alpha))])
+
+
+def _stepdown_adjusted_pvalues(statistics: FloatArray, boot: FloatArray) -> FloatArray:
+    """Romano & Wolf (2016) step-down adjusted p-values of StepM on the resamples ``boot``.
+
+    With the statistics in decreasing order ``s_(1) >= ... >= s_(N)``, the raw p-value of
+    ``s_(j)`` is ``#{max_{k: s_k <= s_(j)} s*_b,k > s_(j)} / B``, the bootstrap p-value of
+    ``s_(j)`` against the maximum over the hypotheses StepM still tests when it reaches
+    ``s_(j)``; the adjusted p-value is the running maximum of the raw ones in that order, so
+    that ``p_adj <= alpha`` exactly when StepM rejects at level ``alpha``. Tied statistics
+    get the same p-value; a non-positive statistic gets 1, as StepM never rejects it.
+    """
+    order = np.argsort(statistics, kind="stable")  # increasing
+    s_sorted = statistics[order]
+    # Running maximum over the hypotheses with the smallest statistics: column i is the max
+    # over positions 0..i. A tied statistic further left misses its tied partners, but the
+    # monotone pass below gives it the partner's (larger) raw p-value, as StepM would.
+    running_max = np.maximum.accumulate(boot[:, order], axis=1)
+    raw = np.mean(running_max > s_sorted, axis=0)
+    raw[s_sorted <= 0.0] = 1.0
+    # Monotone in the step-down order (decreasing statistics): reversed running maximum.
+    adjusted_sorted = np.maximum.accumulate(raw[::-1])[::-1]
+    adjusted = np.empty_like(adjusted_sorted)
+    adjusted[order] = adjusted_sorted
+    return adjusted
 
 
 def stepm(
@@ -490,6 +523,10 @@ def stepm(
        value ``c_j`` is the ``1 - alpha`` quantile of ``max_{k in A_j} s*_b,k`` over the
        resamples; reject every ``k in A_j`` with ``s_k >= c_j`` and ``s_k > 0``.
     3. Repeat until a step rejects nothing new.
+
+    The result also carries Romano & Wolf (2016) step-down adjusted p-values: the smallest
+    ``alpha`` at which StepM, on the same resamples, rejects each hypothesis, so that
+    ``rejected`` equals ``adjusted_pvalues <= alpha`` for every ``alpha``.
 
     Removing rejected strategies lowers the critical value, so StepM rejects at least the
     strategies a single-step test rejects. Step 1 is the single-step test: it rejects the
@@ -520,8 +557,8 @@ def stepm(
     Returns
     -------
     StepMResult
-        Rejected strategies, their statistics, the critical value of each step and the
-        settings used.
+        Rejected strategies, their statistics, the critical value of each step, the
+        step-down adjusted p-values and the settings used.
 
     Raises
     ------
@@ -534,6 +571,9 @@ def stepm(
     ----------
     Romano, J. P. & Wolf, M. (2005). Stepwise Multiple Testing as Formalized Data
     Snooping. Econometrica 73(4), 1237-1282 (StepM algorithm, basic and studentized).
+    Romano, J. P. & Wolf, M. (2016). Efficient Computation of Adjusted p-Values for
+    Resampling-Based Stepdown Multiple Testing. Statistics & Probability Letters 113
+    (adjusted p-values).
     White, H. (2000). A Reality Check for Data Snooping. Econometrica 68(5), 1097-1126.
     Hansen, P. R. (2005). A Test for Superior Predictive Ability. Journal of Business &
     Economic Statistics 23(4), 365-380 (studentization by ``omega_k``).
@@ -547,6 +587,8 @@ def stepm(
     >>> np.flatnonzero(res.rejected).tolist()
     [4, 11]
     >>> bool(np.all(np.diff(res.critical_values) <= 0))
+    True
+    >>> bool(np.array_equal(res.rejected, res.adjusted_pvalues <= 0.05))
     True
 
     """
@@ -577,6 +619,7 @@ def stepm(
         if not new.any() or rejected.all():
             break
 
+    adjusted = _stepdown_adjusted_pvalues(statistics, boot)
     crit = np.array(critical_values)
     if not studentized:  # back to return units (scaled by 2**exponent in _differentials)
         with np.errstate(over="ignore"):
@@ -588,6 +631,7 @@ def stepm(
         rejected=rejected,
         statistics=statistics,
         critical_values=crit,
+        adjusted_pvalues=adjusted,
         alpha=level,
         studentize=studentized,
         mean_block_length=length,

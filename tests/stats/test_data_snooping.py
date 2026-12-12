@@ -540,3 +540,100 @@ def test_stepm_never_rejects_a_negative_sample_mean() -> None:
     res = qs.stepm(r, alpha=0.95, n_bootstrap=400, seed=1)
     assert res.critical_values[0] < res.statistics[0] < 0.0
     assert not res.rejected.any()
+
+
+# ---------------------------------------------------- StepM adjusted p-values (task P7)
+
+
+def _reference_adjusted_pvalues(
+    d: np.ndarray, idx: np.ndarray, p: float, studentize: bool
+) -> np.ndarray:
+    """Smallest level at which the direct-loop StepM rejects each hypothesis.
+
+    Bootstrap p-values are multiples of ``1/B``, and ``p <= (m + 0.5)/B`` iff ``p <= m/B``,
+    so the adjusted p-value is the smallest ``m/B`` at which the reference StepM run at
+    level ``(m + 0.5)/B`` rejects (1 if it never does). Independent of the sorted
+    running-maximum formula of Romano & Wolf (2016) used by the library.
+    """
+    n_boot = idx.shape[0]
+    adjusted = np.ones(d.shape[1])
+    for m in range(n_boot - 1, -1, -1):
+        rejected, _ = _reference_stepm(d, idx, p, (m + 0.5) / n_boot, studentize)
+        adjusted[rejected] = m / n_boot
+    return adjusted
+
+
+@pytest.mark.parametrize("studentize", [True, False])
+def test_stepm_adjusted_pvalues_match_the_smallest_rejecting_level(studentize: bool) -> None:
+    r = _stepping_market()
+    idx = stationary_bootstrap(300, 4.0, 100, seed=21)
+    expected = _reference_adjusted_pvalues(r, idx, 0.25, studentize)
+    res = qs.stepm(r, studentize=studentize, mean_block_length=4.0, n_bootstrap=100, seed=21)
+    np.testing.assert_array_equal(res.adjusted_pvalues, expected)
+    assert 0 < np.sum(expected < 1) < 6  # some, not all, hypotheses are ever rejected
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_stepm_rejected_equals_adjusted_pvalues_below_alpha(seed: int) -> None:
+    # The adjusted p-values do not depend on alpha, and StepM at any level rejects exactly
+    # the hypotheses with adjusted p-value <= alpha. The best strategy's adjusted p-value
+    # is the single-step p-value: RC (basic) or SPA_u (studentized), with the same seed.
+    rng = np.random.default_rng(seed)
+    r = rng.normal(0.0, 1.0, (150, 6)) + rng.normal(0.0, 0.15, 6)
+    rc = reality_check(r, n_bootstrap=100, seed=seed)
+    sp = superior_predictive_ability(r, n_bootstrap=100, seed=seed)
+    for studentize, single_step in ((False, rc.pvalue), (True, sp.pvalue_upper)):
+        base = qs.stepm(r, studentize=studentize, n_bootstrap=100, seed=seed)
+        p_adj = base.adjusted_pvalues
+        for alpha in (0.01, 0.05, 0.1, 0.29, 0.5, 0.57, 0.95):
+            res = qs.stepm(r, alpha=alpha, studentize=studentize, n_bootstrap=100, seed=seed)
+            np.testing.assert_array_equal(res.adjusted_pvalues, p_adj)
+            np.testing.assert_array_equal(res.rejected, p_adj <= alpha)
+        best = int(np.argmax(base.statistics))
+        assert p_adj[best] == (single_step if base.statistics[best] > 0 else 1.0)
+        # Larger statistic => smaller or equal adjusted p-value; values on the 1/B grid.
+        by_stat = p_adj[np.argsort(-base.statistics, kind="stable")]
+        assert np.all(np.diff(by_stat) >= 0)
+        np.testing.assert_array_equal(p_adj, np.round(p_adj * 100) / 100)
+        assert np.all((p_adj >= 0) & (p_adj <= 1))
+
+
+def test_stepm_level_uses_the_pvalue_share_not_a_rounded_count() -> None:
+    # alpha * B = 0.29 * 100 = 28.999... in floating point: comparing the count of
+    # exceedances (29) with it would not reject, although the RC p-value 29/100 <= 0.29.
+    rng = np.random.default_rng(88)
+    r = rng.normal(0.0, 1.0, (100, 3)) + 0.1
+    rc = reality_check(r, n_bootstrap=100, seed=88)
+    assert rc.pvalue == 0.29  # precondition, found by search
+    res = qs.stepm(r, studentize=False, alpha=0.29, n_bootstrap=100, seed=88)
+    assert res.rejected[rc.best_index]
+    assert res.adjusted_pvalues[rc.best_index] == 0.29
+
+
+def test_stepm_adjusted_pvalues_ties_negatives_and_units() -> None:
+    # Exact tie (two identical columns): equal adjusted p-values, rejected together.
+    r = _stepping_market()
+    tied = np.column_stack([r[:, 0], r])
+    res = qs.stepm(tied, studentize=False, n_bootstrap=200, seed=4)
+    assert res.adjusted_pvalues[0] == res.adjusted_pvalues[1]
+    assert res.rejected[0] == res.rejected[1]
+    # Bootstrap maxima equal to the statistic do not count (strict ">", as the RC p-value):
+    # the T = 2 market of the StepM tie test has RC p-value 0 with ~1/4 exact ties.
+    two = np.array([[0.0], [3.0]])
+    res = qs.stepm(two, studentize=False, mean_block_length=1.0, n_bootstrap=400, seed=0)
+    assert res.critical_values[0] == res.statistics[0]
+    assert res.adjusted_pvalues[0] == 0.0
+    # Non-positive statistics: adjusted p-value 1 even at alpha = 0.95.
+    rng = np.random.default_rng(18)
+    bad = rng.normal(0.0, 1.0, (400, 3))
+    bad -= bad.mean(axis=0) + np.array([0.01, 0.5, 0.5])
+    np.testing.assert_array_equal(
+        qs.stepm(bad, alpha=0.95, n_bootstrap=400, seed=1).adjusted_pvalues, np.ones(3)
+    )
+    # Unchanged by the units of the returns (both versions).
+    for studentize in (True, False):
+        base = qs.stepm(r, studentize=studentize, n_bootstrap=200, seed=5)
+        scaled = qs.stepm(r * 1e-150, studentize=studentize, n_bootstrap=200, seed=5)
+        np.testing.assert_array_equal(scaled.adjusted_pvalues, base.adjusted_pvalues)
+        assert base.adjusted_pvalues.shape == (6,)
+        assert base.adjusted_pvalues.dtype == np.float64
