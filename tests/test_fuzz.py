@@ -146,7 +146,7 @@ bootstrap_count = st.one_of(st.integers(1, 40), small_int, any_float, not_a_numb
     returns_like,
     st.one_of(st.floats(0.01, 0.99), scalar),
     block_length_like,
-    st.one_of(st.integers(1, 40), small_int, scalar),
+    bootstrap_count,
     st.integers(0, 2**32),
 )
 def test_sharpe_ratio_confidence_interval(

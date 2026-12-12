@@ -317,8 +317,9 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   series; ≈ 1 on IID data; capped at the paper's `b_max`; default behavior of the existing
   bootstrap functions unchanged.
   (Done; `optimal_block_length` in `stats/bootstrap.py`, floored at 1 — D37, METHODS §15.)
-- [ ] **P6** Fuzz harness: `test_sharpe_ratio_confidence_interval` in `tests/test_fuzz.py`
+- [x] **P6** Fuzz harness: `test_sharpe_ratio_confidence_interval` in `tests/test_fuzz.py`
   draws `n_bootstrap` from `scalar` (integers up to 2**70), so a valid-but-huge count can
   allocate gigabytes (seen with P3's tests, D35 notes). size: S. deps: M6.3. Accept: the
   test uses the `bootstrap_count` strategy like the P2/P3 fuzz tests; invalid counts are
   still exercised.
+  (Done; the test now draws `n_bootstrap` from `bootstrap_count`.)

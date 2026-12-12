@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-12 UTC — P6 Fuzz harness bootstrap counts — done
+- What: `test_sharpe_ratio_confidence_interval` in `tests/test_fuzz.py` draws `n_bootstrap`
+  from `bootstrap_count` (as the P2/P3 fuzz tests) instead of `scalar`, whose valid integers
+  up to 2**70 could allocate gigabytes. No other fuzz test draws a count from `scalar`.
+- Validation: invalid counts still exercised (negatives, 0, 2**63, 2**70, `True`, floats,
+  non-numbers); 3 000 local fuzz examples clean; gate green.
+- Notes: Self-review: test-only change, no tolerance or coverage change; no CHANGELOG line
+  (not user-visible). Proposed is empty again; this session also shipped P4 and P5.
+- Next: groom `Proposed` again (candidates: an opt-in `mean_block_length="auto"` for the
+  bootstrap functions — needs a maintainer decision on defaults; Romano–Wolf step-down
+  adjusted p-values, D35) or apply answers to Q1–Q4 once the maintainer replies.
+
 ## 2026-12-12 UTC — P5 Politis–White automatic block length — done
 - What: `optimal_block_length(returns)` in `stats/bootstrap.py` (flat-top window, automatic
   bandwidth, PPW 2009 `D_SB = 2 ĝ(0)²`, capped at `b_max`, floored at 1); opt-in, existing
