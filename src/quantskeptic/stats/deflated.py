@@ -391,8 +391,8 @@ def effective_number_of_trials(
       Optimal Number of Clusters algorithm, an integer in ``[2, M - 1]``, or 1 when all
       trials are perfectly correlated (see Notes).
 
-    All three give ``M`` for uncorrelated trials and 1 for perfectly correlated ones. They
-    differ in between: for ``b`` blocks of ``s`` perfectly correlated trials (``M = b s``)
+    The three eigenvalue rules give ``M`` for uncorrelated trials and 1 for perfectly
+    correlated ones. They differ in between: for ``b`` blocks of ``s`` perfectly correlated trials (``M = b s``)
     Li & Ji give ``b``, Galwey ``b``, Nyholt ``M - s + 1`` (much larger: Nyholt's rule is
     known to overstate ``M_eff`` for block structures). Li & Ji's ``f`` jumps from ~2 to 1
     at every integer >= 2, so its estimate moves by up to 1 per large eigenvalue with
