@@ -18,6 +18,10 @@ Agent recommendation: ...
 
 ## Open
 
+_(none)_
+
+## Answered
+
 ### Q1 — Harvey–Liu–Zhu simulation for Holm/BHY haircuts (opened 2026-12-03, task M2.2)
 Context: Harvey & Liu (2015) compute Holm/BHY haircuts of a single strategy by simulating the
 other N tests from the Harvey, Liu & Zhu (2016) model (with probability p0 a strategy has
@@ -32,7 +36,7 @@ would need to supply or confirm (I could not extract them reliably from the PDF)
 C) add the paper's independence formula `1 − (1 − p)^N` ("sidak") as a fifth method.
 Agent recommendation: A now, C as a small follow-up if you want the paper's headline
 example reproduced exactly; B only with verified parameters.
-**Answer:** _(maintainer)_
+**Answer:** A now — keep the conservative bound (model-free, never understates the haircut). C (`sidak`, `1 − (1 − p)^N`) is approved as a small follow-up task after the v0.1.0 release. No B without verified HLZ parameters. (maintainer, 2026-12-14)
 
 ### Q2 — Unblock the release checklist without the hypothesis pass? (opened 2026-12-08, task M6.4)
 Context: M6.4 (release checklist) depends on every M6 task, including M6.3 (hypothesis
@@ -47,7 +51,7 @@ Agent recommendation: C — A restores the real quality gate, which matters more
 Update 2026-12-09 (agent): the 2026-12-09 session could install the dev extras
 (`uv sync --all-extras`), so `scripts/check.sh` ran end to end (strict mypy with stubs,
 coverage) and M6.3 is done; M6.4 is unblocked. Remote CI is still unreadable (renamed repo).
-**Answer:** _(maintainer)_
+**Answer:** Closed — moot, M6.3 is done and the full local gate runs. (maintainer, 2026-12-14)
 
 ### Q3 — Rename two Sharpe arguments before v0.1.0? (opened 2026-12-08, task M6.6)
 Context: pre-release audit of the 31 exported names (`__version__` included) (signatures, docstrings, sub-package
@@ -72,7 +76,7 @@ signatures, docstrings and error messages, the CHANGELOG and one keyword-based t
 Options: A) keep the names; B) rename `sr_annual` → `sharpe_ratio` in `haircut_sharpe`;
 C) B and `sharpe` → `sharpe_ratio` in `annualize_sharpe`.
 Agent recommendation: C, before the release (the docstring keeps saying "annualized").
-**Answer:** _(maintainer)_
+**Answer:** C — rename `sr_annual` → `sharpe_ratio` in `haircut_sharpe` and `sharpe` → `sharpe_ratio` in `annualize_sharpe`, before v0.1.0. Fold in any rename that R2026-50.1 finds, under the same rule (papers' vocabulary, consistency across the API). (maintainer, 2026-12-14)
 
 ### Q4 — Release v0.1.0? (opened 2026-12-09, task M6.4)
 Context: `docs/RELEASE.md` is the checklist. Every VISION "done" criterion is met locally
@@ -88,9 +92,7 @@ Options: A) you release now from the checklist (steps 8–9 are yours; I can do 
 let M7 proceed. Meanwhile, sessions continue with M7 (additive only).
 Agent recommendation: B — answer Q3, then let a session apply it, bump to 0.1.0, exclude
 the agent files from the sdist and update the URLs; you then check CI, tag and publish.
-**Answer:** _(maintainer)_
-
-## Answered
+**Answer:** B — first do R2026-50.1 and apply Q3, then a session does checklist steps 3–7 in a `chore(release)` commit: bump to 0.1.0, exclude the agent files (`CLAUDE.md`, `.claude/`, `PROGRESS.md`, `QUESTIONS.md`, `BACKLOG.md`, `DECISIONS.md`, `reviews/`) from the sdist, and replace every `vqlentinn/quantskeptic` URL with `valentinproux/quantskeptic`. The maintainer checks CI, tags and publishes. Until the release is out, pause new `Proposed` features: work only on retro tasks, Q1–Q4 follow-ups and release preparation. (maintainer, 2026-12-14)
 
 ### Q5 — Ledoit–Wolf HAC test: standardized columns (opened 2026-12-09, task M7.3)
 Context: `sharpe_ratio_difference_test(method="hac")` follows Ledoit & Wolf (2008) §3.1
