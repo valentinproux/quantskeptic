@@ -1,6 +1,6 @@
 # quantskeptic
 
-[![CI](https://github.com/vqlentinn/quantskeptic/actions/workflows/ci.yml/badge.svg)](https://github.com/vqlentinn/quantskeptic/actions/workflows/ci.yml)
+[![CI](https://github.com/valentinproux/quantskeptic/actions/workflows/ci.yml/badge.svg)](https://github.com/valentinproux/quantskeptic/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%E2%80%933.13-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Status](https://img.shields.io/badge/status-pre--alpha-orange)
@@ -48,9 +48,9 @@ for the mathematical specification of every method.
 ## Installation
 
 ```bash
-pip install git+https://github.com/vqlentinn/quantskeptic.git
+pip install git+https://github.com/valentinproux/quantskeptic.git
 # optional extras: scikit-learn integration and plotting for experiments
-pip install "quantskeptic[sklearn,plot] @ git+https://github.com/vqlentinn/quantskeptic.git"
+pip install "quantskeptic[sklearn,plot] @ git+https://github.com/valentinproux/quantskeptic.git"
 ```
 
 ## Quickstart

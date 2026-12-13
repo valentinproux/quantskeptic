@@ -70,7 +70,6 @@ Local verification done for this checklist (2026-12-09):
   `QUESTIONS.md`, `reviews/`) next to the sources, tests, docs and experiment results
   (277 kB compressed). The wheel is clean. Excluding them needs a `[tool.hatch.build.targets.sdist]` section — a packaging
   decision left to you (Q4).
-- **Repository name.** Sessions report that the repository moved to
-  `valentinproux/quantskeptic`; `pyproject.toml` (`Repository`, `Changelog` URLs) and the
-  README install commands still use `vqlentinn/quantskeptic`, which works only through
-  GitHub's redirect.
+- **Repository name.** The repository moved to `valentinproux/quantskeptic`;
+  `pyproject.toml` (author email, `Repository` and `Changelog` URLs) and the README badge
+  and install commands use the new name since 2026-12-14.
