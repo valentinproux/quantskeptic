@@ -238,6 +238,33 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M7 — Extensions (only after M6)
 
+- [ ] **R2026-50.1** API consistency audit of the 17 public names added after M6.6 (M7.1–M7.6,
+  P1–P7). size: S. deps: none. M6.6 audited 31 names; `__all__` now has 48. Seen in retro
+  2026-W50: `n_bootstrap` defaults to 2000 in `sharpe_ratio_confidence_interval` but 1000 in
+  `stationary_bootstrap`, `reality_check`, `superior_predictive_ability`, `stepm`; `seed` is
+  keyword-only only in `effective_number_of_trials`; interval level is `confidence` while
+  `stepm` and `minimum_track_record_length` take `alpha`; result fields `statistic` /
+  `statistics` / `zstat`. Accept: the M6.6 checklist applied to every new name; each
+  inconsistency either justified in DECISIONS or listed in a question to the maintainer (with
+  the call sites a rename touches), added to Q3/Q4 since renames are cheapest before v0.1.0.
+- [ ] **R2026-50.2** One shared integer-argument validator. size: S. deps: none. About a dozen
+  copies of `isinstance(x, bool) or not isinstance(x, int | np.integer)` (`stats/bootstrap.py`
+  `_check_count`, `deflated.py`, `sharpe.py` ×2, `multiple_testing.py`, `data/synthetic.py` ×2,
+  `cv/walk_forward.py` ×2, `cv/combinatorial.py`, `cv/purged.py`, `cv/uniqueness.py`,
+  `overfitting/pbo.py`) with different range rules and messages; `data_snooping.py` imports
+  the private `_check_count` and `_check_block_length` from `bootstrap.py`. Accept: a
+  `check_int(value, name, minimum, maximum=intp max)` in `_validation.py` used by all of them;
+  error messages keep "must be an integer"; the input-validation sweep and fuzz tests pass
+  unchanged; no public behavior change except messages.
+- [ ] **R2026-50.3** Runnable example for the M7 / P tools. size: S. deps: none. `examples/`
+  only covers M1–M5; nothing shows the bootstrap interval, the test of equal Sharpe ratios or
+  the data-snooping tests together. Accept: `examples/data_snooping.py` (< 80 lines, no
+  network): N noise strategies plus one with an edge against a benchmark →
+  `reality_check`, `superior_predictive_ability`, `stepm` (with adjusted p-values),
+  `sharpe_ratio_confidence_interval` with `optimal_block_length`, and
+  `sharpe_ratio_difference_test` of the best two; smoke test in `tests/examples/`; README
+  usage section links it.
+
 - [x] **M7.1** Sample uniqueness and sequential bootstrap (AFML ch. 4) for overlapping
   labels. size: M.
   (Done; `cv/uniqueness.py`: `num_concurrent_events`, `average_uniqueness`,

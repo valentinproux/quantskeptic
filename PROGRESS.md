@@ -14,6 +14,20 @@ Template:
 
 ---
 
+## 2026-12-13 UTC — Weekly retro 2026-W50 — done
+- What: audited the 29 commits of the last 7 days (22 tasks); review in
+  `reviews/2026-W50.md`. Fixed: data-snooping tests paired a misaligned pandas benchmark by
+  position (shared `_validation.check_same_index`, regression test); stale "All three" in
+  the `effective_number_of_trials` docstring. Created R2026-50.1–50.3 at the top of M7.
+- Validation: formulas of §14–§18 and P1–P7 checked against METHODS and the papers; edge
+  cases probed by script (T tiny, N = 1, B = 1, misaligned pandas). Full gate green on every
+  pushed commit except `16a2b06` (one E501, masked by piping `check.sh` into `tail`; fixed in
+  `04dec16`).
+- Notes: remote CI still unreadable (repository moved to `valentinproux/quantskeptic`);
+  `git push` works through the redirect. Gate on `check.sh`'s own exit status, never through
+  a pipe.
+- Next: R2026-50.1 (API audit of the 17 new names, feeds Q3).
+
 ## 2026-12-12 UTC — P7 Romano–Wolf step-down adjusted p-values — done
 - What: all milestones and P1–P6 were done, so I groomed `Proposed` (P7). `StepMResult`
   gains `adjusted_pvalues` (Romano & Wolf 2016) from the same resamples as `stepm`;
