@@ -238,7 +238,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
 
 ## M7 — Extensions (only after M6)
 
-- [ ] **R2026-50.1** API consistency audit of the 17 public names added after M6.6 (M7.1–M7.6,
+- [x] **R2026-50.1** API consistency audit of the 17 public names added after M6.6 (M7.1–M7.6,
   P1–P7). size: S. deps: none. M6.6 audited 31 names; `__all__` now has 48. Seen in retro
   2026-W50: `n_bootstrap` defaults to 2000 in `sharpe_ratio_confidence_interval` but 1000 in
   `stationary_bootstrap`, `reality_check`, `superior_predictive_ability`, `stepm`; `seed` is
@@ -247,6 +247,15 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   `statistics` / `zstat`. Accept: the M6.6 checklist applied to every new name; each
   inconsistency either justified in DECISIONS or listed in a question to the maintainer (with
   the call sites a rename touches), added to Q3/Q4 since renames are cheapest before v0.1.0.
+  (Done; one rename, `n_obs` → `n_observations` in the five generators, folded into Q3;
+  the other differences justified; `tests/test_api.py` now discovers modules and covers
+  `stats.data_snooping` — D39.)
+- [ ] **M7.7** Apply the Q3 renames before v0.1.0. size: S. deps: R2026-50.1. Q3 answer C
+  plus D39: `annualize_sharpe(sharpe)` and `haircut_sharpe(sr_annual)` → `sharpe_ratio`;
+  `n_obs` → `n_observations` in `gaussian_returns`, `student_t_returns`, `skewed_returns`,
+  `ar1_returns`, `noise_strategies`. Accept: signatures, docstrings, error messages, keyword
+  call sites (src, tests, examples, experiments, README, docs) updated; a test asserts the
+  new keyword names; CHANGELOG `Changed` entry; no behavior change otherwise.
 - [ ] **R2026-50.2** One shared integer-argument validator. size: S. deps: none. About a dozen
   copies of `isinstance(x, bool) or not isinstance(x, int | np.integer)` (`stats/bootstrap.py`
   `_check_count`, `deflated.py`, `sharpe.py` ×2, `multiple_testing.py`, `data/synthetic.py` ×2,
@@ -298,6 +307,20 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   the M7.4 tests; decision on cost (ONC is O(M^2) per k-means run).
   (Done; `method="onc"` and keyword `seed` in `effective_number_of_trials`, private
   `stats/_clustering.py`; ~2.5 s for M = 100, ~11 s for M = 200 — D32, METHODS §17.)
+
+- [ ] **M7.8** Release preparation for v0.1.0 (Q4 answer B, `docs/RELEASE.md` steps 3–7) in
+  one `chore(release)` commit. size: S. deps: M7.7, R2026-50.2, R2026-50.3. Accept: version
+  0.1.0 in `pyproject.toml` and `__init__.py`; CHANGELOG `[Unreleased]` → `[0.1.0]`; sdist
+  excludes `CLAUDE.md`, `.claude/`, `PROGRESS.md`, `QUESTIONS.md`, `BACKLOG.md`,
+  `DECISIONS.md`, `reviews/` (checked by building it); no `vqlentinn/quantskeptic` URL left;
+  no tag, no publish (the maintainer does both).
+
+## M8 — After v0.1.0
+
+- [?] **M8.1** `method="sidak"` (`1 − (1 − p)^N`, Harvey & Liu 2015 independence case) for
+  `haircut_sharpe` / `adjust_pvalues`. size: S. deps: M7.8. Approved by the maintainer (Q1
+  answer) as a follow-up **after the v0.1.0 release**: start only once the tag exists.
+  Accept: reproduces the paper's independence example; monotone in N; CHANGELOG `Added`.
 
 ---
 

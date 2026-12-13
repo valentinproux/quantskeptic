@@ -14,6 +14,19 @@ Template:
 
 ---
 
+## 2026-12-14 UTC — R2026-50.1 API audit of the 17 post-M6.6 names — done
+- What: M6.6 checklist on the 17 names of M7.1–M7.6 and P1–P7 (D39). One rename found,
+  folded into Q3 under its answer: `n_obs` → `n_observations` in the five generators. Other
+  differences (`n_bootstrap` 2000 vs 1000, `confidence` vs `alpha`, `statistic(s)`/`zstat`,
+  keyword-only `seed`) justified. `tests/test_api.py` discovered no `stats.data_snooping`
+  (hand-written module list): modules are now found with `pkgutil`, guarded by a count.
+  New tasks: M7.7 (apply Q3), M7.8 (release prep, Q4), M8.1 (`sidak`, Q1, after release).
+- Validation: signatures and docstrings dumped for all 48 names; `test_api` 102 → 105 cases.
+- Notes: remote CI readable again under `valentinproux/quantskeptic`, last 3 runs green.
+  Self-review: removed a garbled clause in D39; checked the discovered list (13 modules)
+  is a superset of the old hand-written one (12).
+- Next: M7.7.
+
 ## 2026-12-14 UTC — Repair remote CI on Python 3.11 — done
 - What: CI installs the latest dependencies with pip (no lock file); on Python 3.11 that is
   numpy 2.4, whose stubs gave 2 strict-mypy errors (`cv/uniqueness.py`, `stats/deflated.py`).

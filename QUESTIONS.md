@@ -77,6 +77,8 @@ Options: A) keep the names; B) rename `sr_annual` → `sharpe_ratio` in `haircut
 C) B and `sharpe` → `sharpe_ratio` in `annualize_sharpe`.
 Agent recommendation: C, before the release (the docstring keeps saying "annualized").
 **Answer:** C — rename `sr_annual` → `sharpe_ratio` in `haircut_sharpe` and `sharpe` → `sharpe_ratio` in `annualize_sharpe`, before v0.1.0. Fold in any rename that R2026-50.1 finds, under the same rule (papers' vocabulary, consistency across the API). (maintainer, 2026-12-14)
+Update 2026-12-14 (agent, R2026-50.1): one more rename folded in under this answer —
+`n_obs` → `n_observations` in the five data generators (D39); applied by M7.7.
 
 ### Q4 — Release v0.1.0? (opened 2026-12-09, task M6.4)
 Context: `docs/RELEASE.md` is the checklist. Every VISION "done" criterion is met locally

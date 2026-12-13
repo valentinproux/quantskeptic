@@ -781,3 +781,42 @@ convention, documented here.
 Alternatives considered: `(#{…} + 1)/(B + 1)` p-values (never 0, but then
 `rejected ≠ p ≤ α` and the best strategy's p-value would differ from `reality_check`);
 a standalone function recomputing the bootstrap.
+
+### D39 — API audit of the 17 names added after M6.6 (2026-12-14, agent, R2026-50.1)
+Decision: M6.6 checklist (argument names and units, docstring sections, sub-package
+re-exports) applied to `num_concurrent_events`, `average_uniqueness`, `sequential_bootstrap`,
+`stationary_bootstrap`, `sharpe_ratio_confidence_interval`, `SharpeConfidenceInterval`,
+`sharpe_ratio_difference_test`, `SharpeDifferenceResult`, `effective_number_of_trials`,
+`reality_check`, `RealityCheckResult`, `superior_predictive_ability`, `SPAResult`, `stepm`,
+`StepMResult`, `minimum_backtest_length`, `optimal_block_length`. All have Parameters,
+Returns, References and Examples (or Attributes), state their units (per-period Sharpe
+ratios; `minimum_backtest_length` annualized, in years) and are re-exported identically.
+(1) **One rename, folded into Q3 under its answer:** the generators `gaussian_returns`,
+`student_t_returns`, `skewed_returns`, `ar1_returns`, `noise_strategies` take `n_obs`, while
+`stationary_bootstrap(n_observations)`, `SharpeDifferenceResult.n_observations` and every
+docstring shape (`(n_observations, n_strategies)`, ARCHITECTURE) spell it out. Rename the
+five `n_obs` → `n_observations` (no abbreviations elsewhere: `n_bootstrap`, `n_strategies`,
+`n_trials`). Call sites: `data/synthetic.py`, `tests/data/test_synthetic.py`, the examples,
+experiments and tests that pass `n_obs=` (positional callers are unaffected).
+(2) Kept, with reasons: `n_bootstrap` default 2000 for the percentile interval (its bounds
+are 2.5 % tail quantiles of the resamples, which need more draws than a p-value; D28) and
+1000 for `stationary_bootstrap` and the tests; `confidence` (level of an interval) vs `alpha`
+(level of a test: `stepm`, `minimum_track_record_length`), the usual split; result fields
+`statistic` (one scalar, RC/SPA), `statistics` (one per hypothesis, StepM) and `zstat`
+(named after its distribution, as `tstat` in `HaircutSharpeResult`); `seed` keyword-only in
+`effective_number_of_trials` (added to an existing signature and used by one method only,
+D32; making every other `seed` keyword-only to match would break positional callers for
+no gain); `returns` as a `(T, N)` matrix in
+the data-snooping tests (competing strategies, as White's "performance"; `trial_returns`
+is reserved for trials of one selection process feeding DSR); `SharpeConfidenceInterval`
+without a `Result` suffix (it is the interval); `num_concurrent_events` (AFML's
+`numCoEvents`); `sequential_bootstrap(n_samples)` (draws per sample, AFML's `sLength`, not a
+number of resamples).
+(3) **Test gap fixed:** `tests/test_api.py` listed modules by hand and missed
+`stats.data_snooping`, so its exports were never checked for identity across the module,
+sub-package and top level. Modules are now discovered with `pkgutil`, with a guard on the
+count.
+Why: renames are cheapest before v0.1.0 (Q3/Q4); everything else is either consistent or a
+deliberate distinction.
+Alternatives considered: renaming the two new names to `n_obs` (keeps the abbreviation that
+the docstrings and ARCHITECTURE never use); a `Result` suffix on `SharpeConfidenceInterval`.

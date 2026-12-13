@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import importlib.metadata
 import inspect
+import pkgutil
 import re
 from types import ModuleType
 
@@ -19,20 +20,29 @@ SUBPACKAGES = [
     "quantskeptic.cv",
     "quantskeptic.overfitting",
 ]
-MODULES = [
-    "quantskeptic.stats.sharpe",
-    "quantskeptic.stats.deflated",
-    "quantskeptic.stats.multiple_testing",
-    "quantskeptic.stats.bootstrap",
-    "quantskeptic.stats.sharpe_difference",
-    "quantskeptic.data.synthetic",
-    "quantskeptic.cv.combinatorial",
-    "quantskeptic.cv.purged",
-    "quantskeptic.cv.walk_forward",
-    "quantskeptic.cv.uniqueness",
-    "quantskeptic.overfitting.pbo",
-    "quantskeptic.backtest.vectorized",
-]
+
+
+def _discover_public_modules() -> list[str]:
+    # Every non-private module of every sub-package, found by walking the package, so a new
+    # module cannot be left out of the export checks (`stats.data_snooping` was, R2026-50.1).
+    found = []
+    for package_name in SUBPACKAGES:
+        package = importlib.import_module(package_name)
+        for info in pkgutil.iter_modules(package.__path__):
+            if not info.name.startswith("_"):
+                found.append(f"{package_name}.{info.name}")
+    return sorted(found)
+
+
+MODULES = _discover_public_modules()
+
+
+def test_module_discovery_finds_every_public_module() -> None:
+    # Guards the discovery itself: an empty or partial walk would make the checks vacuous.
+    assert len(MODULES) == 13
+    assert "quantskeptic.stats.data_snooping" in MODULES
+    assert "quantskeptic.cv.uniqueness" in MODULES
+    assert not [m for m in MODULES if m.rsplit(".", 1)[1].startswith("_")]
 
 
 def _public_names(module: ModuleType) -> list[str]:
