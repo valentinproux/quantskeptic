@@ -392,14 +392,14 @@ def effective_number_of_trials(
       trials are perfectly correlated (see Notes).
 
     The three eigenvalue rules give ``M`` for uncorrelated trials and 1 for perfectly
-    correlated ones. They differ in between: for ``b`` blocks of ``s`` perfectly correlated trials (``M = b s``)
-    Li & Ji give ``b``, Galwey ``b``, Nyholt ``M - s + 1`` (much larger: Nyholt's rule is
-    known to overstate ``M_eff`` for block structures). Li & Ji's ``f`` jumps from ~2 to 1
-    at every integer >= 2, so its estimate moves by up to 1 per large eigenvalue with
-    sampling noise (up to 17 % across samples of one factor model, against < 1 % for
-    Galwey); Galwey's rule is continuous, hence the default (D30). The result is not rounded:
-    :func:`deflated_sharpe_ratio` takes an integer, and rounding up (``math.ceil``) keeps
-    the deflation conservative.
+    correlated ones. They differ in between: for ``b`` blocks of ``s`` perfectly
+    correlated trials (``M = b s``) Li & Ji give ``b``, Galwey ``b``, Nyholt ``M - s + 1``
+    (much larger: Nyholt's rule is known to overstate ``M_eff`` for block structures).
+    Li & Ji's ``f`` jumps from ~2 to 1 at every integer >= 2, so its estimate moves by up
+    to 1 per large eigenvalue with sampling noise (up to 17 % across samples of one factor
+    model, against < 1 % for Galwey); Galwey's rule is continuous, hence the default (D30).
+    The result is not rounded: :func:`deflated_sharpe_ratio` takes an integer, and rounding
+    up (``math.ceil``) keeps the deflation conservative.
 
     Parameters
     ----------
