@@ -96,8 +96,9 @@ PROGRESS entry ("Self-review: ...").
   `test(cv): ...`, `fix(...)`, `docs: ...`, `chore: ...`.
 - **No AI attribution in commits**: no `Co-Authored-By` trailer, no session links, no
   mention of Claude or AI in commit messages. Commits are authored by the maintainer's
-  identity (`git config user.name "vqlentinn"`,
-  `git config user.email "vqlentinn@users.noreply.github.com"` — set them if missing).
+  identity (`git config user.name "valentinproux"`,
+  `git config user.email "156466255+valentinproux@users.noreply.github.com"` — set them if
+  missing; this is the only address linked to the maintainer's GitHub account).
 - Prefer one commit per task (code + tests + docs). Two or three are fine if they each
   pass the gate.
 - `git push origin main`. If rejected: `git pull --rebase origin main`, re-run
