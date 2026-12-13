@@ -148,6 +148,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   PSR check; README AR(1) PSR size 8–10 %.
 
 ### Fixed
+- `reality_check`, `superior_predictive_ability` and `stepm` refuse a pandas `benchmark`
+  whose index differs from that of pandas `returns`, as `sharpe_ratio_difference_test`
+  already did; it used to be paired with the returns by position, silently.
 - `stepm` compared the number of bootstrap exceedances with the rounded product `alpha * B`
   (e.g. `0.29 * 100 = 28.999…`); it now compares the share with `alpha`, so it rejects
   exactly when the bootstrap p-value is at most `alpha`, as documented.

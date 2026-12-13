@@ -26,6 +26,7 @@ __all__ = [
     "check_bool",
     "check_finite_float",
     "check_n_combinations",
+    "check_same_index",
     "check_seed",
 ]
 
@@ -220,3 +221,34 @@ def check_n_combinations(n: int, k: int, what: str, remedy: str) -> int:
             f"{MAX_COMBINATIONS:,} (memory and run time grow with this count); {remedy}."
         )
     return count
+
+
+def check_same_index(a: object, b: object, name_a: str, name_b: str) -> None:
+    """Refuse two pandas inputs whose indexes differ: they would be paired by position.
+
+    Functions that combine two series period by period (a strategy and a benchmark, two
+    strategies) work on positions. Two pandas objects with different indexes are almost
+    always misaligned, so the pairing would be silently wrong. Non-pandas inputs and a
+    single pandas input pass (they carry no index to compare).
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> check_same_index(pd.Series([1.0, 2.0]), [3.0, 4.0], "a", "b")
+    >>> check_same_index(pd.Series([1.0], index=[0]), pd.Series([2.0], index=[1]), "a", "b")
+    Traceback (most recent call last):
+    ...
+    ValueError: a and b have different indexes; align them first (e.g. with Series.align).
+
+    """
+    index_a = getattr(a, "index", None)
+    index_b = getattr(b, "index", None)
+    if (
+        isinstance(index_a, pd.Index)
+        and isinstance(index_b, pd.Index)
+        and not index_a.equals(index_b)
+    ):
+        raise ValueError(
+            f"{name_a} and {name_b} have different indexes; align them first "
+            "(e.g. with Series.align)."
+        )

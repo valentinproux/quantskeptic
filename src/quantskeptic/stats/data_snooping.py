@@ -25,6 +25,7 @@ from quantskeptic._validation import (
     as_returns_matrix,
     check_bool,
     check_finite_float,
+    check_same_index,
     check_seed,
 )
 from quantskeptic.stats.bootstrap import (
@@ -166,6 +167,7 @@ def _differentials(
     if benchmark is None:
         d = r
     else:
+        check_same_index(returns, benchmark, "returns", "benchmark")
         b = as_returns_array(benchmark, min_obs=min_obs)
         if b.shape[0] != r.shape[0]:
             raise ValueError(
@@ -275,8 +277,9 @@ def reality_check(
     returns : array-like of shape (n_observations, n_strategies)
         Per-period returns of the ``N`` strategies searched over (at least 2 rows).
     benchmark : array-like of shape (n_observations,), optional
-        Per-period returns of the benchmark. If omitted, the benchmark is 0 and
-        ``returns`` must already be excess returns.
+        Per-period returns of the benchmark over the same periods. If omitted, the
+        benchmark is 0 and ``returns`` must already be excess returns. A pandas benchmark
+        and pandas ``returns`` must have equal indexes (they are paired by position).
     mean_block_length : float, optional
         Expected block length of the stationary bootstrap (``>= 1``), default ``T ** (1/3)``
         as in :func:`sharpe_ratio_confidence_interval`; ``1`` is the IID bootstrap.
@@ -294,8 +297,9 @@ def reality_check(
     Raises
     ------
     ValueError
-        On invalid inputs, if the benchmark length differs from ``T``, if the differential
-        of a strategy is constant (e.g. it is the benchmark), or if the values overflow.
+        On invalid inputs, if the benchmark length or pandas index differs from that of
+        ``returns``, if the differential of a strategy is constant (e.g. it is the
+        benchmark), or if the values overflow.
 
     References
     ----------
@@ -373,8 +377,9 @@ def superior_predictive_ability(
         Per-period returns of the ``N`` strategies searched over (at least 3 rows, so that
         ``log log T > 0``).
     benchmark : array-like of shape (n_observations,), optional
-        Per-period returns of the benchmark. If omitted, the benchmark is 0 and
-        ``returns`` must already be excess returns.
+        Per-period returns of the benchmark over the same periods. If omitted, the
+        benchmark is 0 and ``returns`` must already be excess returns. A pandas benchmark
+        and pandas ``returns`` must have equal indexes (they are paired by position).
     mean_block_length : float, optional
         Expected block length of the stationary bootstrap (``>= 1``), default ``T ** (1/3)``;
         ``1`` is the IID bootstrap.
@@ -392,9 +397,10 @@ def superior_predictive_ability(
     Raises
     ------
     ValueError
-        On invalid inputs, if the benchmark length differs from ``T``, if the differential
-        of a strategy is constant, or if a bootstrap variance ``omega_k^2`` vanishes (a
-        block length so long that every resample is a rotation of the sample).
+        On invalid inputs, if the benchmark length or pandas index differs from that of
+        ``returns``, if the differential of a strategy is constant, or if a bootstrap
+        variance ``omega_k^2`` vanishes (a block length so long that every resample is a
+        rotation of the sample).
 
     References
     ----------
@@ -540,8 +546,9 @@ def stepm(
     returns : array-like of shape (n_observations, n_strategies)
         Per-period returns of the ``N`` strategies (at least 2 rows).
     benchmark : array-like of shape (n_observations,), optional
-        Per-period returns of the benchmark. If omitted, the benchmark is 0 and
-        ``returns`` must already be excess returns.
+        Per-period returns of the benchmark over the same periods. If omitted, the
+        benchmark is 0 and ``returns`` must already be excess returns. A pandas benchmark
+        and pandas ``returns`` must have equal indexes (they are paired by position).
     alpha : float, default 0.05
         Familywise error rate, in ``(0, 1)``.
     studentize : bool, default True
@@ -563,8 +570,9 @@ def stepm(
     Raises
     ------
     ValueError
-        On invalid inputs or parameters, if the benchmark length differs from ``T``, if the
-        differential of a strategy is constant, if a bootstrap variance vanishes (block
+        On invalid inputs or parameters, if the benchmark length or pandas
+        index differs from that of ``returns``, if the differential of a strategy is
+        constant, if a bootstrap variance vanishes (block
         too long, studentized version), or if the unstudentized statistics overflow.
 
     References

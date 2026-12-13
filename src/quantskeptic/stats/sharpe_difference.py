@@ -16,10 +16,9 @@ from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
-import pandas as pd
 from scipy import stats
 
-from quantskeptic._validation import ReturnsLike, as_returns_array
+from quantskeptic._validation import ReturnsLike, as_returns_array, check_same_index
 from quantskeptic.stats._hac import _hac_long_run_covariance, _normalize_scale
 from quantskeptic.stats.sharpe import sharpe_ratio
 
@@ -156,7 +155,7 @@ def sharpe_ratio_difference_test(
     """
     if method not in _METHODS:
         raise ValueError(f"method must be one of {_METHODS}, got {method!r}.")
-    _check_same_index(returns_a, returns_b)
+    check_same_index(returns_a, returns_b, "returns_a", "returns_b")
     min_obs = _MIN_OBS[method]
     a = as_returns_array(returns_a, min_obs=min_obs)
     b = as_returns_array(returns_b, min_obs=min_obs)
@@ -203,21 +202,6 @@ def sharpe_ratio_difference_test(
         bandwidth=bandwidth,
         n_observations=n_obs,
     )
-
-
-def _check_same_index(a: object, b: object) -> None:
-    """Refuse pandas inputs whose indexes differ: they would be paired by position silently."""
-    index_a = getattr(a, "index", None)
-    index_b = getattr(b, "index", None)
-    if (
-        isinstance(index_a, pd.Index)
-        and isinstance(index_b, pd.Index)
-        and not index_a.equals(index_b)
-    ):
-        raise ValueError(
-            "returns_a and returns_b have different indexes; align them first "
-            "(e.g. with Series.align)."
-        )
 
 
 def _ledoit_wolf_variance(

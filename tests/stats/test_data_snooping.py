@@ -637,3 +637,20 @@ def test_stepm_adjusted_pvalues_ties_negatives_and_units() -> None:
         np.testing.assert_array_equal(scaled.adjusted_pvalues, base.adjusted_pvalues)
         assert base.adjusted_pvalues.shape == (6,)
         assert base.adjusted_pvalues.dtype == np.float64
+
+
+def test_pandas_benchmark_with_another_index_is_refused() -> None:
+    # Pairing by position would compare each strategy with the benchmark of another period.
+    rng = np.random.default_rng(29)
+    returns = pd.DataFrame(rng.normal(0.0, 0.01, (40, 3)), index=pd.RangeIndex(40))
+    benchmark = pd.Series(rng.normal(0.0, 0.01, 40), index=pd.RangeIndex(40))
+    for test in (reality_check, superior_predictive_ability, qs.stepm):
+        with pytest.raises(ValueError, match="different indexes"):
+            test(returns, benchmark.iloc[::-1], seed=0)
+        with pytest.raises(ValueError, match="different indexes"):
+            test(returns, benchmark.set_axis(range(1, 41)), seed=0)
+        # Equal indexes, or a plain array on either side, are still paired by position.
+        aligned = test(returns, benchmark, n_bootstrap=50, seed=0)
+        positional = test(returns.to_numpy(), benchmark, n_bootstrap=50, seed=0)
+        field = "statistics" if test is qs.stepm else "statistic"
+        assert np.array_equal(getattr(aligned, field), getattr(positional, field))
