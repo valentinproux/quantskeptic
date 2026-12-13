@@ -279,7 +279,7 @@ class HaircutSharpeResult:
 
 
 def haircut_sharpe(
-    sr_annual: float,
+    sharpe_ratio: float,
     years: float,
     n_tests: int,
     method: AdjustMethod,
@@ -313,7 +313,7 @@ def haircut_sharpe(
 
     Parameters
     ----------
-    sr_annual : float
+    sharpe_ratio : float
         Observed annualized Sharpe ratio (``> 0``: the haircut is only defined for a
         positive Sharpe ratio).
     years : float
@@ -353,9 +353,11 @@ def haircut_sharpe(
     (0.000796, 0.3148, 0.5803)
 
     """
-    sr = check_finite_float(sr_annual, "sr_annual")
+    sr = check_finite_float(sharpe_ratio, "sharpe_ratio")
     if sr <= 0.0:
-        raise ValueError(f"sr_annual must be positive to define a haircut, got {sr_annual!r}.")
+        raise ValueError(
+            f"sharpe_ratio must be positive to define a haircut, got {sharpe_ratio!r}."
+        )
     n_years = check_finite_float(years, "years")
     if n_years <= 0.0:
         raise ValueError(f"years must be positive, got {years!r}.")
@@ -374,7 +376,7 @@ def haircut_sharpe(
         # t-statistic would be returned as inf (D25: overflow raises).
         raise ValueError(
             f"t-statistic {t:.3g} is too large: even its log p-value underflows; "
-            "check sr_annual and years."
+            "check sharpe_ratio and years."
         )
     if other_pvalues is None:
         # Upper bound over the unknown p-values of the other tests (all set to 1).

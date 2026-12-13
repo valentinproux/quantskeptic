@@ -14,6 +14,19 @@ Template:
 
 ---
 
+## 2026-12-14 UTC — M7.7 Apply the Q3 renames — done
+- What: `annualize_sharpe(sharpe)` and `haircut_sharpe(sr_annual)` → `sharpe_ratio`;
+  `n_obs` → `n_observations` in the five generators (D39). Signatures, docstrings, error
+  messages, the keyword test tables, the DSR example and CHANGELOG (`Changed`, and the two
+  `Added`/`Fixed` lines that quoted the old names) updated.
+- Validation: new `test_argument_names_follow_the_api_vocabulary` (7 cases); all keyword
+  validation tables pass with the new names; gate green, 1653 tests, coverage 100 %.
+- Notes: Self-review: renamed the private `_check_n_obs_and_vol` too and wrapped a docstring
+  line; checked `sharpe_ratio` as a parameter in `stats/sharpe.py` shadows the module's
+  function only inside `annualize_sharpe`, which does not call it. Experiment configs keep
+  their own `n_obs` fields (not public API).
+- Next: R2026-50.2.
+
 ## 2026-12-14 UTC — R2026-50.1 API audit of the 17 post-M6.6 names — done
 - What: M6.6 checklist on the 17 names of M7.1–M7.6 and P1–P7 (D39). One rename found,
   folded into Q3 under its answer: `n_obs` → `n_observations` in the five generators. Other

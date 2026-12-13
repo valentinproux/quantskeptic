@@ -136,7 +136,7 @@ def test_annualize_sharpe_rejects_non_positive_periods(periods: float) -> None:
 
 @pytest.mark.parametrize(
     ("sharpe", "periods", "match"),
-    [(math.nan, 252, "sharpe"), (0.1, math.inf, "periods_per_year"), (True, 252, "bool")],
+    [(math.nan, 252, "sharpe_ratio"), (0.1, math.inf, "periods_per_year"), (True, 252, "bool")],
 )
 def test_annualize_sharpe_rejects_non_finite_inputs(
     sharpe: float, periods: float, match: str

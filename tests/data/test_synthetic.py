@@ -34,11 +34,12 @@ def test_gaussian_returns_is_reproducible() -> None:
 
 
 @pytest.mark.parametrize(
-    ("n_obs", "vol"), [(0, 0.01), (10, -0.01), (10, float("nan")), (2.5, 0.01), (True, 0.01)]
+    ("n_observations", "vol"),
+    [(0, 0.01), (10, -0.01), (10, float("nan")), (2.5, 0.01), (True, 0.01)],
 )
-def test_gaussian_returns_rejects_invalid(n_obs: int, vol: float) -> None:
+def test_gaussian_returns_rejects_invalid(n_observations: int, vol: float) -> None:
     with pytest.raises(ValueError, match="must be"):
-        gaussian_returns(n_obs, vol=vol)
+        gaussian_returns(n_observations, vol=vol)
 
 
 def test_noise_strategies_shape_and_independence() -> None:
@@ -50,7 +51,7 @@ def test_noise_strategies_shape_and_independence() -> None:
 
 
 @pytest.mark.parametrize(
-    ("n_obs", "n_strategies", "vol"),
+    ("n_observations", "n_strategies", "vol"),
     [
         (0, 3, 0.01),
         (10, 0, 0.01),
@@ -60,9 +61,11 @@ def test_noise_strategies_shape_and_independence() -> None:
         (10.0, 3, 0.01),
     ],
 )
-def test_noise_strategies_rejects_invalid(n_obs: int, n_strategies: int, vol: float) -> None:
+def test_noise_strategies_rejects_invalid(
+    n_observations: int, n_strategies: int, vol: float
+) -> None:
     with pytest.raises(ValueError, match="must be"):
-        noise_strategies(n_obs, n_strategies, vol=vol)
+        noise_strategies(n_observations, n_strategies, vol=vol)
 
 
 # ---------------------------------------------------------------- validation helpers
@@ -124,11 +127,12 @@ def test_student_t_returns_is_reproducible_and_scales() -> None:
 
 
 @pytest.mark.parametrize(
-    ("n_obs", "df", "vol"), [(0, 5.0, 0.01), (10, 2.0, 0.01), (10, 1.5, 0.01), (10, 5.0, -1.0)]
+    ("n_observations", "df", "vol"),
+    [(0, 5.0, 0.01), (10, 2.0, 0.01), (10, 1.5, 0.01), (10, 5.0, -1.0)],
 )
-def test_student_t_returns_rejects_invalid(n_obs: int, df: float, vol: float) -> None:
+def test_student_t_returns_rejects_invalid(n_observations: int, df: float, vol: float) -> None:
     with pytest.raises(ValueError, match="must be"):
-        student_t_returns(n_obs, df=df, vol=vol)
+        student_t_returns(n_observations, df=df, vol=vol)
 
 
 # ---------------------------------------------------------------- ar1_returns
@@ -180,12 +184,12 @@ def test_ar1_returns_single_observation_and_reproducibility() -> None:
 
 
 @pytest.mark.parametrize(
-    ("n_obs", "rho", "vol"),
+    ("n_observations", "rho", "vol"),
     [(0, 0.1, 0.01), (10, 1.0, 0.01), (10, -1.0, 0.01), (10, float("nan"), 0.01), (10, 0.1, -1)],
 )
-def test_ar1_returns_rejects_invalid(n_obs: int, rho: float, vol: float) -> None:
+def test_ar1_returns_rejects_invalid(n_observations: int, rho: float, vol: float) -> None:
     with pytest.raises(ValueError, match="must be"):
-        ar1_returns(n_obs, rho=rho, vol=vol)
+        ar1_returns(n_observations, rho=rho, vol=vol)
 
 
 # ---------------------------------------------------------------- skewed_returns
@@ -253,13 +257,13 @@ def test_skewed_returns_reproducible_and_constant_when_vol_zero() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"n_obs": 0, "skew": 0.5}, "n_obs"),
-        ({"n_obs": 10, "skew": 0.5, "vol": -0.1}, "vol"),
-        ({"n_obs": 10, "skew": 0.5, "jump_prob": 0.0}, "jump_prob"),
-        ({"n_obs": 10, "skew": 0.5, "jump_prob": 0.5}, "jump_prob"),
-        ({"n_obs": 10, "skew": 4.2}, "skew"),
-        ({"n_obs": 10, "skew": float("nan")}, "skew"),
-        ({"n_obs": 2.5, "skew": 0.5}, "n_obs"),
+        ({"n_observations": 0, "skew": 0.5}, "n_observations"),
+        ({"n_observations": 10, "skew": 0.5, "vol": -0.1}, "vol"),
+        ({"n_observations": 10, "skew": 0.5, "jump_prob": 0.0}, "jump_prob"),
+        ({"n_observations": 10, "skew": 0.5, "jump_prob": 0.5}, "jump_prob"),
+        ({"n_observations": 10, "skew": 4.2}, "skew"),
+        ({"n_observations": 10, "skew": float("nan")}, "skew"),
+        ({"n_observations": 2.5, "skew": 0.5}, "n_observations"),
     ],
 )
 def test_skewed_returns_rejects_invalid(kwargs: dict[str, Any], match: str) -> None:
@@ -373,7 +377,7 @@ def test_random_signal_strategies_accepts_all_pairs_and_list_input() -> None:
         ({"asset_returns": [0.01, -1.0] * 5}, "> -1"),
         ({"min_window": 0}, "1 <= min_window"),
         ({"min_window": 5, "max_window": 5}, "min_window < max_window"),
-        ({"max_window": 11}, "max_window <= n_obs"),
+        ({"max_window": 11}, "max_window <= n_observations"),
         ({"min_window": 2.0}, "min_window must be an integer"),
         ({"max_window": True}, "max_window must be an integer"),
         # Windows 2..9: C(8, 2) = 28 pairs.

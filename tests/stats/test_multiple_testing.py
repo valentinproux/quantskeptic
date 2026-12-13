@@ -451,12 +451,12 @@ def test_tstat_to_pvalue_known_values_and_symmetry() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"sr_annual": 0.0}, "positive"),
-        ({"sr_annual": -0.5}, "positive"),
-        ({"sr_annual": float("nan")}, "finite"),
-        ({"sr_annual": float("inf")}, "finite"),
-        ({"sr_annual": True}, "bool"),
-        ({"sr_annual": "1.0x"}, "real number"),
+        ({"sharpe_ratio": 0.0}, "positive"),
+        ({"sharpe_ratio": -0.5}, "positive"),
+        ({"sharpe_ratio": float("nan")}, "finite"),
+        ({"sharpe_ratio": float("inf")}, "finite"),
+        ({"sharpe_ratio": True}, "bool"),
+        ({"sharpe_ratio": "1.0x"}, "real number"),
         ({"years": 0.0}, "years must be positive"),
         ({"years": -1.0}, "years must be positive"),
         ({"years": float("nan")}, "finite"),
@@ -471,7 +471,7 @@ def test_tstat_to_pvalue_known_values_and_symmetry() -> None:
     ],
 )
 def test_haircut_sharpe_invalid_inputs(kwargs: dict[str, Any], match: str) -> None:
-    args: dict[str, Any] = {"sr_annual": 1.0, "years": 10.0, "n_tests": 4, "method": "holm"}
+    args: dict[str, Any] = {"sharpe_ratio": 1.0, "years": 10.0, "n_tests": 4, "method": "holm"}
     args.update(kwargs)
     with pytest.raises(ValueError, match=match):
         haircut_sharpe(**args)

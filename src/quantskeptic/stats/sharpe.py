@@ -110,7 +110,7 @@ def _is_zero_volatility(std: float, r: npt.NDArray[np.float64]) -> bool:
     return std <= _ZERO_VOLATILITY_RTOL * float(np.max(np.abs(r)))
 
 
-def annualize_sharpe(sharpe: float, periods_per_year: float) -> float:
+def annualize_sharpe(sharpe_ratio: float, periods_per_year: float) -> float:
     """Annualize a per-period Sharpe ratio under the IID assumption.
 
     ``SR_annual = SR * sqrt(periods_per_year)``. Ignores serial correlation; see
@@ -118,7 +118,7 @@ def annualize_sharpe(sharpe: float, periods_per_year: float) -> float:
 
     Parameters
     ----------
-    sharpe : float
+    sharpe_ratio : float
         Per-period Sharpe ratio.
     periods_per_year : float
         Number of return periods per year (252 for daily, 52 weekly, 12 monthly).
@@ -138,13 +138,15 @@ def annualize_sharpe(sharpe: float, periods_per_year: float) -> float:
     True
 
     """
-    sr = check_finite_float(sharpe, "sharpe")
+    sr = check_finite_float(sharpe_ratio, "sharpe_ratio")
     q = check_finite_float(periods_per_year, "periods_per_year")
     if not q > 0:
         raise ValueError(f"periods_per_year must be positive, got {periods_per_year}.")
     annual = sr * math.sqrt(q)
     if not math.isfinite(annual):
-        raise ValueError(f"the annualized Sharpe ratio overflows float64 (sharpe={sharpe!r}).")
+        raise ValueError(
+            f"the annualized Sharpe ratio overflows float64 (sharpe_ratio={sharpe_ratio!r})."
+        )
     return annual
 
 

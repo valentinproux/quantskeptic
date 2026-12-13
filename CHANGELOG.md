@@ -25,7 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `N`, `V`).
 - `adjust_pvalues(pvalues, method)`: Bonferroni, Holm, Benjamini–Hochberg and
   Benjamini–Hochberg–Yekutieli adjusted p-values.
-- `haircut_sharpe(sr_annual, years, n_tests, method, other_pvalues=None)` →
+- `haircut_sharpe(sharpe_ratio, years, n_tests, method, other_pvalues=None)` →
   `HaircutSharpeResult`: Harvey & Liu (2015) multiple-testing haircut of an annualized
   Sharpe ratio (conservative bound when the other tests' p-values are unknown);
   helpers `sharpe_to_tstat` and `tstat_to_pvalue`.
@@ -124,6 +124,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   the benchmark (`rejected == adjusted_pvalues <= alpha` for every `alpha`).
 
 ### Changed
+- Argument names aligned before v0.1.0 (keyword callers must update; positional calls are
+  unchanged): `annualize_sharpe(sharpe=…)` and `haircut_sharpe(sr_annual=…)` →
+  `sharpe_ratio`, as in `sharpe_to_tstat`; `n_obs` → `n_observations` in
+  `gaussian_returns`, `student_t_returns`, `skewed_returns`, `ar1_returns` and
+  `noise_strategies`, as in `stationary_bootstrap`.
 - `probability_of_backtest_overfitting` and `CombinatorialPurgedCV` refuse requests of more
   than 1 000 000 combinations (`C(S, S/2)`, i.e. `n_blocks > 22`, or `C(n_groups,
   n_test_groups)` splits) with a `ValueError` naming the count and the fix, instead of
@@ -171,7 +176,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `sr_benchmark` (previously NaN, or a MinTRL of 1 for `-inf`); `annualize_sharpe` rejects
   a NaN Sharpe ratio and an infinite `periods_per_year`.
 - `gaussian_returns` and `noise_strategies` validate their inputs like the other
-  generators: a NaN `vol` or a non-integer `n_obs` / `n_strategies` raises `ValueError`
+  generators: a NaN `vol` or a non-integer `n_observations` / `n_strategies` raises `ValueError`
   instead of returning NaNs or a NumPy `TypeError`.
 - Input validation sweep over the public API (M6.3a): every invalid input now raises
   `ValueError`. Complex, string or `None`-containing arrays (previously a NumPy `TypeError`,

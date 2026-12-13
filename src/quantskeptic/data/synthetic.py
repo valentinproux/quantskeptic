@@ -27,9 +27,13 @@ __all__ = [
 ]
 
 
-def _check_n_obs_and_vol(n_obs: int, vol: float) -> None:
-    if isinstance(n_obs, bool) or not isinstance(n_obs, int | np.integer) or n_obs < 1:
-        raise ValueError(f"n_obs must be an integer >= 1, got {n_obs!r}.")
+def _check_n_observations_and_vol(n_observations: int, vol: float) -> None:
+    if (
+        isinstance(n_observations, bool)
+        or not isinstance(n_observations, int | np.integer)
+        or n_observations < 1
+    ):
+        raise ValueError(f"n_observations must be an integer >= 1, got {n_observations!r}.")
     if not check_finite_float(vol, "vol") >= 0:
         raise ValueError(f"vol must be non-negative, got {vol}.")
 
@@ -45,13 +49,13 @@ def _finite_output(returns: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
 
 
 def gaussian_returns(
-    n_obs: int, mean: float = 0.0, vol: float = 0.01, seed: SeedLike = None
+    n_observations: int, mean: float = 0.0, vol: float = 0.01, seed: SeedLike = None
 ) -> npt.NDArray[np.float64]:
     """IID Gaussian per-period returns.
 
     Parameters
     ----------
-    n_obs : int
+    n_observations : int
         Number of observations (>= 1).
     mean : float, default 0.0
         Per-period mean.
@@ -62,7 +66,7 @@ def gaussian_returns(
 
     Returns
     -------
-    numpy.ndarray of shape (n_obs,)
+    numpy.ndarray of shape (n_observations,)
 
     References
     ----------
@@ -76,14 +80,14 @@ def gaussian_returns(
     (5,)
 
     """
-    _check_n_obs_and_vol(n_obs, vol)
+    _check_n_observations_and_vol(n_observations, vol)
     mu = check_finite_float(mean, "mean")
     rng = check_seed(seed)
-    return _finite_output(rng.normal(loc=mu, scale=vol, size=n_obs))
+    return _finite_output(rng.normal(loc=mu, scale=vol, size=n_observations))
 
 
 def noise_strategies(
-    n_obs: int, n_strategies: int, vol: float = 0.01, seed: SeedLike = None
+    n_observations: int, n_strategies: int, vol: float = 0.01, seed: SeedLike = None
 ) -> npt.NDArray[np.float64]:
     """Matrix of independent zero-mean strategy returns (no true edge).
 
@@ -92,7 +96,7 @@ def noise_strategies(
 
     Parameters
     ----------
-    n_obs : int
+    n_observations : int
         Number of periods (rows, >= 1).
     n_strategies : int
         Number of strategies / trials (columns, >= 1).
@@ -103,7 +107,7 @@ def noise_strategies(
 
     Returns
     -------
-    numpy.ndarray of shape (n_obs, n_strategies)
+    numpy.ndarray of shape (n_observations, n_strategies)
 
     References
     ----------
@@ -117,7 +121,7 @@ def noise_strategies(
     (250, 10)
 
     """
-    _check_n_obs_and_vol(n_obs, vol)
+    _check_n_observations_and_vol(n_observations, vol)
     if (
         isinstance(n_strategies, bool)
         or not isinstance(n_strategies, int | np.integer)
@@ -125,11 +129,11 @@ def noise_strategies(
     ):
         raise ValueError(f"n_strategies must be an integer >= 1, got {n_strategies!r}.")
     rng = check_seed(seed)
-    return _finite_output(rng.normal(loc=0.0, scale=vol, size=(n_obs, n_strategies)))
+    return _finite_output(rng.normal(loc=0.0, scale=vol, size=(n_observations, n_strategies)))
 
 
 def student_t_returns(
-    n_obs: int, df: float, mean: float = 0.0, vol: float = 0.01, seed: SeedLike = None
+    n_observations: int, df: float, mean: float = 0.0, vol: float = 0.01, seed: SeedLike = None
 ) -> npt.NDArray[np.float64]:
     """IID fat-tailed returns from a Student-t distribution with a target mean and volatility.
 
@@ -141,7 +145,7 @@ def student_t_returns(
 
     Parameters
     ----------
-    n_obs : int
+    n_observations : int
         Number of observations (>= 1).
     df : float
         Degrees of freedom, ``> 2`` so that the variance is finite. Smaller is fatter.
@@ -154,12 +158,12 @@ def student_t_returns(
 
     Returns
     -------
-    numpy.ndarray of shape (n_obs,)
+    numpy.ndarray of shape (n_observations,)
 
     Raises
     ------
     ValueError
-        If ``n_obs < 1``, ``mean``, ``vol`` or ``df`` is not a finite number, ``vol < 0``,
+        If ``n_observations < 1``, ``mean``, ``vol`` or ``df`` is not a finite number, ``vol < 0``,
         ``df <= 2``, or the returns overflow float64.
 
     References
@@ -174,21 +178,21 @@ def student_t_returns(
     True
 
     """
-    _check_n_obs_and_vol(n_obs, vol)
+    _check_n_observations_and_vol(n_observations, vol)
     mu = check_finite_float(mean, "mean")
     # df = inf (the Gaussian limit) is rejected: numpy's standard_t returns NaN for it.
     nu = check_finite_float(df, "df")
     if not nu > 2:
         raise ValueError(f"df must be > 2 for a finite variance, got {df}.")
     rng = check_seed(seed)
-    unit_variance = rng.standard_t(nu, size=int(n_obs)) * math.sqrt((nu - 2.0) / nu)
+    unit_variance = rng.standard_t(nu, size=int(n_observations)) * math.sqrt((nu - 2.0) / nu)
     with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
         returns = mu + vol * unit_variance
     return _finite_output(returns)
 
 
 def ar1_returns(
-    n_obs: int, rho: float, mean: float = 0.0, vol: float = 0.01, seed: SeedLike = None
+    n_observations: int, rho: float, mean: float = 0.0, vol: float = 0.01, seed: SeedLike = None
 ) -> npt.NDArray[np.float64]:
     """Stationary Gaussian AR(1) returns with a target mean and unconditional volatility.
 
@@ -199,7 +203,7 @@ def ar1_returns(
 
     Parameters
     ----------
-    n_obs : int
+    n_observations : int
         Number of observations (>= 1).
     rho : float
         Lag-1 autocorrelation, ``-1 < rho < 1``.
@@ -212,12 +216,12 @@ def ar1_returns(
 
     Returns
     -------
-    numpy.ndarray of shape (n_obs,)
+    numpy.ndarray of shape (n_observations,)
 
     Raises
     ------
     ValueError
-        If ``n_obs < 1``, ``mean``, ``vol`` or ``rho`` is not a finite number, ``vol < 0``,
+        If ``n_observations < 1``, ``mean``, ``vol`` or ``rho`` is not a finite number, ``vol < 0``,
         ``|rho| >= 1``, or the returns overflow float64.
 
     References
@@ -232,13 +236,13 @@ def ar1_returns(
     True
 
     """
-    _check_n_obs_and_vol(n_obs, vol)
+    _check_n_observations_and_vol(n_observations, vol)
     mu = check_finite_float(mean, "mean")
     if not -1.0 < check_finite_float(rho, "rho") < 1.0:
         raise ValueError(f"rho must be in (-1, 1) for a stationary AR(1), got {rho}.")
     rho = float(rho)
     rng = check_seed(seed)
-    shocks = rng.standard_normal(int(n_obs))
+    shocks = rng.standard_normal(int(n_observations))
     # x_0 = z_0 ~ N(0, 1) (stationary start); x_t = rho * x_{t-1} + sqrt(1 - rho^2) * z_t
     # keeps Var(x_t) = 1 for every t.
     shocks[1:] *= math.sqrt(1.0 - rho**2)
@@ -267,7 +271,7 @@ def _skew_mixture_parameters(
 
 
 def skewed_returns(
-    n_obs: int,
+    n_observations: int,
     skew: float,
     mean: float = 0.0,
     vol: float = 0.01,
@@ -285,7 +289,7 @@ def skewed_returns(
 
     Parameters
     ----------
-    n_obs : int
+    n_observations : int
         Number of observations (>= 1).
     skew : float
         Target skewness. Must satisfy
@@ -302,12 +306,12 @@ def skewed_returns(
 
     Returns
     -------
-    numpy.ndarray of shape (n_obs,)
+    numpy.ndarray of shape (n_observations,)
 
     Raises
     ------
     ValueError
-        If ``n_obs < 1``, a float argument is not a finite number, ``vol < 0``,
+        If ``n_observations < 1``, a float argument is not a finite number, ``vol < 0``,
         ``jump_prob`` is outside ``(0, 0.5)``, ``|skew|`` is not attainable for this
         ``jump_prob``, or the returns overflow float64.
 
@@ -324,7 +328,7 @@ def skewed_returns(
     True
 
     """
-    _check_n_obs_and_vol(n_obs, vol)
+    _check_n_observations_and_vol(n_observations, vol)
     mean = check_finite_float(mean, "mean")
     skew = check_finite_float(skew, "skew")
     if not 0.0 < check_finite_float(jump_prob, "jump_prob") < 0.5:
@@ -339,8 +343,10 @@ def skewed_returns(
     rng = check_seed(seed)
     with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
         base_mean, jump, component_vol = _skew_mixture_parameters(skew, mean, vol, jump_prob)
-        is_jump = rng.random(int(n_obs)) < jump_prob
-        returns = base_mean + jump * is_jump + component_vol * rng.standard_normal(int(n_obs))
+        is_jump = rng.random(int(n_observations)) < jump_prob
+        returns = (
+            base_mean + jump * is_jump + component_vol * rng.standard_normal(int(n_observations))
+        )
     return _finite_output(returns)
 
 
@@ -370,7 +376,7 @@ def random_signal_strategies(
 
     Parameters
     ----------
-    asset_returns : array-like of shape (n_obs,)
+    asset_returns : array-like of shape (n_observations,)
         Simple per-period returns of the traded asset, all ``> -1``.
     n_strategies : int
         Number of strategies (columns), between 1 and the number of window pairs
@@ -378,7 +384,7 @@ def random_signal_strategies(
     min_window : int, default 2
         Smallest moving-average window (>= 1; a window of 1 is the price itself).
     max_window : int, default 100
-        Largest moving-average window, ``> min_window`` and ``<= n_obs``.
+        Largest moving-average window, ``> min_window`` and ``<= n_observations``.
     cost_bps : float, default 0.0
         Transaction cost per unit of turnover, in basis points.
     seed : int, numpy.random.Generator or None
@@ -386,15 +392,16 @@ def random_signal_strategies(
 
     Returns
     -------
-    numpy.ndarray of shape (n_obs, n_strategies)
+    numpy.ndarray of shape (n_observations, n_strategies)
         Net per-period returns of each strategy (gross returns when ``cost_bps = 0``).
 
     Raises
     ------
     ValueError
         If ``asset_returns`` is not 1-D, has NaN/inf or values ``<= -1``; the windows are
-        not integers with ``1 <= min_window < max_window <= n_obs``; ``n_strategies`` is not
-        an integer in ``[1, C(max_window - min_window + 1, 2)]``; ``cost_bps`` is invalid;
+        not integers with ``1 <= min_window < max_window <= n_observations``; ``n_strategies``
+        is not an integer in ``[1, C(max_window - min_window + 1, 2)]``; ``cost_bps`` is
+        invalid;
         or the compounded price path overflows or underflows float64.
 
     References
@@ -413,16 +420,16 @@ def random_signal_strategies(
 
     """
     returns = as_returns_array(asset_returns, min_obs=2)
-    n_obs = returns.shape[0]
+    n_observations = returns.shape[0]
     if np.any(returns <= -1.0):
         raise ValueError("asset_returns must all be > -1 (a price cannot drop to 0 or below).")
     for name, value in (("min_window", min_window), ("max_window", max_window)):
         if isinstance(value, bool) or not isinstance(value, int | np.integer):
             raise ValueError(f"{name} must be an integer, got {value!r}.")
-    if not 1 <= min_window < max_window <= n_obs:
+    if not 1 <= min_window < max_window <= n_observations:
         raise ValueError(
-            "windows must satisfy 1 <= min_window < max_window <= n_obs, got "
-            f"min_window={min_window}, max_window={max_window}, n_obs={n_obs}."
+            "windows must satisfy 1 <= min_window < max_window <= n_observations, got "
+            f"min_window={min_window}, max_window={max_window}, n_observations={n_observations}."
         )
     n_pairs = math.comb(max_window - min_window + 1, 2)
     if (
@@ -453,14 +460,14 @@ def random_signal_strategies(
         )
     moving_averages: dict[int, npt.NDArray[np.float64]] = {}
     for window in np.union1d(fast, slow).tolist():
-        ma = np.full(n_obs, np.nan)
+        ma = np.full(n_observations, np.nan)
         # Direct mean of each window (no running-sum drift): ma[t] uses P[t - w + 1 .. t].
         ma[window - 1 :] = np.lib.stride_tricks.sliding_window_view(prices, window).mean(axis=1)
         moving_averages[window] = ma
 
-    out = np.empty((n_obs, int(n_strategies)))
+    out = np.empty((n_observations, int(n_strategies)))
     for j, (f, s) in enumerate(zip(fast.tolist(), slow.tolist(), strict=True)):
-        positions = np.zeros(n_obs)
+        positions = np.zeros(n_observations)
         # Both averages exist from t = slow - 1 on (fast < slow); flat before.
         positions[s - 1 :] = np.sign(moving_averages[f][s - 1 :] - moving_averages[s][s - 1 :])
         out[:, j] = vectorized_backtest(positions, returns, cost_bps=cost_bps).net_returns

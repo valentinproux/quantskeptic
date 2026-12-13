@@ -250,12 +250,14 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   (Done; one rename, `n_obs` → `n_observations` in the five generators, folded into Q3;
   the other differences justified; `tests/test_api.py` now discovers modules and covers
   `stats.data_snooping` — D39.)
-- [ ] **M7.7** Apply the Q3 renames before v0.1.0. size: S. deps: R2026-50.1. Q3 answer C
+- [x] **M7.7** Apply the Q3 renames before v0.1.0. size: S. deps: R2026-50.1. Q3 answer C
   plus D39: `annualize_sharpe(sharpe)` and `haircut_sharpe(sr_annual)` → `sharpe_ratio`;
   `n_obs` → `n_observations` in `gaussian_returns`, `student_t_returns`, `skewed_returns`,
   `ar1_returns`, `noise_strategies`. Accept: signatures, docstrings, error messages, keyword
   call sites (src, tests, examples, experiments, README, docs) updated; a test asserts the
   new keyword names; CHANGELOG `Changed` entry; no behavior change otherwise.
+  (Done; `tests/test_api.py` asserts the seven first-argument names; error messages name
+  the new arguments.)
 - [ ] **R2026-50.2** One shared integer-argument validator. size: S. deps: none. About a dozen
   copies of `isinstance(x, bool) or not isinstance(x, int | np.integer)` (`stats/bootstrap.py`
   `_check_count`, `deflated.py`, `sharpe.py` ×2, `multiple_testing.py`, `data/synthetic.py` ×2,

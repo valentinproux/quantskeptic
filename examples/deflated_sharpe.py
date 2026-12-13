@@ -31,10 +31,10 @@ def show(label: str, value: float, fmt: str = ".3f") -> None:
 trials = noise_strategies(N_OBS, N_TRIALS, vol=0.01, seed=7)
 best = deflated_sharpe_ratio_from_trials(trials)
 winner = trials[:, best.best_index]
-sr_annual = annualize_sharpe(best.sharpe_ratio, PERIODS)
+sharpe_annual = annualize_sharpe(best.sharpe_ratio, PERIODS)
 
 print(f"Best of {N_TRIALS} no-skill variants")
-show("annualized Sharpe ratio", sr_annual, ".2f")
+show("annualized Sharpe ratio", sharpe_annual, ".2f")
 show("PSR vs 0 (ignores the search)", probabilistic_sharpe_ratio(winner))
 show(
     f"expected max SR of {N_TRIALS} null trials",
@@ -45,7 +45,7 @@ show("Deflated Sharpe Ratio", best.deflated_sharpe_ratio)
 
 # 2. Multiple testing (Harvey & Liu 2015): haircut the Sharpe ratio for 100 tests. Without
 #    the other tests' p-values the haircut is a conservative bound (DECISIONS D9).
-haircut = haircut_sharpe(sr_annual, years=N_OBS / PERIODS, n_tests=N_TRIALS, method="bhy")
+haircut = haircut_sharpe(sharpe_annual, years=N_OBS / PERIODS, n_tests=N_TRIALS, method="bhy")
 show("BHY-haircut Sharpe ratio", haircut.haircut_sharpe_ratio, ".2f")
 
 # 3. One strategy with a real edge (true annualized SR about 1.6), tested on its own.

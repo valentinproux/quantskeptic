@@ -113,6 +113,28 @@ def test_public_classes_are_documented() -> None:
         assert "Attributes\n----------" in doc, name
 
 
+@pytest.mark.parametrize(
+    ("name", "keyword", "old_keyword"),
+    [
+        ("annualize_sharpe", "sharpe_ratio", "sharpe"),
+        ("haircut_sharpe", "sharpe_ratio", "sr_annual"),
+        ("gaussian_returns", "n_observations", "n_obs"),
+        ("student_t_returns", "n_observations", "n_obs"),
+        ("skewed_returns", "n_observations", "n_obs"),
+        ("ar1_returns", "n_observations", "n_obs"),
+        ("noise_strategies", "n_observations", "n_obs"),
+    ],
+)
+def test_argument_names_follow_the_api_vocabulary(
+    name: str, keyword: str, old_keyword: str
+) -> None:
+    # Q3 answer C and D39: the Sharpe ratio argument is `sharpe_ratio` everywhere and the
+    # series length is spelled `n_observations`, as in `stationary_bootstrap`.
+    parameters = inspect.signature(getattr(quantskeptic, name)).parameters
+    assert next(iter(parameters)) == keyword
+    assert old_keyword not in parameters
+
+
 def test_version_matches_the_package_metadata() -> None:
     # The version lives in two places (pyproject.toml and __init__.py); a release bumps both
     # (docs/RELEASE.md). The installed metadata comes from pyproject.toml, so a one-sided
