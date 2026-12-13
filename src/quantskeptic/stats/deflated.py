@@ -493,7 +493,8 @@ def effective_number_of_trials(
     matrix = as_returns_matrix(trial_returns, min_obs=2, min_cols=1)
     if method == "onc":
         return _onc_number_of_clusters(_correlation_matrix(matrix), rng)
-    eigenvalues = np.linalg.eigvalsh(_correlation_matrix(matrix))
+    # dtype: numpy 2.4's stubs (the last numpy for Python 3.11) return floating[Any] here.
+    eigenvalues = np.asarray(np.linalg.eigvalsh(_correlation_matrix(matrix)), dtype=np.float64)
     return _effective_number_from_eigenvalues(eigenvalues, method)
 
 

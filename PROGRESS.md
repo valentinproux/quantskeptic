@@ -14,6 +14,18 @@ Template:
 
 ---
 
+## 2026-12-14 UTC — Repair remote CI on Python 3.11 — done
+- What: CI installs the latest dependencies with pip (no lock file); on Python 3.11 that is
+  numpy 2.4, whose stubs gave 2 strict-mypy errors (`cv/uniqueness.py`, `stats/deflated.py`).
+  Explicit `np.asarray(..., dtype=np.float64)`, no `type: ignore`. CI on 3.11 has likely been
+  red since M7.1 (2026-12-09); 3.12 and 3.13 were green.
+- Validation: reproduced CI's install (`uv pip install -e ".[dev,sklearn,plot]"`, unlocked) in
+  fresh 3.11 / 3.12 / 3.13 venvs: failure on 3.11 before, `check.sh` green on all three after.
+- Notes: the local `.venv` (locked, numpy 2.5, Python 3.13) cannot see version-specific stub
+  errors. Until the API can read the moved repository, sessions should run the gate in an
+  unlocked 3.11 venv too before pushing typing-sensitive code.
+- Next: R2026-50.1.
+
 ## 2026-12-13 UTC — Weekly retro 2026-W50 — done
 - What: audited the 29 commits of the last 7 days (22 tasks); review in
   `reviews/2026-W50.md`. Fixed: data-snooping tests paired a misaligned pandas benchmark by

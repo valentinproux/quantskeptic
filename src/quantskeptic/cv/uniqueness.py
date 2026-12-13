@@ -212,7 +212,8 @@ def _sequential_draw_probabilities(
     its mean over the bars of ``j``, ``δ_j = ū_j / sum_k ū_k`` (AFML section 4.5.2).
     """
     avg = _mean_over_spans((1.0 / (1.0 + drawn_count)).astype(np.float64), start, end)
-    return avg / avg.sum()
+    # asarray: numpy 2.4's stubs (the last numpy for Python 3.11) type this division as Any.
+    return np.asarray(avg / avg.sum(), dtype=np.float64)
 
 
 def sequential_bootstrap(
