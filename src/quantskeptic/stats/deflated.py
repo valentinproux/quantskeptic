@@ -17,6 +17,7 @@ from quantskeptic._validation import (
     as_returns_array,
     as_returns_matrix,
     check_finite_float,
+    check_int,
     check_seed,
 )
 from quantskeptic.stats._clustering import optimal_number_of_clusters
@@ -96,12 +97,10 @@ def expected_max_sharpe(n_trials: int, sr_variance: float) -> float:
     0.0
 
     """
-    if isinstance(n_trials, bool) or not isinstance(n_trials, int | np.integer) or n_trials < 1:
-        raise ValueError(f"n_trials must be an integer >= 1, got {n_trials!r}.")
+    n = check_int(n_trials, "n_trials", 1, maximum=None)
     variance = check_finite_float(sr_variance, "sr_variance")
     if not variance >= 0.0:
         raise ValueError(f"sr_variance must be finite and non-negative, got {sr_variance}.")
-    n = int(n_trials)
     if n == 1:
         # Phi^-1(1 - 1/1) = -inf: the formula is undefined, while the expected best of a
         # single no-skill trial is its mean, 0.

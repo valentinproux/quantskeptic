@@ -19,6 +19,8 @@ from quantskeptic._validation import (
     SeedLike,
     as_returns_array,
     check_finite_float,
+    check_int,
+    check_mean_block_length,
     check_seed,
 )
 from quantskeptic.stats.sharpe import (
@@ -40,23 +42,6 @@ IntArray = npt.NDArray[np.intp]
 # Resample Sharpe ratios are computed on chunks of at most this many index entries, so
 # that memory stays bounded (~16 MB of indices and gathered returns) for any T.
 _CHUNK_ENTRIES = 1_000_000
-
-
-def _check_count(value: int, name: str, minimum: int) -> int:
-    """Return ``value`` as an ``int`` in ``[minimum, intp max]``; reject bools and floats."""
-    if isinstance(value, bool) or not isinstance(value, int | np.integer):
-        raise ValueError(f"{name} must be an integer >= {minimum}, got {value!r}.")
-    upper = int(np.iinfo(np.intp).max)
-    if not minimum <= value <= upper:
-        raise ValueError(f"{name} must be an integer in [{minimum}, {upper}], got {value!r}.")
-    return int(value)
-
-
-def _check_block_length(mean_block_length: float) -> float:
-    length = check_finite_float(mean_block_length, "mean_block_length")
-    if length < 1.0:
-        raise ValueError(f"mean_block_length must be >= 1, got {mean_block_length!r}.")
-    return length
 
 
 def _stationary_indices(
@@ -128,9 +113,9 @@ def stationary_bootstrap(
     ((3, 5), True)
 
     """
-    n_obs = _check_count(n_observations, "n_observations", 1)
-    length = _check_block_length(mean_block_length)
-    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    n_obs = check_int(n_observations, "n_observations", 1)
+    length = check_mean_block_length(mean_block_length)
+    n_boot = check_int(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
     return _stationary_indices(n_obs, n_boot, 1.0 / length, rng)
 
@@ -359,9 +344,9 @@ def sharpe_ratio_confidence_interval(
     length = (
         float(n_obs) ** (1.0 / 3.0)
         if mean_block_length is None
-        else _check_block_length(mean_block_length)
+        else check_mean_block_length(mean_block_length)
     )
-    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    n_boot = check_int(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
 
     chunk = max(1, _CHUNK_ENTRIES // n_obs)

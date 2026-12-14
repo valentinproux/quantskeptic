@@ -12,7 +12,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import stats
 
-from quantskeptic._validation import ReturnsLike, as_returns_array, check_finite_float
+from quantskeptic._validation import ReturnsLike, as_returns_array, check_finite_float, check_int
 from quantskeptic.stats._hac import _hac_long_run_covariance, _normalize_scale
 
 SharpeStdErrorMethod = Literal["mertens", "hac"]
@@ -240,13 +240,11 @@ def annualize_sharpe_lo(
     True
 
     """
-    if isinstance(periods_per_year, bool) or not isinstance(periods_per_year, int | np.integer):
-        raise ValueError(f"periods_per_year must be an integer, got {periods_per_year!r}.")
-    q = int(periods_per_year)
+    q = check_int(periods_per_year, "periods_per_year", maximum=None)
     if q < 1:
         raise ValueError(f"periods_per_year must be positive, got {q}.")
     m = q - 1 if max_lag is None else max_lag
-    if isinstance(m, bool) or not isinstance(m, int | np.integer) or not 0 <= m <= q - 1:
+    if not 0 <= check_int(m, "max_lag", maximum=None) <= q - 1:
         raise ValueError(
             f"max_lag must be an integer in [0, periods_per_year - 1] = [0, {q - 1}], "
             f"got {max_lag!r}."

@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from quantskeptic._validation import check_int
 from quantskeptic.cv._purging import (
     IntArray,
     _check_x_matches_t1,
@@ -21,9 +22,7 @@ __all__ = ["WalkForwardSplit"]
 def _check_optional_int(value: Any, name: str, minimum: int) -> int | None:
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < minimum:
-        raise ValueError(f"{name} must be None or an integer >= {minimum}, got {value!r}.")
-    return int(value)
+    return check_int(value, name, minimum, maximum=None)
 
 
 class WalkForwardSplit:
@@ -113,10 +112,7 @@ class WalkForwardSplit:
         expanding: bool = True,
         t1: pd.Series | None = None,
     ):
-        if isinstance(n_splits, bool) or not isinstance(n_splits, (int, np.integer)):
-            raise ValueError(f"n_splits must be an integer >= 2, got {n_splits!r}.")
-        if n_splits < 2:
-            raise ValueError(f"n_splits must be an integer >= 2, got {n_splits!r}.")
+        check_int(n_splits, "n_splits", 2, maximum=None)
         if not isinstance(expanding, (bool, np.bool_)):
             raise ValueError(f"expanding must be a bool, got {expanding!r}.")
         train = _check_optional_int(train_size, "train_size", 1)

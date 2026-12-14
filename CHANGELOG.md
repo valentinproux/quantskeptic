@@ -124,6 +124,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   the benchmark (`rejected == adjusted_pvalues <= alpha` for every `alpha`).
 
 ### Changed
+- Integer arguments share one validator: a few error messages changed wording (e.g.
+  `n_blocks must be an integer`, `train_size must be an integer >= 1`); the accepted values
+  are unchanged.
 - Argument names aligned before v0.1.0 (keyword callers must update; positional calls are
   unchanged): `annualize_sharpe(sharpe=…)` and `haircut_sharpe(sr_annual=…)` →
   `sharpe_ratio`, as in `sharpe_to_tstat`; `n_obs` → `n_observations` in

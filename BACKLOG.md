@@ -258,7 +258,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   new keyword names; CHANGELOG `Changed` entry; no behavior change otherwise.
   (Done; `tests/test_api.py` asserts the seven first-argument names; error messages name
   the new arguments.)
-- [ ] **R2026-50.2** One shared integer-argument validator. size: S. deps: none. About a dozen
+- [x] **R2026-50.2** One shared integer-argument validator. size: S. deps: none. About a dozen
   copies of `isinstance(x, bool) or not isinstance(x, int | np.integer)` (`stats/bootstrap.py`
   `_check_count`, `deflated.py`, `sharpe.py` ×2, `multiple_testing.py`, `data/synthetic.py` ×2,
   `cv/walk_forward.py` ×2, `cv/combinatorial.py`, `cv/purged.py`, `cv/uniqueness.py`,
@@ -267,6 +267,9 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   `check_int(value, name, minimum, maximum=intp max)` in `_validation.py` used by all of them;
   error messages keep "must be an integer"; the input-validation sweep and fuzz tests pass
   unchanged; no public behavior change except messages.
+  (Done; `check_int` (bounds optional; default cap `intp` max, `maximum=None` where the old
+  check had no cap) and `check_mean_block_length` in `_validation.py`; 13 copies replaced;
+  `data_snooping.py` no longer imports private helpers from `bootstrap.py`.)
 - [ ] **R2026-50.3** Runnable example for the M7 / P tools. size: S. deps: none. `examples/`
   only covers M1–M5; nothing shows the bootstrap interval, the test of equal Sharpe ratios or
   the data-snooping tests together. Accept: `examples/data_snooping.py` (< 80 lines, no

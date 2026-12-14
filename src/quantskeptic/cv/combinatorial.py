@@ -12,7 +12,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from quantskeptic._validation import check_n_combinations
+from quantskeptic._validation import check_int, check_n_combinations
 from quantskeptic.cv._purging import (
     IntArray,
     _check_x_matches_t1,
@@ -21,12 +21,6 @@ from quantskeptic.cv._purging import (
 )
 
 __all__ = ["CombinatorialPurgedCV"]
-
-
-def _check_int(name: str, value: Any, minimum: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < minimum:
-        raise ValueError(f"{name} must be an integer >= {minimum}, got {value!r}.")
-    return int(value)
 
 
 class CombinatorialPurgedCV:
@@ -119,8 +113,8 @@ class CombinatorialPurgedCV:
         t1: pd.Series | None = None,
         embargo: float = 0.0,
     ):
-        n_groups = _check_int("n_groups", n_groups, 2)
-        n_test_groups = _check_int("n_test_groups", n_test_groups, 1)
+        n_groups = check_int(n_groups, "n_groups", 2, maximum=None)
+        n_test_groups = check_int(n_test_groups, "n_test_groups", 1, maximum=None)
         if n_test_groups >= n_groups:
             raise ValueError(
                 f"n_test_groups must be smaller than n_groups={n_groups}, got {n_test_groups}."

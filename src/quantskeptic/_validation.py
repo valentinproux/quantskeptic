@@ -25,6 +25,8 @@ __all__ = [
     "as_returns_matrix",
     "check_bool",
     "check_finite_float",
+    "check_int",
+    "check_mean_block_length",
     "check_n_combinations",
     "check_same_index",
     "check_seed",
@@ -193,6 +195,60 @@ def check_finite_float(value: float, name: str) -> float:
     if not math.isfinite(x):
         raise ValueError(f"{name} must be finite, got {value!r}.")
     return x
+
+
+#: Largest value of a count that indexes or sizes a NumPy array (the platform's ``intp``).
+INTP_MAX = int(np.iinfo(np.intp).max)
+
+
+def check_int(
+    value: object, name: str, minimum: int | None = None, maximum: int | None = INTP_MAX
+) -> int:
+    """Return ``value`` as an ``int`` in ``[minimum, maximum]``; reject bools and floats.
+
+    ``None`` for a bound means no bound on that side. The default upper bound,
+    ``INTP_MAX``, suits counts that size an array; pass ``maximum=None`` for an argument
+    that only enters arithmetic (Python integers are unbounded). Callers whose valid range
+    depends on other arguments check the type here and the range themselves, with a
+    message that explains the rule.
+
+    Examples
+    --------
+    >>> check_int(3, "n_splits", 2)
+    3
+    >>> check_int(True, "n_splits", 2)
+    Traceback (most recent call last):
+    ...
+    ValueError: n_splits must be an integer >= 2, got True.
+
+    """
+    lower = "" if minimum is None else f" >= {minimum}"
+    if isinstance(value, bool | np.bool_) or not isinstance(value, int | np.integer):
+        raise ValueError(f"{name} must be an integer{lower}, got {value!r}.")
+    n = int(value)
+    if maximum is not None and minimum is not None:
+        if not minimum <= n <= maximum:
+            raise ValueError(f"{name} must be an integer in [{minimum}, {maximum}], got {value!r}.")
+    elif minimum is not None and n < minimum:
+        raise ValueError(f"{name} must be an integer{lower}, got {value!r}.")
+    elif maximum is not None and n > maximum:
+        raise ValueError(f"{name} must be an integer <= {maximum}, got {value!r}.")
+    return n
+
+
+def check_mean_block_length(mean_block_length: float) -> float:
+    """Return a stationary-bootstrap mean block length as a finite ``float >= 1``.
+
+    Examples
+    --------
+    >>> check_mean_block_length(2)
+    2.0
+
+    """
+    length = check_finite_float(mean_block_length, "mean_block_length")
+    if length < 1.0:
+        raise ValueError(f"mean_block_length must be >= 1, got {mean_block_length!r}.")
+    return length
 
 
 #: Largest number of combinations ``C(n, k)`` that a combinatorial method enumerates (D31).

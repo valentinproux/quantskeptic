@@ -13,6 +13,7 @@ from quantskeptic._validation import (
     SeedLike,
     as_returns_array,
     check_finite_float,
+    check_int,
     check_seed,
 )
 from quantskeptic.backtest.vectorized import vectorized_backtest
@@ -28,12 +29,7 @@ __all__ = [
 
 
 def _check_n_observations_and_vol(n_observations: int, vol: float) -> None:
-    if (
-        isinstance(n_observations, bool)
-        or not isinstance(n_observations, int | np.integer)
-        or n_observations < 1
-    ):
-        raise ValueError(f"n_observations must be an integer >= 1, got {n_observations!r}.")
+    check_int(n_observations, "n_observations", 1, maximum=None)
     if not check_finite_float(vol, "vol") >= 0:
         raise ValueError(f"vol must be non-negative, got {vol}.")
 
@@ -122,12 +118,7 @@ def noise_strategies(
 
     """
     _check_n_observations_and_vol(n_observations, vol)
-    if (
-        isinstance(n_strategies, bool)
-        or not isinstance(n_strategies, int | np.integer)
-        or n_strategies < 1
-    ):
-        raise ValueError(f"n_strategies must be an integer >= 1, got {n_strategies!r}.")
+    check_int(n_strategies, "n_strategies", 1, maximum=None)
     rng = check_seed(seed)
     return _finite_output(rng.normal(loc=0.0, scale=vol, size=(n_observations, n_strategies)))
 
@@ -424,19 +415,14 @@ def random_signal_strategies(
     if np.any(returns <= -1.0):
         raise ValueError("asset_returns must all be > -1 (a price cannot drop to 0 or below).")
     for name, value in (("min_window", min_window), ("max_window", max_window)):
-        if isinstance(value, bool) or not isinstance(value, int | np.integer):
-            raise ValueError(f"{name} must be an integer, got {value!r}.")
+        check_int(value, name, maximum=None)
     if not 1 <= min_window < max_window <= n_observations:
         raise ValueError(
             "windows must satisfy 1 <= min_window < max_window <= n_observations, got "
             f"min_window={min_window}, max_window={max_window}, n_observations={n_observations}."
         )
     n_pairs = math.comb(max_window - min_window + 1, 2)
-    if (
-        isinstance(n_strategies, bool)
-        or not isinstance(n_strategies, int | np.integer)
-        or not 1 <= n_strategies <= n_pairs
-    ):
+    if not 1 <= check_int(n_strategies, "n_strategies", maximum=None) <= n_pairs:
         raise ValueError(
             f"n_strategies must be an integer in [1, {n_pairs}] (the number of window pairs "
             f"for windows {min_window}..{max_window}), got {n_strategies!r}."

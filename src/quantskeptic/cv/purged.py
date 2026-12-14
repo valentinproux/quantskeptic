@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from quantskeptic._validation import check_int
 from quantskeptic.cv._purging import (
     IntArray,
     _check_x_matches_t1,
@@ -87,10 +88,7 @@ class PurgedKFold:
     """
 
     def __init__(self, n_splits: int = 5, t1: pd.Series | None = None, embargo: float = 0.0):
-        if isinstance(n_splits, bool) or not isinstance(n_splits, (int, np.integer)):
-            raise ValueError(f"n_splits must be an integer >= 2, got {n_splits!r}.")
-        if n_splits < 2:
-            raise ValueError(f"n_splits must be an integer >= 2, got {n_splits!r}.")
+        check_int(n_splits, "n_splits", 2, maximum=None)
         if isinstance(embargo, bool) or not isinstance(embargo, (int, float, np.floating)):
             raise ValueError(f"embargo must be a float in [0, 1), got {embargo!r}.")
         if not 0.0 <= float(embargo) < 1.0:  # also rejects NaN

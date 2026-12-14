@@ -16,7 +16,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from quantskeptic._validation import SeedLike, check_seed
+from quantskeptic._validation import SeedLike, check_int, check_seed
 from quantskeptic.cv._purging import IntArray, _label_times
 
 __all__ = ["average_uniqueness", "num_concurrent_events", "sequential_bootstrap"]
@@ -278,11 +278,7 @@ def sequential_bootstrap(
     n_labels = start.shape[0]
     if n_samples is None:
         n_samples = n_labels
-    if isinstance(n_samples, bool) or not isinstance(n_samples, int | np.integer):
-        raise ValueError(f"n_samples must be an integer >= 1, got {n_samples!r}.")
-    max_samples = int(np.iinfo(np.intp).max)
-    if not 1 <= n_samples <= max_samples:
-        raise ValueError(f"n_samples must be an integer in [1, {max_samples}], got {n_samples!r}.")
+    n_samples = check_int(n_samples, "n_samples", 1)
     rng = check_seed(seed)
     drawn_count = np.zeros(n_bars, dtype=np.int64)
     draws = np.empty(int(n_samples), dtype=np.intp)

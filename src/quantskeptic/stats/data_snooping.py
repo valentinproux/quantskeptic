@@ -25,15 +25,12 @@ from quantskeptic._validation import (
     as_returns_matrix,
     check_bool,
     check_finite_float,
+    check_int,
+    check_mean_block_length,
     check_same_index,
     check_seed,
 )
-from quantskeptic.stats.bootstrap import (
-    _CHUNK_ENTRIES,
-    _check_block_length,
-    _check_count,
-    _stationary_indices,
-)
+from quantskeptic.stats.bootstrap import _CHUNK_ENTRIES, _stationary_indices
 from quantskeptic.stats.sharpe import _ZERO_VOLATILITY_RTOL
 
 __all__ = [
@@ -197,7 +194,7 @@ def _differentials(
 def _block_length(mean_block_length: float | None, n_obs: int) -> float:
     if mean_block_length is None:
         return float(n_obs ** (1.0 / 3.0))
-    return _check_block_length(mean_block_length)
+    return check_mean_block_length(mean_block_length)
 
 
 def _bootstrap_means(d: FloatArray, p: float, n_boot: int, rng: np.random.Generator) -> FloatArray:
@@ -319,7 +316,7 @@ def reality_check(
     d, exponent = _differentials(returns, benchmark, min_obs=2)
     n_obs = d.shape[0]
     length = _block_length(mean_block_length, n_obs)
-    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    n_boot = check_int(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
 
     mean = d.mean(axis=0)
@@ -427,7 +424,7 @@ def superior_predictive_ability(
     d, _ = _differentials(returns, benchmark, min_obs=3)
     n_obs = d.shape[0]
     length = _block_length(mean_block_length, n_obs)
-    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    n_boot = check_int(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
     p = 1.0 / length
 
@@ -607,7 +604,7 @@ def stepm(
     studentized = check_bool(studentize, "studentize")
     n_obs, n_cols = d.shape
     length = _block_length(mean_block_length, n_obs)
-    n_boot = _check_count(n_bootstrap, "n_bootstrap", 1)
+    n_boot = check_int(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
 
     mean = d.mean(axis=0)

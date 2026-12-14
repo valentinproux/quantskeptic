@@ -17,6 +17,7 @@ from quantskeptic._validation import (
     ReturnsMatrixLike,
     as_float_array,
     as_returns_matrix,
+    check_int,
     check_n_combinations,
 )
 from quantskeptic.stats.sharpe import _ZERO_VOLATILITY_RTOL
@@ -348,8 +349,7 @@ def degradation_regression(result: PBOResult) -> DegradationResult:
 
 
 def _check_n_blocks(n_blocks: int, n_obs: int) -> None:
-    if isinstance(n_blocks, bool) or not isinstance(n_blocks, int | np.integer):
-        raise ValueError(f"n_blocks must be an int, got {type(n_blocks).__name__}.")
+    check_int(n_blocks, "n_blocks", maximum=None)
     if n_blocks < 2 or n_blocks % 2 != 0:
         raise ValueError(f"n_blocks must be an even integer >= 2, got {n_blocks}.")
     if n_blocks > n_obs:

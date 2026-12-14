@@ -14,6 +14,22 @@ Template:
 
 ---
 
+## 2026-12-14 UTC — R2026-50.2 One shared integer-argument validator — done
+- What: `check_int(value, name, minimum=None, maximum=INTP_MAX)` and
+  `check_mean_block_length` in `_validation.py`; 13 hand-written checks replaced in `stats/`
+  (bootstrap, data_snooping, deflated, sharpe ×2, multiple_testing), `data/synthetic.py` ×4,
+  `cv/` (walk_forward ×2, purged, combinatorial, uniqueness) and `overfitting/pbo.py`.
+  Relational ranges (windows, `max_lag`, even `n_blocks`) keep their own messages after a
+  type-only check. New `tests/test_validation_helpers.py` (17 cases).
+- Validation: existing input-validation sweep, fuzz tests and every `match=` unchanged and
+  green; accepted ranges preserved (`maximum=None` where there was no cap, so e.g.
+  `n_trials = 2**70` still works); gate green, 1672 tests, coverage 100 %; strict mypy also
+  clean in an unlocked Python 3.11 venv (numpy 2.4 stubs).
+- Notes: Self-review: removed a `type: ignore` from my new test (typed the invalid list as
+  `Any` instead); `train_size` / `test_size` messages lose "None or" (the docstrings say
+  `None` is allowed). Float checks (`embargo`, `cost_bps`) are out of scope.
+- Next: R2026-50.3, then M7.8 (release prep).
+
 ## 2026-12-14 UTC — M7.7 Apply the Q3 renames — done
 - What: `annualize_sharpe(sharpe)` and `haircut_sharpe(sr_annual)` → `sharpe_ratio`;
   `n_obs` → `n_observations` in the five generators (D39). Signatures, docstrings, error

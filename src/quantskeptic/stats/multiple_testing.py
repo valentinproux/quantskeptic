@@ -10,7 +10,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import special, stats
 
-from quantskeptic._validation import as_float_array, check_bool, check_finite_float
+from quantskeptic._validation import as_float_array, check_bool, check_finite_float, check_int
 
 __all__ = [
     "HaircutSharpeResult",
@@ -362,9 +362,7 @@ def haircut_sharpe(
     if n_years <= 0.0:
         raise ValueError(f"years must be positive, got {years!r}.")
     t = sharpe_to_tstat(sr, n_years)  # Harvey & Liu (2015) footnote 21; overflow raises
-    if isinstance(n_tests, bool) or not isinstance(n_tests, (int, np.integer)) or n_tests < 1:
-        raise ValueError(f"n_tests must be an integer >= 1, got {n_tests!r}.")
-    m = int(n_tests)
+    m = check_int(n_tests, "n_tests", 1, maximum=None)
     if method not in _METHODS:
         raise ValueError(f"method must be one of {_METHODS}, got {method!r}.")
 
