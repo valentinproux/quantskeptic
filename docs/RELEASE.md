@@ -65,11 +65,25 @@ Local verification done for this checklist (2026-12-09):
 
 ## 4. Known points for the maintainer
 
-- **sdist content.** Hatchling's default sdist includes every tracked file, so it ships
-  the agent workflow files (`CLAUDE.md`, `.claude/settings.json`, `PROGRESS.md`,
-  `QUESTIONS.md`, `reviews/`) next to the sources, tests, docs and experiment results
-  (277 kB compressed). The wheel is clean. Excluding them needs a `[tool.hatch.build.targets.sdist]` section — a packaging
-  decision left to you (Q4).
+- **sdist content.** Settled by Q4 (answer B): `[tool.hatch.build.targets.sdist]` excludes
+  `CLAUDE.md`, `.claude/`, `PROGRESS.md`, `QUESTIONS.md`, `BACKLOG.md`, `DECISIONS.md` and
+  `reviews/`. The README still links some of them; those links work on GitHub only.
 - **Repository name.** The repository moved to `valentinproux/quantskeptic`;
   `pyproject.toml` (author email, `Repository` and `Changelog` URLs) and the README badge
   and install commands use the new name since 2026-12-14.
+
+## 5. Preparation done (task M7.8, 2026-12-14)
+
+Steps 1–7 were run for the `chore(release)` commit; steps 8 (CI) and 9 (tag, GitHub release,
+PyPI) are the maintainer's.
+- Version `0.1.0` in `pyproject.toml` and `__init__.py`; classifier `3 - Alpha`; CHANGELOG
+  section `[0.1.0] - 2026-12-14` with an empty `[Unreleased]` above it.
+- No `vqlentinn/quantskeptic` URL left in the repository (only in the history of
+  `PROGRESS.md`, `QUESTIONS.md` and `reviews/`).
+- `uvx --from build pyproject-build` builds `quantskeptic-0.1.0.tar.gz` (310 kB, none of the
+  excluded files) and `quantskeptic-0.1.0-py3-none-any.whl` (93 kB, `quantskeptic/` and the
+  license only).
+- The wheel installed with `[dev,sklearn,plot]` in fresh venvs passes the 1 617 tests of
+  `tests/` on Python 3.11.18, 3.12.3 and 3.13.18; `scripts/check.sh` passes in the
+  project venv (1 673 tests and doctests, coverage 100 %).
+- If the tag is not cut on 2026-12-14, update the date of the CHANGELOG heading.

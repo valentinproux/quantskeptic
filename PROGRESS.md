@@ -14,6 +14,26 @@ Template:
 
 ---
 
+## 2026-12-14 UTC — M7.8 Release preparation for v0.1.0 — done
+- What: `docs/RELEASE.md` steps 3–7 (Q4 answer B): version 0.1.0 in `pyproject.toml` and
+  `__init__.py`, classifier `3 - Alpha`; CHANGELOG `[0.1.0] - 2026-12-14` (with a note that
+  `Changed` / `Fixed` record pre-release development) and an empty `[Unreleased]`;
+  `[tool.hatch.build.targets.sdist]` excludes the seven agent-workflow paths; RELEASE.md §4
+  and new §5 record what was done. No tag, no publish.
+- Validation: sdist and wheel built with `pyproject-build`; sdist listing has none of the
+  excluded paths, wheel only `quantskeptic/` + license; wheel installed in fresh 3.11 /
+  3.12 / 3.13 venvs passes the 1 617 tests of `tests/`; gate green; no
+  `vqlentinn/quantskeptic` URL outside history files.
+- Notes: Self-review: the sdist section sits with the wheel build section, above the
+  "quality settings" marker (no quality setting touched); tests only mention excluded files
+  in comments, so the sdist's tests run. Maintainer: check CI, tag `v0.1.0`, publish; if the
+  tag is cut later, update the CHANGELOG date. Session-start pitfall: local `main` was
+  3 commits behind with a detached HEAD; fixed by fast-forwarding `main` before pushing.
+- Next: maintainer tags v0.1.0; then M8.1 (`sidak`). Until the tag exists there is no
+  unblocked task (Proposed paused by Q4).
+
+---
+
 ## 2026-12-14 UTC — R2026-50.3 Runnable example for the M7 / P tools — done
 - What: `examples/data_snooping.py` (71 lines, ~1 s): 50 variants = benchmark + tracking
   noise, variant 0 with an 8 bp/day edge; `reality_check`, `superior_predictive_ability`,

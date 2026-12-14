@@ -315,12 +315,13 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   (Done; `method="onc"` and keyword `seed` in `effective_number_of_trials`, private
   `stats/_clustering.py`; ~2.5 s for M = 100, ~11 s for M = 200 — D32, METHODS §17.)
 
-- [ ] **M7.8** Release preparation for v0.1.0 (Q4 answer B, `docs/RELEASE.md` steps 3–7) in
+- [x] **M7.8** Release preparation for v0.1.0 (Q4 answer B, `docs/RELEASE.md` steps 3–7) in
   one `chore(release)` commit. size: S. deps: M7.7, R2026-50.2, R2026-50.3. Accept: version
   0.1.0 in `pyproject.toml` and `__init__.py`; CHANGELOG `[Unreleased]` → `[0.1.0]`; sdist
   excludes `CLAUDE.md`, `.claude/`, `PROGRESS.md`, `QUESTIONS.md`, `BACKLOG.md`,
   `DECISIONS.md`, `reviews/` (checked by building it); no `vqlentinn/quantskeptic` URL left;
   no tag, no publish (the maintainer does both).
+  (Done; built and checked, wheel tested on 3.11–3.13, `docs/RELEASE.md` §5. Not tagged.)
 
 ## M8 — After v0.1.0
 

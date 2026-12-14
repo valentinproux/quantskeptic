@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
+First release. The `Changed` and `Fixed` entries below record changes made during
+development, before any release; each describes the behavior as released.
+
 ### Added
 - `sharpe_ratio`, `annualize_sharpe`, `probabilistic_sharpe_ratio`.
 - Synthetic data: `gaussian_returns`, `noise_strategies`.
