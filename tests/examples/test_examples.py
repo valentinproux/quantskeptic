@@ -52,3 +52,27 @@ def test_purged_cv_example(capsys: pytest.CaptureFixture[str]) -> None:
         "WalkForwardSplit, purged",
     ):
         assert 0.42 < float(out[name]) < 0.58
+
+
+def test_data_snooping_example(capsys: pytest.CaptureFixture[str]) -> None:
+    runpy.run_path(str(EXAMPLES / "data_snooping.py"), run_name="__main__")
+    out = capsys.readouterr().out
+    _, noise, rest = out.split("Market with")
+    edge, tail = rest.split("The winner")
+
+    def value(block: str, label: str) -> float:
+        return float(next(ln for ln in block.splitlines() if label in ln).split()[-1])
+
+    # Fixed seeds: RC 0.47 / SPA 0.52 on noise, both 0.000 with the edge; StepM finds
+    # nothing in the noise market and exactly the one skilled variant otherwise.
+    assert value(noise, "Reality Check") > 0.2
+    assert value(noise, "SPA consistent") > 0.2
+    assert value(noise, "beating the benchmark") == 0
+    assert value(edge, "Reality Check") < 0.05
+    assert value(edge, "SPA consistent") < 0.05
+    assert value(edge, "beating the benchmark") == 1
+    assert "(variant 0)" in tail
+    lower, upper = value(tail, "lower"), value(tail, "upper")
+    assert lower < value(tail, "Sharpe ratio of the winner") < upper
+    assert value(tail, "block length") >= 1.0
+    assert 0.0 < value(tail, "equal-Sharpe") <= 1.0

@@ -270,7 +270,7 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   (Done; `check_int` (bounds optional; default cap `intp` max, `maximum=None` where the old
   check had no cap) and `check_mean_block_length` in `_validation.py`; 13 copies replaced;
   `data_snooping.py` no longer imports private helpers from `bootstrap.py`.)
-- [ ] **R2026-50.3** Runnable example for the M7 / P tools. size: S. deps: none. `examples/`
+- [x] **R2026-50.3** Runnable example for the M7 / P tools. size: S. deps: none. `examples/`
   only covers M1–M5; nothing shows the bootstrap interval, the test of equal Sharpe ratios or
   the data-snooping tests together. Accept: `examples/data_snooping.py` (< 80 lines, no
   network): N noise strategies plus one with an edge against a benchmark →
@@ -278,6 +278,8 @@ Rules: work milestone by milestone, first unblocked `[ ]` task first. See `CLAUD
   `sharpe_ratio_confidence_interval` with `optimal_block_length`, and
   `sharpe_ratio_difference_test` of the best two; smoke test in `tests/examples/`; README
   usage section links it.
+  (Done; `examples/data_snooping.py`, 71 lines, ~1 s; smoke test asserts the noise / edge
+  verdicts.)
 
 - [x] **M7.1** Sample uniqueness and sequential bootstrap (AFML ch. 4) for overlapping
   labels. size: M.

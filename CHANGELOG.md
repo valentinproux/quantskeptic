@@ -122,6 +122,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `StepMResult.adjusted_pvalues`: Romano & Wolf (2016) step-down adjusted p-values of
   `stepm`, the smallest familywise error rate at which each strategy is declared to beat
   the benchmark (`rejected == adjusted_pvalues <= alpha` for every `alpha`).
+- `examples/data_snooping.py`: Reality Check, SPA and StepM on 50 variants against a
+  benchmark (noise only vs one genuine edge), then the winner's bootstrap Sharpe interval
+  with the Politis–White block length and the equal-Sharpe test against the runner-up.
 
 ### Changed
 - Integer arguments share one validator: a few error messages changed wording (e.g.

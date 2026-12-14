@@ -14,6 +14,21 @@ Template:
 
 ---
 
+## 2026-12-14 UTC — R2026-50.3 Runnable example for the M7 / P tools — done
+- What: `examples/data_snooping.py` (71 lines, ~1 s): 50 variants = benchmark + tracking
+  noise, variant 0 with an 8 bp/day edge; `reality_check`, `superior_predictive_ability`,
+  `stepm` (with adjusted p-values) on the noise-only market and with the edge, then the
+  winner's `sharpe_ratio_confidence_interval` with `optimal_block_length` and
+  `sharpe_ratio_difference_test` against the runner-up. Smoke test in
+  `tests/examples/test_examples.py`; README and CHANGELOG link it.
+- Validation: the verdicts follow from the construction (RC 0.47 / SPA 0.52 / StepM 0 on
+  noise; 0.000 / 0.000 / exactly variant 0 with the edge); the test checks those and that
+  the interval contains the point estimate. Gate green.
+- Notes: Self-review: replaced an unreadable starred-tuple split in the smoke test; checked
+  the stated information ratio (0.0008 / 0.005 · √252 ≈ 2.5). Remote CI green on the last 3
+  runs at session start. Gate must run after `source .venv/bin/activate`.
+- Next: M7.8 (release preparation).
+
 ## 2026-12-14 UTC — R2026-50.2 One shared integer-argument validator — done
 - What: `check_int(value, name, minimum=None, maximum=INTP_MAX)` and
   `check_mean_block_length` in `_validation.py`; 13 hand-written checks replaced in `stats/`
