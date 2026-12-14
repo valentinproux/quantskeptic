@@ -145,13 +145,13 @@ development, before any release; each describes the behavior as released.
   n_test_groups)` splits) with a `ValueError` naming the count and the fix, instead of
   running out of memory. Nothing changes at or below the limit.
 - Sharpe SE, PSR, MinTRL and DSR: the bias-corrected skewness/kurtosis estimators are now
-  documented (METHODS §3, D24; outputs unchanged) and the "non-positive variance term"
+  documented (METHODS §3; outputs unchanged) and the "non-positive variance term"
   error states its cause (corrected kurtosis below `1 + skewness²`, very short series only).
 - `probability_of_backtest_overfitting` is vectorized for the built-in `"sharpe"` and
   `"mean"` metrics: IS/OOS statistics are combined from per-block statistics instead of
   recomputed from rows, ≈ 60× faster (2 000 × 200 matrix, S = 16: 22 s → 0.4 s). Results
   agree with the previous implementation up to floating-point rounding.
-- README feature table: leakage-free cross-validation (M3) marked complete; a statistical
+- README feature table: leakage-free cross-validation marked complete; a statistical
   test now demonstrates that shuffled K-fold inflates a no-skill model's accuracy
   (≈ 0.73) while `PurgedKFold` and `CombinatorialPurgedCV` give chance (≈ 0.50).
 - README quickstart now covers the Sharpe standard error, PSR, MinTRL and the Deflated
@@ -189,7 +189,7 @@ development, before any release; each describes the behavior as released.
 - `gaussian_returns` and `noise_strategies` validate their inputs like the other
   generators: a NaN `vol` or a non-integer `n_observations` / `n_strategies` raises `ValueError`
   instead of returning NaNs or a NumPy `TypeError`.
-- Input validation sweep over the public API (M6.3a): every invalid input now raises
+- Input validation sweep over the public API: every invalid input now raises
   `ValueError`. Complex, string or `None`-containing arrays (previously a NumPy `TypeError`,
   or the imaginary part silently dropped); a NaN / infinite `mean`, an infinite `vol` or
   `df`, and non-numeric float arguments in the synthetic generators (previously NaN / inf
@@ -200,7 +200,7 @@ development, before any release; each describes the behavior as released.
   `annualize_sharpe`, `sharpe_to_tstat`, `haircut_sharpe` and the generators returned inf).
 - `minimum_track_record_length` uses `Phi^-1` of the upper tail (`norm.isf(alpha)`), so it
   stays finite for `alpha < 1.1e-16`, where `1 - alpha` rounds to 1.
-- Hypothesis fuzzing of the public API (M6.3): `expected_max_sharpe` (and the DSR) is
+- Hypothesis fuzzing of the public API: `expected_max_sharpe` (and the DSR) is
   finite for `n_trials > 2**53` (previously NaN or inf, as `1 - 1/N` rounded to 1);
   `haircut_sharpe` with `method="bhy"` no longer allocates `n_tests` floats (MemoryError
   from ~1e9 tests, "math domain error" at 2**63); `sharpe_ratio`, `sharpe_std_error`, PSR,

@@ -17,7 +17,7 @@ Reading the table:
 
 - The best in-sample Sharpe ratio grows with the size of the search although no rule has any edge, while the out-of-sample Sharpe ratio of the selected rule stays centred on 0: the in-sample number measures the search, not skill.
 - The naive PSR (against 0, ignoring the search) calls more and more of these noise rules significant as N grows. The DSR benchmarks the best Sharpe ratio against SR₀, the expected maximum of N no-skill trials, and does not.
-- SR₀ treats the N rules as independent. Crossover rules on one market are strongly correlated, so the effective number of trials is smaller than N (compare the SR₀ and best IS columns), and SR₀ is the *expected* maximum, so the DSR of a noise winner is centred near 0.5 rather than uniform: the test is conservative (METHODS §7, DECISIONS D8; effective N is task M7.4).
+- SR₀ treats the N rules as independent. Crossover rules on one market are strongly correlated, so the effective number of trials is smaller than N (compare the SR₀ and best IS columns), and SR₀ is the *expected* maximum, so the DSR of a noise winner is centred near 0.5 rather than uniform: the test is conservative (METHODS §7; `effective_number_of_trials` estimates the effective N).
 - The PBO of a search over noise is around 0.5 (METHODS §8): the IS winner is as likely as not to rank below the OOS median.
 
 Figures: `mining_noise_sharpe.png` (best IS vs OOS Sharpe ratio against N) and `mining_noise_diagnostics.png` (naive PSR, DSR and PBO against N).

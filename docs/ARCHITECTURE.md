@@ -1,9 +1,5 @@
 # Architecture
 
-> Agents may extend this file when they add a module, but must not change the
-> layout, the dependency policy or the API conventions without a human decision
-> recorded in `DECISIONS.md`.
-
 ## Package layout
 
 ```
@@ -38,16 +34,13 @@ experiments/             # Monte Carlo studies (outputs go to experiments/result
 docs/                    # VISION, ARCHITECTURE, METHODS, report/
 ```
 
-New sub-packages require a `DECISIONS.md` entry.
-
 ## Dependency policy
 
 - **Runtime:** `numpy`, `scipy`, `pandas`. Nothing else.
 - **Optional extras:** `scikit-learn` (`[sklearn]`, CV splitters integration tests),
   `matplotlib` (`[plot]`, examples and experiments only).
 - **Dev:** `pytest`, `pytest-cov`, `hypothesis`, `ruff`, `mypy`.
-- Adding any other dependency requires a human decision. Agents: write a question in
-  `QUESTIONS.md` instead.
+- Adding any other dependency requires a decision by the maintainer.
 - Library code must never import matplotlib or scikit-learn at module import time.
 
 ## API conventions

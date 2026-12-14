@@ -271,7 +271,7 @@ def test_skewed_returns_rejects_invalid(kwargs: dict[str, Any], match: str) -> N
         skewed_returns(**kwargs)
 
 
-# ------------------------------------------------------- random_signal_strategies (M5.2)
+# ------------------------------------------------------- random_signal_strategies
 
 
 def test_random_signal_strategies_hand_computed_crossover() -> None:

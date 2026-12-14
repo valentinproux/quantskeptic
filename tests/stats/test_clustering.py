@@ -1,4 +1,4 @@
-"""Tests of the private ONC building blocks (M7.6, D32)."""
+"""Tests of the private ONC building blocks."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def test_kmeans_recovers_separated_blobs() -> None:
 
 
 def test_kmeans_with_fewer_distinct_rows_than_clusters_terminates() -> None:
-    # 3 distinct rows, k = 5: at most 3 clusters, and no Lloyd cycling (D32).
+    # 3 distinct rows, k = 5: at most 3 clusters, and no Lloyd cycling.
     points = np.repeat(np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]), 4, axis=0)
     sq = onc._pairwise(points) ** 2
     labels = onc._kmeans(points, sq, 5, np.random.default_rng(0))

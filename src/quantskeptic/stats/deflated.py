@@ -40,7 +40,7 @@ __all__ = [
 EffectiveTrialsMethod = Literal["galwey", "li_ji", "nyholt", "onc"]
 _EFFECTIVE_METHODS: tuple[str, ...] = ("galwey", "li_ji", "nyholt", "onc")
 # Eigenvalues of a correlation matrix carry rounding errors of order M * eps; 1e-9 * M is a
-# ~1e6 margin while far below any meaningful fractional part (D30).
+# ~1e6 margin while far below any meaningful fractional part.
 _LI_JI_INTEGER_TOL = 1e-9
 
 
@@ -59,8 +59,8 @@ def expected_max_sharpe(n_trials: int, sr_variance: float) -> float:
 
     The formula is an asymptotic (extreme-value) approximation of ``E[max of N
     normals]``. Against the exact value it is about +2.5 % high for ``N`` in 5–10,
-    +0.9 % at ``N = 100``, +0.4 % at ``N = 1000``, and -7.9 % at ``N = 2`` (see
-    DECISIONS.md D7); it is returned as published so that DSR values match the paper.
+    +0.9 % at ``N = 100``, +0.4 % at ``N = 1000``, and -7.9 % at ``N = 2``;
+    it is returned as published so that DSR values match the paper.
 
     Parameters
     ----------
@@ -210,13 +210,13 @@ def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: floa
     ``DSR = Phi((SR - SR_0) * sqrt(T - 1) / sqrt(1 - g3 * SR + (g4 - 1) / 4 * SR^2))``
 
     where ``SR``, ``g3`` (skewness) and ``g4`` (non-excess kurtosis) are the sample
-    statistics of ``returns`` (bias-corrected moments, DECISIONS.md D24) and ``T`` its
+    statistics of ``returns`` (bias-corrected moments) and ``T`` its
     length. It thus corrects the PSR for
     selection bias (multiple trials) as well as for non-normality and sample length.
 
     Because ``SR_0`` is the *expected* maximum, under the null (all trials without
     skill) the DSR of the best trial is centred near 0.5 and exceeds 0.95 far less
-    often than 5 % when ``n_trials >= 10``: the test is conservative (DECISIONS.md D8).
+    often than 5 % when ``n_trials >= 10``: the test is conservative.
     With ``n_trials = 1``, ``SR_0 = 0`` and the DSR equals the PSR against 0.
 
     Parameters
@@ -396,7 +396,7 @@ def effective_number_of_trials(
     (much larger: Nyholt's rule is known to overstate ``M_eff`` for block structures).
     Li & Ji's ``f`` jumps from ~2 to 1 at every integer >= 2, so its estimate moves by up
     to 1 per large eigenvalue with sampling noise (up to 17 % across samples of one factor
-    model, against < 1 % for Galwey); Galwey's rule is continuous, hence the default (D30).
+    model, against < 1 % for Galwey); Galwey's rule is continuous, hence the default.
     The result is not rounded: :func:`deflated_sharpe_ratio` takes an integer, and rounding
     up (``math.ceil``) keeps the deflation conservative.
 
@@ -439,7 +439,7 @@ def effective_number_of_trials(
     unless all trials are perfectly positively correlated), and is arbitrary for
     uncorrelated trials (any ``k`` fits noise equally badly). Its cost grows like ``M^3``
     per k-means sweep: about 0.6 s for ``M = 50``, 2.5 s for ``M = 100`` and 11 s for
-    ``M = 200`` (D32).
+    ``M = 200``.
 
     With few observations (``T <= M``) the sample correlation matrix has at least
     ``M - T + 1`` zero eigenvalues, which lowers ``M_eff`` (Galwey's value cannot exceed the
@@ -514,7 +514,7 @@ def _correlation_matrix(matrix: npt.NDArray[np.float64]) -> npt.NDArray[np.float
     """Sample correlation matrix of the columns, robust to their scale.
 
     Each column is first scaled by an exact power of two to ``max|x|`` in [0.5, 1)
-    (correlations are scale-invariant; D26), so products neither overflow nor underflow.
+    (correlations are scale-invariant), so products neither overflow nor underflow.
     Columns with zero volatility (rule of :func:`sharpe_ratio`) raise ``ValueError``.
     """
     exponents = np.frexp(np.max(np.abs(matrix), axis=0))[1]

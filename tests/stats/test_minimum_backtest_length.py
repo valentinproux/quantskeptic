@@ -1,4 +1,4 @@
-"""Tests of the Minimum Backtest Length (P4; Bailey, Borwein, López de Prado & Zhu 2014)."""
+"""Tests of the Minimum Backtest Length (Bailey, Borwein, López de Prado & Zhu 2014)."""
 
 from __future__ import annotations
 

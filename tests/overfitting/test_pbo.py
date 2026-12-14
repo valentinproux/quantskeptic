@@ -127,7 +127,7 @@ def test_matches_plain_loop_reference(
     assert res.n_dropped == n_obs % n_blocks
 
 
-# ------------------------------------------------- vectorized implementation (M4.4)
+# ------------------------------------------------- vectorized implementation
 
 
 def _assert_matches_reference(m: np.ndarray, n_blocks: int, metric: PBOMetric) -> None:
@@ -218,7 +218,8 @@ def test_zero_volatility_error_names_columns_of_the_first_offending_set() -> Non
 @pytest.mark.parametrize("n_blocks", [2, 4])
 def test_constant_on_one_half_only_raises_for_any_level(level: float, n_blocks: int) -> None:
     # Flat at `level` on the first half, active on the second: the half's own std must come
-    # out at rounding level (caught by the M1.8 rule), not polluted by the distance between
+    # out at rounding level (caught by the zero-volatility rule of `sharpe_ratio`), not
+    # polluted by the distance between
     # `level` and the other half's values (a globally centred sum of squares failed this).
     m = noise_strategies(40, 3, seed=35)
     m[:20, 0] = level
@@ -231,7 +232,7 @@ def test_constant_on_one_half_only_raises_for_any_level(level: float, n_blocks: 
 
 
 def test_noise_gives_pbo_near_one_half() -> None:
-    # Backlog M4.1 acceptance: pure noise => PBO in [0.35, 0.65] for a fixed seed.
+    # Pure noise => PBO in [0.35, 0.65] for a fixed seed.
     res = probability_of_backtest_overfitting(noise_strategies(1000, 50, seed=7), n_blocks=16)
     assert res.n_combinations == 12870
     assert 0.35 <= res.pbo <= 0.65
@@ -240,7 +241,7 @@ def test_noise_gives_pbo_near_one_half() -> None:
 def test_strong_single_edge_gives_pbo_near_zero() -> None:
     # One configuration with per-period SR = 0.3 among 19 noise ones: on 500-row halves the
     # SR standard error is ~0.045, so it is selected and ranks first out of sample nearly
-    # always. Backlog M4.1 acceptance: PBO < 0.05.
+    # always: PBO < 0.05.
     m = noise_strategies(1000, 20, seed=11)
     m[:, 5] += 0.003
     res = probability_of_backtest_overfitting(m, n_blocks=16)
@@ -354,13 +355,13 @@ def test_ties_first_best_selected_and_average_oos_rank() -> None:
 
 
 def _exact_grid_pbo(ticks: np.ndarray, n_blocks: int, metric: PBOMetric) -> list[Fraction]:
-    """Relative ranks of CSCV computed in exact integer arithmetic (R2026-49.1).
+    """Relative ranks of CSCV computed in exact integer arithmetic.
 
     ``ticks`` are integer returns in units of the grid step. Within one IS or OOS set all
     columns have the same number of rows ``n``, so the mean ranks like the integer sum
     ``s`` and the Sharpe ratio ``s / sqrt(n q - s^2)`` (``q`` = sum of squares) ranks like
     the exact rational ``sign(s) s^2 / (n q - s^2)``. No floating point is involved, so
-    every tie is detected exactly; selection and ranks follow D14 (first IS best, average
+    every tie is detected exactly; selection and ranks follow METHODS §8 (first IS best, average
     OOS rank).
     """
     n_obs, n_cols = ticks.shape
@@ -401,8 +402,8 @@ def _exact_grid_pbo(ticks: np.ndarray, n_blocks: int, metric: PBOMetric) -> list
 def test_grid_valued_returns_match_exact_integer_reference(
     metric: PBOMetric, n_obs: int, n_cols: int, ticks_std: float
 ) -> None:
-    # R2026-49.1: returns on a 0.001 grid tie often in rational arithmetic, but sums taken
-    # in a different order differ by rounding. Before the tie tolerance (D23), the built-in
+    # Returns on a 0.001 grid tie often in rational arithmetic, but sums taken
+    # in a different order differ by rounding. Before the tie tolerance, the built-in
     # mean disagreed with this exact reference on 41 of 200 matrices of 160 x 6. The
     # relative ranks are k / (2 (N + 1)), so they must match the exact values to rounding.
     rng = np.random.default_rng(2026)
@@ -513,7 +514,7 @@ def test_unknown_metric_raises() -> None:
 
 
 def test_zero_volatility_column_raises_for_sharpe_but_not_mean() -> None:
-    # A non-representable constant (std ~1e-18, not 0) must be caught, as in M1.8.
+    # A non-representable constant (std ~1e-18, not 0) must be caught, as by `sharpe_ratio`.
     m = noise_strategies(40, 3, seed=0)
     m[:, 2] = 0.01
     with pytest.raises(ValueError, match=r"columns \[2\] have zero volatility"):
@@ -619,12 +620,12 @@ def test_degradation_needs_two_points() -> None:
 def test_degradation_constant_series_raise(
     is_perf: list[float], oos_perf: list[float], match: str
 ) -> None:
-    # 0.1 is not representable: centred sums of squares are ~1e-34, not 0 (cf. M1.8).
+    # 0.1 is not representable: centred sums of squares are ~1e-34, not 0 (cf. `sharpe_ratio`).
     with pytest.raises(ValueError, match=match):
         degradation_regression(_result_from_pairs(is_perf, oos_perf))
 
 
-# ------------------------------------------------------------ callable metrics (M4.3)
+# ------------------------------------------------------------ callable metrics
 
 
 def _neg_max_drawdown(r: np.ndarray) -> np.ndarray:
@@ -645,7 +646,7 @@ def test_callable_mean_equals_builtin_mean() -> None:
     assert a.prob_loss == b.prob_loss
     np.testing.assert_array_equal(a.logits, b.logits)
     np.testing.assert_array_equal(a.selected, b.selected)
-    # Not bit-identical since M4.4 (D17): the built-in mean sums whole blocks, the callable
+    # Not bit-identical: the built-in mean sums whole blocks, the callable
     # sums rows in time order. Both are exact up to rounding: |diff| ~ eps * sum|r| / n
     # ~ 1e-18 here (values ~1e-3), so rtol 1e-12 plus atol 1e-15 for means near zero.
     np.testing.assert_allclose(a.is_performance, b.is_performance, rtol=1e-12, atol=1e-15)
@@ -716,7 +717,7 @@ def test_callable_mutating_its_input_does_not_change_results() -> None:
         return np.asarray(out)
 
     # Compared with the same computation without mutation (exact equality); the built-in
-    # mean sums by block since M4.4 and is only equal to rounding (D17).
+    # mean sums by block and is only equal to rounding.
     a = probability_of_backtest_overfitting(m, n_blocks=6, metric=lambda r: r.mean(axis=0))
     b = probability_of_backtest_overfitting(m, n_blocks=6, metric=destructive_mean)
     np.testing.assert_array_equal(a.logits, b.logits)
@@ -761,7 +762,7 @@ def test_non_callable_non_string_metric_raises(metric: object) -> None:
         probability_of_backtest_overfitting(noise_strategies(40, 4, seed=0), 2, metric=metric)  # type: ignore[arg-type]
 
 
-# ---------------------------------------------------------------- combination limit (M7.5, D31)
+# ---------------------------------------------------------------- combination limit
 
 
 def test_combination_limit_constants() -> None:
@@ -775,7 +776,7 @@ def test_combination_limit_constants() -> None:
 
 @pytest.mark.parametrize("n_blocks", [24, 26, 40, 64])
 def test_too_many_combinations_raise_before_allocating(n_blocks: int) -> None:
-    # Before M7.5, n_blocks = 40 tried to build C(40, 20) ~ 1.4e11 rows (MemoryError or
+    # Without the limit, n_blocks = 40 would try to build C(40, 20) ~ 1.4e11 rows (MemoryError or
     # killed). The check runs before any combination is enumerated: peak memory stays at
     # the size of the input (128 x 2 floats), far from the 2.7e6-row arrays of S = 24.
     m = noise_strategies(128, 2, seed=0)

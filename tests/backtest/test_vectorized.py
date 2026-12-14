@@ -85,7 +85,7 @@ def test_costs_are_proportional_to_turnover_and_cost_rate() -> None:
 
 
 def test_no_look_ahead_future_returns_do_not_change_past_pnl() -> None:
-    # Backlog M5.1 acceptance: shuffling (or replacing) returns after t leaves P&L up to t.
+    # Shuffling (or replacing) returns after t leaves P&L up to t.
     rng = np.random.default_rng(3)
     w, r = rng.normal(0.0, 1.0, (60, 3)), rng.normal(0.0, 0.01, (60, 3))
     base = vectorized_backtest(w, r, cost_bps=10)
@@ -173,7 +173,7 @@ def test_result_is_frozen_and_exported() -> None:
     with pytest.raises(dataclasses.FrozenInstanceError):
         res.turnover = np.zeros(2)
     assert quantskeptic.vectorized_backtest is vectorized_backtest
-    # The function does not shadow the `quantskeptic.backtest` sub-package (D18).
+    # The function does not shadow the `quantskeptic.backtest` sub-package.
     assert inspect.ismodule(quantskeptic.backtest)
 
 

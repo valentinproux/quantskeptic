@@ -1,4 +1,4 @@
-"""Smoke, consistency and calibration tests of the DSR calibration experiment (M5.4).
+"""Smoke, consistency and calibration tests of the DSR calibration experiment.
 
 The experiment script lives outside the package (``experiments/``), so it is loaded from its
 path. Configurations are small; the published numbers are in ``experiments/results/``.
@@ -155,7 +155,7 @@ def test_main_writes_report(
 def test_quick_run_without_out_dir_leaves_results_untouched(
     cal: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # R2026-49.3: a smoke run must not overwrite the committed results. RESULTS_DIR is
+    # A smoke run must not overwrite the committed results. RESULTS_DIR is
     # redirected to a stand-in holding a "published" report, and temporary directories
     # are created under tmp_path, so the test never writes outside it.
     tiny = functools.partial(

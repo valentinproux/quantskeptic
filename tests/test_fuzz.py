@@ -1,4 +1,4 @@
-"""Hypothesis-based fuzzing of the public API for input validation (task M6.3).
+"""Hypothesis-based fuzzing of the public API for input validation.
 
 Contract (ARCHITECTURE.md, "Errors"): for *any* input, a public function either raises a
 ``ValueError`` with a message, or returns a well-formed result (finite numbers, probabilities
@@ -299,7 +299,7 @@ def test_probabilistic_sharpe_ratio(r: Any, sr_benchmark: Any) -> None:
 @given(returns_like, scalar, st.one_of(st.floats(0.0, 1.0), scalar))
 def test_minimum_track_record_length(r: Any, sr_benchmark: Any, alpha: Any) -> None:
     def valid(t: float) -> None:
-        # inf when SR <= SR* (DECISIONS D6); otherwise at least one observation.
+        # inf when SR <= SR*; otherwise at least one observation.
         assert isinstance(t, float)
         assert t == math.inf or (math.isfinite(t) and t >= 1.0), t
 

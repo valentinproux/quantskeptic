@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Quality gate. Run before every commit; CI runs exactly this script.
-# Agents must not edit this file (see CLAUDE.md).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

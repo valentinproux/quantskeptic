@@ -89,7 +89,7 @@ def sharpe_ratio_difference_test(
       ``(r_a - mu_a, r_b - mu_b, r_a^2 - gamma_a, r_b^2 - gamma_b)``, estimated with the
       prewhitened Quadratic Spectral kernel and Andrews' (1991) automatic bandwidth, as in
       the paper (on standardized columns, so that the result does not depend on the units
-      of each series; DECISIONS D29). Valid under fat tails, heteroskedasticity and serial
+      of each series). Valid under fat tails, heteroskedasticity and serial
       correlation.
     - ``method="memmel"`` (Jobson & Korkie 1981 with Memmel's 2003 correction):
       ``se^2 = (2 - 2 rho + (SR_a^2 + SR_b^2 - 2 SR_a SR_b rho^2) / 2) / T`` with ``rho`` the
@@ -168,7 +168,7 @@ def sharpe_ratio_difference_test(
     sr_a = sharpe_ratio(a)  # also rejects zero volatility and overflowing moments
     sr_b = sharpe_ratio(b)
     # Every quantity below is invariant to scaling each series by a positive constant, so
-    # each is brought to max|x| in [0.5, 1) by an exact power of two (D26, D29): fourth
+    # each is brought to max|x| in [0.5, 1) by an exact power of two: fourth
     # moments can then neither underflow nor overflow.
     x_a = _normalize_scale(a)
     x_b = _normalize_scale(b)
@@ -224,7 +224,7 @@ def _ledoit_wolf_variance(
     )
     # Standardize the columns (returns and squared returns have different units) so that the
     # prewhitening cap and the bandwidth rule see unit-free data: the test is then invariant
-    # to the scale of each series (D29). Psi transforms as D Psi D, so the gradient is
+    # to the scale of each series. Psi transforms as D Psi D, so the gradient is
     # multiplied by the column scales. All-zero columns (|r| constant) keep scale 1.
     col_scale = np.sqrt(np.mean(y * y, axis=0))
     col_scale = np.where(col_scale > 0.0, col_scale, 1.0)

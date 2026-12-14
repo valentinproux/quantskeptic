@@ -1,11 +1,11 @@
-"""Deterministic input-validation sweep over the public API (task M6.3a).
+"""Deterministic input-validation sweep over the public API.
 
 Every public function must reject invalid input with a ``ValueError`` (ARCHITECTURE.md,
 "Errors"): no ``TypeError`` leaking from NumPy, no silent NaN / inf output, no overflow
 warning. Each case below was found by calling every public function with a catalog of bad
 values (NaN, +-inf, None, bool, str, complex, empty, wrong shape, values near the float64
 limit); the cases marked "regression" returned a value or raised another exception before
-M6.3a. The hypothesis-based fuzzing pass (M6.3, ``test_fuzz.py``) extended it: its findings
+the sweep. The hypothesis-based fuzzing pass (``test_fuzz.py``) extended it: its findings
 are at the end of the catalog and of this file.
 """
 
@@ -92,7 +92,7 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
     ("student_t_returns vol overflow", lambda: qs.student_t_returns(10, 5.0, vol=1e308, seed=0)),
     ("ar1_returns overflow", lambda: qs.ar1_returns(10, 0.5, mean=1e308, vol=1e308, seed=0)),
     ("skewed_returns vol overflow", lambda: qs.skewed_returns(10, -1.0, vol=1e308, seed=0)),
-    # Found by the hypothesis pass (M6.3).
+    # Found by the hypothesis pass.
     # Regression: adjusted_tstat = inf (log p underflows once t > ~1.9e154).
     ("haircut_sharpe log p underflow", lambda: qs.haircut_sharpe(17631.0, 1e308, 11, "holm")),
     # Regression: overflow RuntimeWarning and inf P&L.
@@ -151,7 +151,7 @@ _FLOAT_PARAMS: list[tuple[str, Callable[[Any], object]]] = [
     ("skewed_returns mean", lambda v: qs.skewed_returns(5, -1.0, mean=v, seed=0)),
     ("skewed_returns vol", lambda v: qs.skewed_returns(5, -1.0, vol=v, seed=0)),
     ("skewed_returns jump_prob", lambda v: qs.skewed_returns(5, -1.0, jump_prob=v, seed=0)),
-    # Already validated before M6.3a; kept so that the sweep covers every float parameter.
+    # Already validated before the sweep; kept so that the sweep covers every float parameter.
     ("probabilistic_sharpe_ratio sr_benchmark", lambda v: qs.probabilistic_sharpe_ratio(_R, v)),
     (
         "minimum_track_record_length sr_benchmark",
@@ -275,7 +275,7 @@ def test_generator_streams_are_unchanged_by_the_new_checks() -> None:
     )
 
 
-# ---------------------------------------------------------------- found by hypothesis (M6.3)
+# ---------------------------------------------------------------- found by hypothesis
 
 
 def _upper_quantile(q: float) -> float:
@@ -340,7 +340,7 @@ def test_harmonic_number_expansion_matches_the_direct_sum() -> None:
 def test_tiny_returns_give_the_same_moment_statistics_as_scaled_ones() -> None:
     # Regression: for |r| ~ 1e-81 the fourth moments underflow to 0 and scipy divided by
     # zero (RuntimeWarning). Skewness and kurtosis are scale-invariant and a power-of-two
-    # scaling is exact, so the results must be bit-identical (D26).
+    # scaling is exact, so the results must be bit-identical.
     scale = 2.0**-280
     for r in (_R, np.array([1.0] + [0.0] * 19), _RNG.standard_t(4, 40)):
         assert qs.sharpe_std_error(r * scale) == qs.sharpe_std_error(r)
@@ -355,7 +355,7 @@ def test_tiny_returns_give_the_same_moment_statistics_as_scaled_ones() -> None:
 def test_sharpe_statistics_of_subnormal_scale_returns_are_exact(exponent: int) -> None:
     # Regression: squares of |r| ~ 1e-157 lose precision (Sharpe off by 1.5e-7 relative at
     # 2**-520) and underflow to 0 below (false "zero volatility" error); the Lo
-    # autocorrelations then divided by zero (ZeroDivisionError). D26.
+    # autocorrelations then divided by zero (ZeroDivisionError).
     scale = 2.0**exponent
     assert qs.sharpe_ratio(_R * scale) == qs.sharpe_ratio(_R)
     assert qs.sharpe_std_error(_R * scale) == qs.sharpe_std_error(_R)

@@ -1,6 +1,6 @@
 """Sharpe ratio statistics.
 
-All functions work on per-period, non-annualized excess returns (see DECISIONS.md D2).
+All functions work on per-period, non-annualized excess returns.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from quantskeptic.stats._hac import _hac_long_run_covariance, _normalize_scale
 SharpeStdErrorMethod = Literal["mertens", "hac"]
 _STD_ERROR_METHODS: tuple[str, ...] = ("mertens", "hac")
 # Minimum number of observations of the HAC standard error: the estimate fits a 2-variable
-# VAR(1) on T - 1 rows and uses the small-sample factor T / (T - 2) (D33).
+# VAR(1) on T - 1 rows and uses the small-sample factor T / (T - 2).
 _HAC_MIN_OBS = 4
 
 __all__ = [
@@ -82,7 +82,7 @@ def _scale_up_small(r: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
     powers of tiny values underflow (silently wrong Sharpe ratios from |r| ~ 1e-157, false
     "zero volatility" below, division by zero in the kurtosis from |r| ~ 1e-81). Scaling by
     a power of two is exact in floating point, so ordinary inputs give bit-identical
-    results (D26). Large values are not scaled down: their overflow raises (D25).
+    results. Large values are not scaled down: their overflow raises.
     """
     exponent = int(np.frexp(np.max(np.abs(r)))[1]) if r.size else 0
     return np.ldexp(r, -exponent) if exponent < 0 else r
@@ -95,8 +95,8 @@ _OVERFLOW_MESSAGE = (
 
 # A constant series whose value is not exactly representable (e.g. ``[0.01] * 20``) has a
 # floating-point ``np.std`` of a few ``eps * |value|`` instead of 0: numpy's pairwise
-# summation leaves the mean off by up to ~3 eps relative (measured over n = 2..1e6, see
-# M1.8 in PROGRESS.md). 1000 eps (~2.2e-13) gives a ~300x margin over that rounding noise
+# summation leaves the mean off by up to ~3 eps relative (measured over
+# n = 2..1e6). 1000 eps (~2.2e-13) gives a ~300x margin over that rounding noise
 # while staying ~1e9 below any economically meaningful volatility-to-level ratio.
 _ZERO_VOLATILITY_RTOL = 1000.0 * float(np.finfo(np.float64).eps)
 
@@ -176,7 +176,7 @@ def _autocorrelations(r: npt.NDArray[np.float64], max_lag: int) -> npt.NDArray[n
     ``rho_k = sum_t (r_t - mean)(r_{t+k} - mean) / sum_t (r_t - mean)^2``; dividing by the
     full-sample sum of squares keeps the autocorrelation sequence positive semi-definite.
     """
-    # Scale-invariant: exact power-of-two scaling avoids underflow of the products (D26).
+    # Scale-invariant: exact power-of-two scaling avoids underflow of the products.
     scaled = _scale_up_small(r)
     centered = scaled - scaled.mean()
     denom = float(np.dot(centered, centered))
@@ -270,7 +270,7 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     ``PSR = Phi((SR - SR*) * sqrt(T - 1) / sqrt(1 - g3 * SR + (g4 - 1) / 4 * SR^2))``
 
     where ``g3`` is the sample skewness and ``g4`` the sample non-excess kurtosis, both
-    bias-corrected (DECISIONS.md D24).
+    bias-corrected.
 
     Parameters
     ----------
@@ -289,7 +289,7 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     ValueError
         On invalid returns or if the variance term of the denominator is not positive,
         which only happens for very short series (bias-corrected kurtosis below
-        ``1 + g3^2``, see DECISIONS.md D24).
+        ``1 + g3^2``).
 
     References
     ----------
@@ -331,7 +331,7 @@ def _sharpe_moments(r: npt.NDArray[np.float64]) -> tuple[float, float, float]:
 
     Skewness and kurtosis use the bias-corrected (``bias=False``) sample estimators: at
     small ``T`` they give a PSR whose size is closer to nominal than the plug-in moments
-    (Monte Carlo comparison in DECISIONS.md D24).
+    (checked by Monte Carlo).
     """
     sr = sharpe_ratio(r)
     # Fourth powers underflow to 0 for |r| ~ 1e-81 (division by zero in scipy).
@@ -351,7 +351,7 @@ def _sharpe_variance_term(sr: float, skew: float, kurt: float) -> float:
     ``kurt`` is the non-excess (Pearson) kurtosis. The term equals
     ``(1 - g3 * SR / 2)^2 + (g4 - 1 - g3^2) / 4 * SR^2``, so it can only be non-positive
     when ``g4 < 1 + g3^2``: impossible for plug-in moments (Pearson's inequality), rare
-    for bias-corrected ones and only at very small ``T`` (D24). Raises ``ValueError``
+    for bias-corrected ones and only at very small ``T``. Raises ``ValueError``
     then.
     """
     variance_term = 1.0 - skew * sr + (kurt - 1.0) / 4.0 * sr**2
@@ -384,8 +384,8 @@ def sharpe_std_error(returns: ReturnsLike, method: SharpeStdErrorMethod = "merte
       ``mu / sqrt(gamma - mu^2)`` with respect to ``(mu, gamma = E[r^2])`` and ``Psi`` the
       long-run covariance of ``(r - mu, r^2 - gamma)``, estimated with the same prewhitened
       Quadratic Spectral kernel and Andrews (1991) bandwidth as
-      :func:`sharpe_ratio_difference_test` (Ledoit & Wolf 2008), times ``T / (T - 2)``
-      (DECISIONS D33). For IID returns it agrees with ``"mertens"`` up to ``O(1/T)``; with
+      :func:`sharpe_ratio_difference_test` (Ledoit & Wolf 2008), times ``T / (T - 2)``.
+      For IID returns it agrees with ``"mertens"`` up to ``O(1/T)``; with
       positively autocorrelated returns it is larger.
 
     Parameters
@@ -407,14 +407,14 @@ def sharpe_std_error(returns: ReturnsLike, method: SharpeStdErrorMethod = "merte
         On invalid returns (too few observations, non-finite values, zero volatility),
         an unknown ``method``, or if the estimated variance is not positive: for
         ``"mertens"`` this only happens for very short series (bias-corrected kurtosis below
-        ``1 + g3^2``, see DECISIONS.md D24), for ``"hac"`` only through rounding.
+        ``1 + g3^2``), for ``"hac"`` only through rounding.
 
     Notes
     -----
     The ``"hac"`` variance uses the ``1/T`` moments of Lo (2002) and Ledoit & Wolf (2008);
     the Sharpe ratio itself uses ``T - 1`` (METHODS §1), a difference of order ``1/T``.
     Lo (2002) estimates ``Psi`` with the Newey & West (1987) kernel; the library uses
-    the prewhitened QS kernel of its Sharpe difference test for consistency (D33). For
+    the prewhitened QS kernel of its Sharpe difference test for consistency. For
     Gaussian AR(1) returns with coefficient ``rho``, the asymptotic variance is
     ``(1 + rho) / (1 - rho) + SR^2 (1 + rho^2) / (2 (1 - rho^2))`` (tested).
 
@@ -483,14 +483,14 @@ def _hac_sharpe_variance(x: npt.NDArray[np.float64]) -> float:
     y = np.column_stack([x - mu, x * x - gamma])
     denom = (gamma - mu**2) ** 1.5  # 1/T variance, as Lo (2002) and Ledoit & Wolf (2008)
     gradient = np.array([gamma / denom, -mu / (2.0 * denom)])
-    # Same column standardization as the Ledoit-Wolf test (D29): the prewhitening cap and
+    # Same column standardization as the Ledoit-Wolf test: the prewhitening cap and
     # the bandwidth rule then see unit-free columns. Psi transforms as D Psi D. A constant
     # |x| gives an all-zero second column, which keeps scale 1.
     col_scale = np.sqrt(np.mean(y * y, axis=0))
     col_scale = np.where(col_scale > 0.0, col_scale, 1.0)
     gradient = gradient * col_scale
     psi, _ = _hac_long_run_covariance(y / col_scale)
-    psi *= n_obs / (n_obs - 2.0)  # small-sample factor, 2 estimated moments (D33)
+    psi *= n_obs / (n_obs - 2.0)  # small-sample factor, 2 estimated moments
     return float(gradient @ psi @ gradient / n_obs)
 
 
@@ -508,7 +508,7 @@ def minimum_track_record_length(
 
     with ``z_alpha = Phi^-1(1 - alpha)`` (one-sided), ``SR`` the per-period sample Sharpe
     ratio, ``g3`` the sample skewness and ``g4`` the sample **non-excess** kurtosis, both
-    bias-corrected (DECISIONS.md D24).
+    bias-corrected.
 
     Parameters
     ----------
@@ -524,8 +524,7 @@ def minimum_track_record_length(
     float
         MinTRL in number of observations (periods of the input returns, not years),
         not rounded. Returns ``math.inf`` when ``SR <= SR*``: no track record, however
-        long, makes the observed Sharpe ratio significantly larger than the benchmark
-        (see DECISIONS.md D6).
+        long, makes the observed Sharpe ratio significantly larger than the benchmark.
 
     Raises
     ------

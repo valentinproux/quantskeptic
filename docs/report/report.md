@@ -139,8 +139,8 @@ $t_{\text{adj}} = \Phi^{-1}(1 - p_{\text{adj}}/2)$ and to
 $SR_{\text{adj}} = t_{\text{adj}}/\sqrt{Y}$; the haircut is $1 - SR_{\text{adj}}/SR$.
 When the other $m - 1$ p-values are unknown, the implementation uses the largest
 possible adjusted p-value (all other p-values equal to 1), a conservative bound; the
-paper instead simulates the other tests from the Harvey, Liu & Zhu (2016) model (open
-question Q1 in `QUESTIONS.md`).
+paper instead simulates the other tests from the Harvey, Liu & Zhu (2016) model, which
+is not implemented.
 
 ### 2.4 Backtest overfitting: CSCV and PBO
 
@@ -280,7 +280,7 @@ uncorrelated, or the Sharpe ratio adjusted first (§2.1). The DSR exceeds 0.95 i
 0.4 % of the no-skill searches under every model: its median is close to 0.5 (0.47–0.53),
 so as a test at the 5 % level it is very conservative. This is a property of the
 construction — the benchmark $SR_0$ is the *expected* maximum, and the best of $N$ null
-Sharpe ratios is concentrated around it — not of the implementation (DECISIONS D8).
+Sharpe ratios is concentrated around it — not of the implementation.
 
 ### 3.3 Leakage in cross-validation
 
@@ -317,8 +317,8 @@ take the number of trials $N$ as given and treat the trials as independent. Real
 produce strongly correlated variants (section 3.1), so $N$ overstates the effective number
 of trials and the corrections are conservative; conversely, a researcher who reports fewer
 trials than were actually run makes them anti-conservative, and no statistic can detect
-it. Estimating an effective $N$ from the correlation matrix of the trials is planned
-(backlog M7.4).
+it. Estimating an effective $N$ from the correlation matrix of the trials
+(`effective_number_of_trials`) addresses part of this.
 
 **The DSR is a probability, not a p-value.** Its benchmark is the expected maximum of the
 null Sharpe ratios, so under the null it is centred near 0.5 and exceeds 0.95 far less
@@ -329,13 +329,13 @@ has low power against small true edges.
 **Serial correlation.** The PSR, the MinTRL and the DSR use the IID variance of the
 Sharpe ratio. Positive autocorrelation, common in returns of slow strategies or of
 smoothed (illiquid, marked-to-model) assets, inflates their false positive rate (8–10 %
-instead of 5 % for $\rho = 0.2$). The library offers Lo's annualization but not yet an
-autocorrelation-robust standard error; block-bootstrap intervals are planned (M7.2).
+instead of 5 % for $\rho = 0.2$). The library also offers Lo's annualization, an
+autocorrelation-robust (HAC) standard error and stationary-bootstrap intervals.
 
 **Multiple-testing haircut.** Without the p-values of the other tests, the haircut uses
 the most conservative adjusted p-value instead of the Harvey, Liu & Zhu simulation of the
 paper. It never understates the haircut but can be much harsher than the published
-numbers for BH and BHY (DECISIONS D9, open question Q1).
+numbers for BH and BHY.
 
 **PBO in practice.** CSCV needs the full return matrix of every configuration tried,
 which is rarely kept, and assumes the blocks are exchangeable (no regime change between
@@ -366,7 +366,7 @@ shuffled cross-validation reports 73 % accuracy where the truth is 50 %; purged 
 report 50 %. The Probabilistic Sharpe Ratio keeps its nominal size under fat tails and
 skewness but not under autocorrelation. These results are what the papers predict; the
 contribution of quantskeptic is to make them reproducible from small, typed, tested
-functions whose every convention is written down (`docs/METHODS.md`, `DECISIONS.md`) and
+functions whose every convention is written down (`docs/METHODS.md`) and
 whose behaviour has been measured rather than assumed.
 
 ## References

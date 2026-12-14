@@ -1,6 +1,6 @@
 """Mining noise: how searching over many strategies manufactures a great backtest.
 
-Monte Carlo study (BACKLOG M5.3). Every market is pure noise (IID Gaussian returns with
+Monte Carlo study. Every market is pure noise (IID Gaussian returns with
 zero mean), so no trading rule has any edge: the true Sharpe ratio of every strategy is 0.
 On each market we backtest a random search space of moving-average crossover rules
 (``random_signal_strategies``), keep the best in-sample (IS) rule out of the first ``N``
@@ -192,7 +192,7 @@ def summarize(results: MiningNoiseResults, elapsed: float | None = None) -> str:
         "correlated, so the effective number of trials is smaller than N (compare the SR₀ "
         "and best IS columns), and SR₀ is the *expected* maximum, so the DSR of a noise "
         "winner is centred near 0.5 rather than uniform: the test is conservative "
-        "(METHODS §7, DECISIONS D8; effective N is task M7.4).",
+        "(METHODS §7; `effective_number_of_trials` estimates the effective N).",
         "- The PBO of a search over noise is around 0.5 (METHODS §8): the IS winner is as "
         "likely as not to rank below the OOS median.",
         "",

@@ -53,20 +53,7 @@ Changelog = "https://github.com/valentinproux/quantskeptic/blob/main/CHANGELOG.m
 [tool.hatch.build.targets.wheel]
 packages = ["src/quantskeptic"]
 
-# The agent workflow files are not part of the distributed sources (Q4 answer B).
-[tool.hatch.build.targets.sdist]
-exclude = [
-    "/CLAUDE.md",
-    "/.claude",
-    "/PROGRESS.md",
-    "/QUESTIONS.md",
-    "/BACKLOG.md",
-    "/DECISIONS.md",
-    "/reviews",
-]
-
 # ---------------------------------------------------------------- quality settings
-# Agents must not edit the [tool.*] sections below (see CLAUDE.md).
 
 [tool.ruff]
 line-length = 100

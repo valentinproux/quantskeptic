@@ -2,7 +2,7 @@
 
 López de Prado & Lewis (2019); López de Prado (2020), Machine Learning for Asset Managers,
 ch. 4, snippets 4.1 (base clustering) and 4.2 (top-level recursion). Self-contained NumPy
-k-means and silhouette (scikit-learn is an optional dependency, D32).
+k-means and silhouette (scikit-learn is an optional dependency).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def optimal_number_of_clusters(corr: FloatArray, rng: np.random.Generator) -> li
     # Snippet 4.1: the observation matrix is the angular distance d = sqrt((1 - rho) / 2);
     # k-means and the silhouette treat its rows as points of R^M (Euclidean distance).
     # d^2 below _ROUNDING_D2 is rounding of rho = 1 (~1e-16), which sqrt would inflate to
-    # ~1e-8 distances that k-means splits: such pairs are identical trials (D32).
+    # ~1e-8 distances that k-means splits: such pairs are identical trials.
     d2 = (1.0 - corr) / 2.0
     x = np.sqrt(np.where(d2 < _ROUNDING_D2, 0.0, d2))
     clusters = _cluster_top(x, np.arange(x.shape[0], dtype=np.intp), rng)
@@ -53,7 +53,7 @@ def _cluster_top(x: FloatArray, idx: IntArray, rng: np.random.Generator) -> list
     redo = [g for g in range(len(clusters)) if tstats[g] < tstat_mean]
     # Snippet 4.2 stops when at most one cluster is below the mean. Two or more clusters
     # below it hold at least 3 variables unless both are singletons, which the book's code
-    # cannot re-cluster (k-means is tried for 2..n - 1 clusters): kept as they are (D32).
+    # cannot re-cluster (k-means is tried for 2..n - 1 clusters): kept as they are.
     if len(redo) <= 1:
         return clusters
     keys_redo = np.sort(np.concatenate([clusters[g] for g in redo]))
@@ -103,7 +103,7 @@ def _tstat(values: FloatArray) -> float:
 
     A zero spread gives ``+inf`` for a positive mean (a perfect cluster), ``-inf`` for a
     negative one and 0 for a zero mean (singletons, whose silhouette is 0); the book's
-    code divides by zero there (D32).
+    code divides by zero there.
     """
     mean = float(np.mean(values))
     std = float(np.std(values))
@@ -161,7 +161,7 @@ def _kmeans(x: FloatArray, sq_distances: FloatArray, k: int, rng: np.random.Gene
     relocates empty clusters the same way). Iterations stop when the labels no longer
     change or, as in scikit-learn, when the total squared shift of the centres is at most
     ``1e-4`` times the mean variance of the columns of ``x`` (without it, relocations made
-    Lloyd cycle until ``_MAX_ITER`` on near-duplicate rows, D32).
+    Lloyd cycle until ``_MAX_ITER`` on near-duplicate rows).
     """
     n = x.shape[0]
     tol = 1e-4 * float(np.mean(np.var(x, axis=0)))
@@ -204,7 +204,7 @@ def _kmeans_plus_plus(sq_distances: FloatArray, k: int, rng: np.random.Generator
     Each new centre is the best (lowest resulting inertia) of ``2 + floor(ln k)``
     candidates drawn with probability proportional to the squared distance to the nearest
     centre (Arthur & Vassilvitskii 2007, greedy variant). Plain k-means++ (one candidate)
-    merged blocks of a 10-block structure noticeably more often (D32). The centres are data
+    merged blocks of a 10-block structure noticeably more often. The centres are data
     points, so their squared distances are read from ``sq_distances`` (rows of ``x``).
     Returns the row indices of the ``k`` initial centres.
     """

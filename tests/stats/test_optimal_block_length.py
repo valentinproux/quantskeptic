@@ -1,4 +1,4 @@
-"""Tests of the Politis & White (2004) automatic block length (P5)."""
+"""Tests of the Politis & White (2004) automatic block length."""
 
 from __future__ import annotations
 

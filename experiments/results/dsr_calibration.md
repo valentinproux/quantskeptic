@@ -35,7 +35,7 @@ Reading the table:
 
 - N = 1 rows test the PSR. Under IID returns its size is the nominal one whatever the tails or the skewness: at SR = 0 the skewness and kurtosis terms of the PSR denominator vanish (METHODS §4), so non-normality matters for strategies with a non-zero Sharpe ratio, not for the null of no skill.
 - Under positive autocorrelation the PSR is anti-conservative: it uses the IID variance of the Sharpe ratio, which understates the true one by the factor (1 + rho) / (1 - rho). Adjust for serial correlation first (`annualize_sharpe_lo`, METHODS §2) or use a longer sampling interval.
-- N > 1 rows test the DSR of the best of N strategies. It is conservative: its benchmark SR₀ is the *expected* maximum of N null Sharpe ratios and the best one is centred near it, so the DSR is centred near 0.5 and rarely exceeds 0.95 (METHODS §7, DECISIONS D8). Autocorrelation and fat tails are inherited from the PSR, but the deflation dominates.
+- N > 1 rows test the DSR of the best of N strategies. It is conservative: its benchmark SR₀ is the *expected* maximum of N null Sharpe ratios and the best one is centred near it, so the DSR is centred near 0.5 and rarely exceeds 0.95 (METHODS §7). Autocorrelation and fat tails are inherited from the PSR, but the deflation dominates.
 - The brackets are 95 % intervals for each cell separately: across the 24 cells, a few intervals missing the theoretical rate is expected from sampling noise alone.
 
 Runtime: 73 s.

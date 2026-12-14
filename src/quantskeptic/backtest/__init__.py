@@ -1,4 +1,4 @@
-"""Minimal vectorized backtester (milestone M5)."""
+"""Minimal vectorized backtester."""
 
 from __future__ import annotations
 

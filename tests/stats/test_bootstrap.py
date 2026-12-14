@@ -1,4 +1,4 @@
-"""Tests for the stationary bootstrap and Sharpe ratio confidence intervals (M7.2)."""
+"""Tests for the stationary bootstrap and Sharpe ratio confidence intervals."""
 
 from __future__ import annotations
 

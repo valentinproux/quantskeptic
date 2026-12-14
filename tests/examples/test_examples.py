@@ -1,4 +1,4 @@
-"""The scripts in ``examples/`` run and print what their docstrings promise (M6.1)."""
+"""The scripts in ``examples/`` run and print what their docstrings promise."""
 
 from __future__ import annotations
 

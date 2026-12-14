@@ -42,8 +42,7 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 | Backtesting | Minimal vectorized backtester (one-period lag, turnover, proportional costs) | ✅ |
 | Experiments | "Mining noise", DSR calibration, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
 
-See [`BACKLOG.md`](BACKLOG.md) for the roadmap and [`docs/METHODS.md`](docs/METHODS.md)
-for the mathematical specification of every method.
+See [`docs/METHODS.md`](docs/METHODS.md) for the mathematical specification of every method.
 
 ## Installation
 
@@ -197,14 +196,12 @@ the three studies are written up in the [technical report](docs/report/report.md
 3. **Small typed API** — NumPy / pandas in, floats / arrays / dataclasses out; no hidden state.
 4. **Reproducible** — explicit seeds everywhere, no network access in tests or examples.
 
-## How this project is built
+## Development
 
-This repository is developed by **autonomous AI coding agents** (Claude Code) running in
-scheduled sessions, under a written specification ([`docs/VISION.md`](docs/VISION.md),
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`CLAUDE.md`](CLAUDE.md)) and a strict
-quality gate (ruff, mypy strict, ≥ 90 % test coverage, statistical calibration tests).
-The maintainer sets direction and reviews weekly; the session log is in
-[`PROGRESS.md`](PROGRESS.md) and design decisions in [`DECISIONS.md`](DECISIONS.md).
+The scope is set in [`docs/VISION.md`](docs/VISION.md) and the layout and conventions in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Every change passes `bash scripts/check.sh`
+(ruff, strict mypy, ≥ 90 % test coverage, statistical calibration tests), which CI runs on
+Python 3.11, 3.12 and 3.13.
 
 ## References
 

@@ -1,6 +1,6 @@
 """DSR calibration: false positive rates of PSR and DSR under non-Gaussian returns.
 
-Monte Carlo study (BACKLOG M5.4). Every simulated strategy has a true Sharpe ratio of 0.
+Monte Carlo study. Every simulated strategy has a true Sharpe ratio of 0.
 For four return models (Gaussian, fat-tailed Student-t, negatively skewed jump mixture,
 positively autocorrelated AR(1)) and two sample lengths, we measure how often
 
@@ -231,7 +231,7 @@ def summarize(
         "- N > 1 rows test the DSR of the best of N strategies. It is conservative: its "
         "benchmark SR₀ is the *expected* maximum of N null Sharpe ratios and the best one "
         "is centred near it, so the DSR is centred near 0.5 and rarely exceeds 0.95 "
-        "(METHODS §7, DECISIONS D8). Autocorrelation and fat tails are inherited from the "
+        "(METHODS §7). Autocorrelation and fat tails are inherited from the "
         "PSR, but the deflation dominates.",
         "- The brackets are 95 % intervals for each cell separately: across the "
         f"{len(rows)} cells, a few intervals missing the theoretical rate is expected from "

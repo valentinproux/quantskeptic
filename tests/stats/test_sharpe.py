@@ -62,7 +62,7 @@ def test_sharpe_ratio_rejects_zero_volatility() -> None:
 
 
 # Constants that are not exactly representable in binary floating point: np.std of the
-# repeated value is a few eps * |c|, not 0 (M1.8). Lengths >= 3 so the PSR / MinTRL /
+# repeated value is a few eps * |c|, not 0. Lengths >= 3 so the PSR / MinTRL /
 # standard-error paths reach the volatility check instead of the min_obs check.
 NON_REPRESENTABLE_CONSTANTS = [
     [0.01] * 20,
@@ -251,7 +251,7 @@ def test_lo_rejects_too_short_samples_and_bad_returns() -> None:
     with pytest.raises(ValueError, match="max_lag"):
         annualize_sharpe_lo([0.01, 0.02, -0.01], 12)  # default max_lag = 11 >= T
     with pytest.raises(ValueError, match="zero volatility"):
-        annualize_sharpe_lo([0.25] * 20, 12)  # exactly representable (see M1.8)
+        annualize_sharpe_lo([0.25] * 20, 12)  # exactly representable
     with pytest.raises(ValueError, match="returns"):
         annualize_sharpe_lo([0.01, np.nan, 0.0], 2)
 
@@ -281,7 +281,7 @@ def test_sharpe_std_error_gaussian_closed_form() -> None:
 def test_sharpe_std_error_monte_carlo_gaussian() -> None:
     # Independent check: the empirical std of SR-hat over 2 000 Gaussian samples matches the
     # mean estimated standard error. The relative std error of a sample std from 2 000 draws
-    # is ~1/sqrt(4000) ~ 1.6 %, so the 10 % tolerance (backlog acceptance) is > 6 sigma.
+    # is ~1/sqrt(4000) ~ 1.6 %, so the 10 % tolerance is > 6 sigma.
     rng = np.random.default_rng(2027)
     samples = rng.normal(0.1, 1.0, size=(2_000, 250))
     sr = samples.mean(axis=1) / samples.std(axis=1, ddof=1)
@@ -529,7 +529,7 @@ def test_psr_rejects_degenerate_variance_term() -> None:
 
 
 def test_moments_are_the_bias_corrected_estimators() -> None:
-    # D24: g3 = G1 = g1 sqrt(T (T - 1)) / (T - 2) and the adjusted Pearson kurtosis
+    # Bias-corrected: g3 = G1 = g1 sqrt(T (T - 1)) / (T - 2) and the adjusted Pearson kurtosis
     # G2 + 3, G2 = ((T + 1) g2 + 6) (T - 1) / ((T - 2) (T - 3)), from plug-in moments
     # computed by hand (Joanes & Gill 1998, estimators G1 and G2).
     r = np.random.default_rng(41).exponential(1.0, 12) - 0.8
@@ -544,7 +544,7 @@ def test_moments_are_the_bias_corrected_estimators() -> None:
 
 
 def test_variance_term_fails_only_below_the_pearson_bound() -> None:
-    # D24: 1 - g3 SR + (g4 - 1)/4 SR^2 = (1 - g3 SR/2)^2 + (g4 - 1 - g3^2)/4 SR^2, so the
+    # 1 - g3 SR + (g4 - 1)/4 SR^2 = (1 - g3 SR/2)^2 + (g4 - 1 - g3^2)/4 SR^2, so the
     # error can only fire when the corrected kurtosis is below 1 + g3^2, which plug-in
     # moments never are. At T = 4 and SR = 0.5 it happens in about 4 % of Gaussian samples.
     rng = np.random.default_rng(42)
@@ -594,7 +594,7 @@ def test_mintrl_gaussian_hand_computed_value() -> None:
 
 @pytest.mark.parametrize(("sr_benchmark", "alpha"), [(0.0, 0.05), (0.02, 0.01), (-0.03, 0.2)])
 def test_psr_at_mintrl_equals_one_minus_alpha(sr_benchmark: float, alpha: float) -> None:
-    # Backlog M1.2 acceptance: PSR computed at T = MinTRL (same moments) equals 1 - alpha.
+    # PSR computed at T = MinTRL (same moments) equals 1 - alpha.
     r = np.random.default_rng(22).exponential(0.01, 400) - 0.0085  # skewed, SR ~ 0.15
     sr, skew, kurt = _sharpe_moments(r)
     mintrl = minimum_track_record_length(r, sr_benchmark=sr_benchmark, alpha=alpha)
@@ -628,7 +628,7 @@ def _standardized_gamma(
 def test_mintrl_monte_carlo_with_known_population_moments(
     shape: float, sign: float, sr: float, sr_benchmark: float, alpha: float
 ) -> None:
-    # Backlog R2026-49.4: an independent check of MinTRL that never goes through the PSR.
+    # An independent check of MinTRL that never goes through the PSR.
     # Population MinTRL from the known moments (Bailey & López de Prado 2012):
     g3 = sign * 2.0 / math.sqrt(shape)
     g4 = 3.0 + 6.0 / shape
@@ -685,7 +685,7 @@ def test_mintrl_is_scale_invariant() -> None:
 
 @pytest.mark.parametrize("offset", [0.0, 0.05])
 def test_mintrl_is_infinite_when_sharpe_does_not_beat_benchmark(offset: float) -> None:
-    # DECISIONS.md D6: SR <= SR* returns inf (including the boundary SR == SR*).
+    # SR <= SR* returns inf (including the boundary SR == SR*).
     r = gaussian_returns(300, mean=0.0005, vol=0.01, seed=26)
     assert minimum_track_record_length(r, sr_benchmark=sharpe_ratio(r) + offset) == math.inf
     assert minimum_track_record_length(-np.abs(r) - 0.001) == math.inf

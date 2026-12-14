@@ -119,7 +119,7 @@ class CombinatorialPurgedCV:
             raise ValueError(
                 f"n_test_groups must be smaller than n_groups={n_groups}, got {n_test_groups}."
             )
-        # Checked here, before split() / paths() enumerate the C(N, k) combinations (D31).
+        # Checked here, before split() / paths() enumerate the C(N, k) combinations.
         check_n_combinations(
             n_groups,
             n_test_groups,

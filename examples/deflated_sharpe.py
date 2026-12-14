@@ -44,7 +44,7 @@ show(
 show("Deflated Sharpe Ratio", best.deflated_sharpe_ratio)
 
 # 2. Multiple testing (Harvey & Liu 2015): haircut the Sharpe ratio for 100 tests. Without
-#    the other tests' p-values the haircut is a conservative bound (DECISIONS D9).
+#    the other tests' p-values the haircut is a conservative bound.
 haircut = haircut_sharpe(sharpe_annual, years=N_OBS / PERIODS, n_tests=N_TRIALS, method="bhy")
 show("BHY-haircut Sharpe ratio", haircut.haircut_sharpe_ratio, ".2f")
 

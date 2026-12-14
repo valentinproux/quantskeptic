@@ -233,7 +233,7 @@ def test_error_rates_under_the_global_null() -> None:
     assert float(np.mean(np.any(p <= alpha, axis=1))) == pytest.approx(1 - 0.95**20, abs=0.03)
 
 
-# ================================================================ M2.2: Sharpe haircut
+# ================================================================ Sharpe haircut
 # Harvey & Liu (2015), "Backtesting", JPM 42(1). Paper values below are quoted from the
 # text of the published PDF (people.duke.edu/~charvey, P120_Backtesting.PDF).
 
@@ -265,7 +265,7 @@ def test_harvey_liu_six_pvalue_example() -> None:
     # four match (to the paper's 4 decimals). The paper leaves the largest p-value
     # unadjusted (p~_(M) = p_(M)), whereas Benjamini & Yekutieli (2001) and scipy's "by"
     # scale it by c(M), so the last two become (6 c / 5) 0.045 = 0.1323 and c 0.06 = 0.147.
-    # We follow BY / scipy (see DECISIONS D9).
+    # We follow BY / scipy.
     bhy = adjust_pvalues(p, method="bhy")
     c6 = sum(1 / k for k in range(1, 7))
     np.testing.assert_allclose(bhy[:4], 0.0496, atol=5e-5)

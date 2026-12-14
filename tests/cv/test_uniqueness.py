@@ -1,4 +1,4 @@
-"""Tests for label concurrency, average uniqueness and the sequential bootstrap (M7.1)."""
+"""Tests for label concurrency, average uniqueness and the sequential bootstrap."""
 
 from __future__ import annotations
 

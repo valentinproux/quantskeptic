@@ -1,4 +1,4 @@
-"""Tests of the Sharpe ratio difference test (M7.3, METHODS §16)."""
+"""Tests of the Sharpe ratio difference test (METHODS §16)."""
 
 from __future__ import annotations
 
@@ -160,7 +160,7 @@ def test_invariant_to_scaling_each_series(method: str) -> None:
     a, b = _pair(rng, 300, phi=0.2, sr=(0.1, 0.03))
     base = qs.sharpe_ratio_difference_test(a, b, method=method)
     # Each series in its own units; powers of two down to 2**-600 (whose fourth moments
-    # underflow without the rescaling of D26) and arbitrary factors.
+    # underflow without the power-of-two rescaling) and arbitrary factors.
     for fa, fb in ((2.0**-20, 2.0**-3), (2.0**-600, 0.5), (3.7, 0.013), (1e-120, 1e50)):
         scaled = qs.sharpe_ratio_difference_test(a * fa, b * fb, method=method)
         assert scaled.difference == pytest.approx(base.difference, rel=1e-12)
@@ -225,11 +225,11 @@ def test_misaligned_pandas_indexes_raise() -> None:
 @pytest.mark.parametrize("method", ["hac", "memmel"])
 def test_huge_returns_are_handled_by_exact_rescaling(method: str) -> None:
     # |r| ~ 1e150: the Sharpe ratios are finite but r^4 overflows float64; each series is
-    # rescaled by an exact power of two first (D29), so the result equals the unscaled one.
+    # rescaled by an exact power of two first, so the result equals the unscaled one.
     base = qs.sharpe_ratio_difference_test(_A, _B, method=method)
     huge = qs.sharpe_ratio_difference_test(_A * 2.0**500, _B * 2.0**498, method=method)
     assert huge == base
-    # Beyond, the Sharpe ratio itself overflows (D25).
+    # Beyond, the Sharpe ratio itself overflows.
     with pytest.raises(ValueError, match="overflow"):
         qs.sharpe_ratio_difference_test(_A * 1e307, _B, method=method)
 

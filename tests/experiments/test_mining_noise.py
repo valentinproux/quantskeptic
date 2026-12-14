@@ -1,4 +1,4 @@
-"""Smoke and consistency tests of the mining-noise experiment (M5.3).
+"""Smoke and consistency tests of the mining-noise experiment.
 
 The experiment script lives outside the package (``experiments/``), so it is loaded from its
 path. Configurations are tiny: these tests check the plumbing and the invariants of the
@@ -166,7 +166,7 @@ def test_format_number(mining: ModuleType, value: float, expected: str) -> None:
 def test_quick_run_without_out_dir_leaves_results_untouched(
     mining: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # R2026-49.3: a smoke run must not overwrite the committed results. RESULTS_DIR is
+    # A smoke run must not overwrite the committed results. RESULTS_DIR is
     # redirected to a stand-in holding a "published" report, and temporary directories
     # are created under tmp_path, so the test never writes outside it.
     pytest.importorskip("matplotlib")

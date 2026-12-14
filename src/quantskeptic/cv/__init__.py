@@ -1,4 +1,4 @@
-"""Leakage-free cross-validation for financial time series (M3) and label uniqueness (M7.1)."""
+"""Leakage-free cross-validation for financial time series and label uniqueness."""
 
 from __future__ import annotations
 

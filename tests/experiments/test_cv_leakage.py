@@ -1,4 +1,4 @@
-"""Smoke and consistency tests of the CV leakage experiment (M5.5).
+"""Smoke and consistency tests of the CV leakage experiment.
 
 The experiment script lives outside the package (``experiments/``), so it is loaded from its
 path. The statistical claim itself (shuffled K-fold inflated, purged splitters at chance) is
@@ -112,7 +112,7 @@ def test_main_writes_report(
 def test_quick_run_without_out_dir_leaves_results_untouched(
     leak: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # R2026-49.3: a smoke run must not overwrite the committed results. RESULTS_DIR is
+    # A smoke run must not overwrite the committed results. RESULTS_DIR is
     # redirected to a stand-in holding a "published" report, and temporary directories
     # are created under tmp_path, so the test never writes outside it.
     tiny = functools.partial(leak.LeakageConfig, horizons=(3,), n_obs=200)

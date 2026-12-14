@@ -1,4 +1,4 @@
-"""Consistency checks of the public API (M1.7): exports, names and docstrings."""
+"""Consistency checks of the public API: exports, names and docstrings."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ SUBPACKAGES = [
 
 def _discover_public_modules() -> list[str]:
     # Every non-private module of every sub-package, found by walking the package, so a new
-    # module cannot be left out of the export checks (`stats.data_snooping` was, R2026-50.1).
+    # module cannot be left out of the export checks (`stats.data_snooping` was).
     found = []
     for package_name in SUBPACKAGES:
         package = importlib.import_module(package_name)
@@ -90,7 +90,7 @@ def _public_functions() -> list[str]:
 
 @pytest.mark.parametrize("name", _public_functions())
 def test_public_function_docstring_sections(name: str) -> None:
-    # CLAUDE.md / ARCHITECTURE: NumPy docstring with References and a runnable example.
+    # ARCHITECTURE: NumPy docstring with References and a runnable example.
     doc = inspect.getdoc(getattr(quantskeptic, name)) or ""
     for section in ("Parameters", "Returns", "References", "Examples"):
         assert f"{section}\n{'-' * len(section)}" in doc, f"{name}: missing {section}"
@@ -128,7 +128,7 @@ def test_public_classes_are_documented() -> None:
 def test_argument_names_follow_the_api_vocabulary(
     name: str, keyword: str, old_keyword: str
 ) -> None:
-    # Q3 answer C and D39: the Sharpe ratio argument is `sharpe_ratio` everywhere and the
+    # The Sharpe ratio argument is `sharpe_ratio` everywhere and the
     # series length is spelled `n_observations`, as in `stationary_bootstrap`.
     parameters = inspect.signature(getattr(quantskeptic, name)).parameters
     assert next(iter(parameters)) == keyword

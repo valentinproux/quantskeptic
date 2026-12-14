@@ -42,8 +42,8 @@ def test_exact_reference_matches_known_closed_forms() -> None:
 
 
 # Measured relative error of the Bailey & López de Prado approximation vs the exact value:
-# +2.33 % (N = 10), +0.92 % (N = 100), +0.42 % (N = 1000). The backlog's 2 % target cannot
-# hold at N = 10 (DECISIONS.md D7); tolerances below are the measured error plus ~0.3 %.
+# +2.33 % (N = 10), +0.92 % (N = 100), +0.42 % (N = 1000). A 2 % target cannot
+# hold at N = 10; tolerances below are the measured error plus ~0.3 %.
 @pytest.mark.parametrize(("n", "rel_tol"), [(10, 0.026), (100, 0.012), (1000, 0.007)])
 def test_expected_max_sharpe_vs_exact_expected_maximum(n: int, rel_tol: float) -> None:
     approx = expected_max_sharpe(n, 1.0)
@@ -318,7 +318,7 @@ def test_dsr_best_of_noise_trials_is_conservative_and_centred() -> None:
     # *expected* maximum), and the spread of the maximum is much smaller than the
     # standard error used by the PSR. Hence the DSR is centred near 0.5 and exceeds
     # 0.95 far less than 5 % of the time (measured: 0 / 500), i.e. the 95 % test is
-    # conservative (DECISIONS.md D8). The undeflated PSR of the same best trial
+    # conservative. The undeflated PSR of the same best trial
     # exceeds 0.95 in the large majority of cases: this is the selection bias.
     rng = np.random.default_rng(22)
     dsr, psr = [], []
@@ -336,7 +336,7 @@ def test_dsr_best_of_noise_trials_is_conservative_and_centred() -> None:
 
 
 # ---------------------------------------------------------------- effective number of trials
-# M7.4. Exact sample correlation structures are built from columns of a Hadamard matrix
+# Exact sample correlation structures are built from columns of a Hadamard matrix
 # (orthogonal, zero-mean +-1 patterns), so the expected M_eff follow by hand.
 
 
@@ -476,7 +476,7 @@ def test_effective_trials_edge_cases(trials: np.ndarray, method: str, match: str
         quantskeptic.effective_number_of_trials(trials, method)
 
 
-# ---------------------------------------------------------------- ONC (M7.6, D32)
+# ---------------------------------------------------------------- ONC
 
 
 def _block_trials(sizes: list[int], noise: float, seed: int, n_obs: int = 1000) -> np.ndarray:
@@ -499,7 +499,7 @@ def _block_trials(sizes: list[int], noise: float, seed: int, n_obs: int = 1000) 
 def test_onc_recovers_the_number_of_blocks(sizes: list[int], noise: float) -> None:
     # Population: b independent blocks, so the number of independent trials is b. Checked
     # on 3 data/k-means seeds each; prototype runs on 35 block structures up to M = 100
-    # (5 x 20, 10 x 10 at correlation 0.5) all recovered b (D32).
+    # (5 x 20, 10 x 10 at correlation 0.5) all recovered b.
     for seed in range(3):
         trials = _block_trials(sizes, noise, seed)
         n_eff = quantskeptic.effective_number_of_trials(trials, "onc", seed=seed)
@@ -510,7 +510,7 @@ def test_onc_versus_galwey_on_the_factor_model() -> None:
     # Factor model of test_effective_trials_recovers_population_values_of_a_factor_model:
     # 6 blocks of 15 trials, within-block correlation 1 / 1.09. ONC finds the 6 blocks;
     # Galwey's eigenvalue rule also counts the 84 small noise eigenvalues (population
-    # value 23.99) -- the two answer different questions (D32).
+    # value 23.99) -- the two answer different questions.
     from quantskeptic.stats.deflated import _effective_number_from_eigenvalues
 
     rho = 1.0 / 1.09

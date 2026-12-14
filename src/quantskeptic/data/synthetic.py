@@ -438,7 +438,7 @@ def random_signal_strategies(
     with np.errstate(over="ignore", under="ignore"):  # checked just below
         prices = np.cumprod(1.0 + returns)
     # A compounded path beyond float64 (inf) or underflowing to 0 would give meaningless
-    # crossover signals (D25: overflow raises).
+    # crossover signals (overflow raises).
     if not (np.all(np.isfinite(prices)) and np.all(prices > 0.0)):
         raise ValueError(
             "the compounded price path of asset_returns overflows or underflows float64; "

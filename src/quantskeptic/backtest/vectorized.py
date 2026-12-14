@@ -128,7 +128,7 @@ def vectorized_backtest(
         turnover = np.abs(weights - previous).sum(axis=1)
         costs = cost * _BPS * turnover
         net = gross - costs
-    # Finite inputs near the float64 limit can overflow in the products or sums (D25):
+    # Finite inputs near the float64 limit can overflow in the products or sums:
     # refuse them rather than return inf / NaN P&L.
     if not all(np.all(np.isfinite(a)) for a in (gross, turnover, costs, net)):
         raise ValueError(

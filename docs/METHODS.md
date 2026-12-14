@@ -1,9 +1,8 @@
 # Methods reference
 
 The mathematical specification of every method implemented in quantskeptic.
-**Code must match this file.** When an agent implements a method, it checks the
-formula here against the original paper, fixes this file if it finds an error
-(and logs it in `DECISIONS.md`), and marks the status column.
+**Code must match this file.** Each formula here was checked against the original paper
+when the method was implemented.
 
 Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 `γ3` sample skewness, `γ4` sample **non-excess** kurtosis (= 3 for a Gaussian),
@@ -11,24 +10,24 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 
 | # | Method | Module | Status |
 |---|--------|--------|--------|
-| 1 | Sharpe ratio, annualization | `stats/sharpe.py` | done (M0) |
-| 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | done (M1.3) |
-| 3 | Sharpe standard error under non-normality; HAC variant (Lo 2002) | `stats/sharpe.py`, `stats/_hac.py` | done (M1.1; HAC P1) |
-| 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done (M0) |
-| 5 | Minimum Track Record Length | `stats/sharpe.py` | done (M1.2; Monte Carlo check R2026-49.4) |
-| 6 | Expected maximum Sharpe over N trials; Minimum Backtest Length | `stats/deflated.py` | done (M1.5; MinBTL P4) |
-| 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done (M1.6; calibration study M5.4) |
-| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done (M4.1–M4.4; size limit M7.5) |
-| 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done (M2.1, M2.2) |
-| 10 | Purged K-fold with embargo | `cv/purged.py` | done (M3.1; leakage study M5.5) |
-| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done (M3.3, M3.4; size limit M7.5) |
-| 12 | Walk-forward splits | `cv/walk_forward.py` | done (M3.2) |
-| 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done (M5.1; used by M5.2, M5.3) |
-| 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done (M7.1) |
-| 15 | Stationary bootstrap confidence interval for the Sharpe ratio; automatic block length | `stats/bootstrap.py` | done (M7.2; block length P5) |
-| 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done (M7.3) |
-| 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done (M7.4, M7.6) |
-| 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA, Romano–Wolf StepM and adjusted p-values) | `stats/data_snooping.py` | done (P2, P3; adjusted p-values P7) |
+| 1 | Sharpe ratio, annualization | `stats/sharpe.py` | done |
+| 2 | Autocorrelation-adjusted annualization (Lo 2002) | `stats/sharpe.py` | done |
+| 3 | Sharpe standard error under non-normality; HAC variant (Lo 2002) | `stats/sharpe.py`, `stats/_hac.py` | done |
+| 4 | Probabilistic Sharpe Ratio | `stats/sharpe.py` | done |
+| 5 | Minimum Track Record Length | `stats/sharpe.py` | done |
+| 6 | Expected maximum Sharpe over N trials; Minimum Backtest Length | `stats/deflated.py` | done |
+| 7 | Deflated Sharpe Ratio | `stats/deflated.py` | done |
+| 8 | Probability of Backtest Overfitting (CSCV) | `overfitting/pbo.py` | done |
+| 9 | Multiple-testing corrections & Sharpe haircut | `stats/multiple_testing.py` | done |
+| 10 | Purged K-fold with embargo | `cv/purged.py` | done |
+| 11 | Combinatorial Purged CV | `cv/combinatorial.py` | done |
+| 12 | Walk-forward splits | `cv/walk_forward.py` | done |
+| 13 | Vectorized backtest (lag, turnover, costs) | `backtest/vectorized.py` | done |
+| 14 | Label concurrency, average uniqueness, sequential bootstrap | `cv/uniqueness.py` | done |
+| 15 | Stationary bootstrap confidence interval for the Sharpe ratio; automatic block length | `stats/bootstrap.py` | done |
+| 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done |
+| 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done |
+| 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA, Romano–Wolf StepM and adjusted p-values) | `stats/data_snooping.py` | done |
 
 ---
 
@@ -59,14 +58,14 @@ Mertens (2002), Opdyke (2007); form used by Bailey & López de Prado (2012):
 
 Gaussian special case (γ3 = 0, γ4 = 3): `sqrt((1 + SR̂²/2) / (T − 1))`.
 
-Estimators (D24): `γ3` and `γ4` are the **bias-corrected** sample skewness and non-excess
+Estimators: `γ3` and `γ4` are the **bias-corrected** sample skewness and non-excess
 kurtosis (`scipy.stats.skew(bias=False)`, `kurtosis(fisher=False, bias=False)`), used by §3,
 §4, §5 and §7. The variance term equals `(1 − γ3·SR̂/2)² + (γ4 − 1 − γ3²)/4 · SR̂²`, so it is
 non-positive only when `γ4 < 1 + γ3²`, which plug-in moments never give and corrected
 moments give only at very small `T` (0.03–0.4 % of samples at `T = 6`, ≈ 4 % of Gaussian
-samples at `T = 4`, none at `T ≥ 12` in the D24 study); the functions then raise `ValueError`.
+samples at `T = 4`, none at `T ≥ 12` in a Monte Carlo study); the functions then raise `ValueError`.
 
-**HAC variant** (`method="hac"`, P1; Lo 2002, "Non-IID returns", GMM delta method; D33).
+**HAC variant** (`method="hac"`; Lo 2002, "Non-IID returns", GMM delta method).
 With `γ = E[r²]` and `σ² = γ − μ²` (`1/T` moments), `SR = f(μ, γ) = μ / √(γ − μ²)`,
 `∇f = (γ / σ³, −μ / (2σ³))`, and
 `σ(SR̂)² = ∇f' Ψ̂ ∇f / T`, `Ψ̂` the long-run covariance of `y_t = (r_t − μ, r_t² − γ)`,
@@ -76,7 +75,7 @@ Minimum `T`: 4. For IID returns it tends to the Mertens term above; for Gaussian
 returns with coefficient `φ`: `T·Var(SR̂) → (1 + φ)/(1 − φ) + SR² (1 + φ²) / (2(1 − φ²))`
 (delta method on `(μ, σ²)`, `T·Var(σ̂²) → 2σ⁴(1 + φ²)/(1 − φ²)`, zero covariance); used as
 the test target. Lo (2002) uses the Newey–West kernel; the library reuses the §16
-estimator (D33). PSR, MinTRL and DSR keep the IID (Mertens) variance.
+estimator. PSR, MinTRL and DSR keep the IID (Mertens) variance.
 
 ## 4. Probabilistic Sharpe Ratio (PSR)
 
@@ -91,9 +90,9 @@ Probability that the true Sharpe exceeds the benchmark `SR*` (per-period units).
 
 Same reference.
 `MinTRL = 1 + (1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) · ( z_α / (SR̂ − SR*) )²`
-Defined only for `SR̂ > SR*`; for `SR̂ ≤ SR*` the function returns `inf` (DECISIONS.md D6).
+Defined only for `SR̂ > SR*`; for `SR̂ ≤ SR*` the function returns `inf`.
 The result is a number of observations (periods of the input), not years, and is not rounded.
-Validation (R2026-49.4): with known population moments, simulated track records of length
+Validation: with known population moments, simulated track records of length
 `T = ⌈MinTRL⌉` have `std(SR̂)` within ~2 % of `(SR − SR*)/z_α`, but the share with `SR̂ ≤ SR*`
 is only ≈ α: the normal approximation of `SR̂` carries an O(1/√T) skewness error (4.2–4.4 % for
 nominal 5 % at skew −1, T = 301; 10.8–11.4 % for nominal 9.9 % at skew +√2, T = 136), which
@@ -113,8 +112,8 @@ the mean of the max of N standard normals ≈ formula with V = 1.
 Accuracy (measured against the exact `E[max of N normals] = ∫ x N φ(x) Φ(x)^(N−1) dx`):
 the approximation is +2.3 % high at N = 10, +0.9 % at N = 100, +0.4 % at N = 1000 and
 −7.9 % at N = 2, so a "within 2 % for N = 10" check cannot pass; tests use per-N
-tolerances (DECISIONS.md D7). `N = 1` is undefined in the formula (`Φ⁻¹(0)`) and returns 0.
-`N` must be an integer for now (fractional effective N is revisited with M7.4).
+tolerances. `N = 1` is undefined in the formula (`Φ⁻¹(0)`) and returns 0.
+`N` must be an integer (a fractional effective N from §17 is rounded).
 
 **Minimum Backtest Length** (Bailey, Borwein, López de Prado & Zhu 2014, *Pseudo-Mathematics
 and Financial Charlatanism*, Notices of the AMS 61(5)). With `N` no-skill configurations
@@ -125,7 +124,7 @@ and Financial Charlatanism*, Notices of the AMS 61(5)). With `N` no-skill config
 `N = 1` → 0. Paper example: `N = 45`, `SR = 1` → 5 years. Implemented as
 `expected_max_sharpe(N, 1)² / SR²`, so it inherits the approximation error above: the Monte
 Carlo mean best SR over MinBTL years is `exact/approx · SR` (0.9875 · SR at `N = 45`).
-Checks: paper example, stdlib-only reference, the `2 ln N` bound, Monte Carlo. D36.
+Checks: paper example, stdlib-only reference, the `2 ln N` bound, Monte Carlo.
 
 ## 7. Deflated Sharpe Ratio (DSR)
 
@@ -142,7 +141,7 @@ Numerical example (paper): N = 100, annualized V = 1/2, annualized SR̂ = 2.5, T
 daily obs, γ3 = −3, γ4 = 10 → DSR ≈ 0.9004 with 250 days/year (0.899672 with 252, the
 value printed by an independent public implementation; both are tested).
 
-Calibration (corrected, DECISIONS.md D8): `SR₀` is the *expected* maximum, so under the
+Calibration (corrected): `SR₀` is the *expected* maximum, so under the
 null the DSR of the best of N trials is centred near 0.5, and because the spread of the
 maximum is much smaller than `σ(SR̂)`, `P(DSR > 0.95)` is far below 5 % for N ≥ 10
 (Monte Carlo: ~0 % for N = 10 and 100, T ∈ {250, 1000}): a conservative test. Only for
@@ -150,7 +149,7 @@ N = 1 (DSR = PSR against 0) is `P(DSR > 0.95) ≈ 5 %`. Tests check: N = 1 calib
 5 %; N = 100 rate ≤ 2 %, median ≈ 0.5, and the undeflated PSR of the best trial > 0.95 in
 most replications (the selection bias the DSR removes).
 
-Calibration study (M5.4, `experiments/dsr_calibration.py`, D21): rates of `PSR > 0.95`
+Calibration study (`experiments/dsr_calibration.py`): rates of `PSR > 0.95`
 (N = 1) and `DSR > 0.95` (best of N ∈ {10, 100}) under zero-mean Gaussian, Student-t (df = 5),
 skewed (skewness −1) and AR(1) (ρ = 0.2) returns, T ∈ {250, 1000}. Large-T prediction for the
 PSR: at `SR = 0` its denominator is 1, so the size is α for any IID distribution, and
@@ -175,25 +174,25 @@ performance-degradation regression), and the probability of loss
 `P(test perf of n* < 0)`. Return a frozen dataclass `PBOResult`.
 Sanity tests: pure noise ⇒ PBO ≈ 0.5; one strategy with strong true edge ⇒ PBO ≈ 0.
 
-Implementation details (M4.1, D14):
+Implementation details:
 - Combinations are enumerated in the lexicographic order of
   `itertools.combinations(range(S), S/2)` (the IS blocks); IS and OOS rows keep time order.
 - Performance statistic: per-period Sharpe ratio (`ddof = 1`, same zero-volatility rule as
   §1; a column with zero volatility on an IS or OOS set raises) or the mean return.
-- Custom metric (M4.3): a callable maps the `(rows, N)` IS or OOS block, rows in time order,
+- Custom metric: a callable maps the `(rows, N)` IS or OOS block, rows in time order,
   to `N` finite scores (higher is better); it is called twice per combination on a copy.
 - Ties: `n*` is the first maximal column; the OOS rank is the average rank of tied values.
   Two scores of one IS or OOS set tie when they differ by at most `10⁻⁹ · max|score|` of
-  that set (D23), so that ties of grid-valued returns survive rounding.
+  that set, so that ties of grid-valued returns survive rounding.
   `ω̄ ∈ [1/(N+1), N/(N+1)]`, so `λ` is always finite. `N ≥ 2` is required.
 - Validity: `S` even, `2 ≤ S ≤ T`, and each half must have at least 2 rows
-  (`(S/2)·⌊T/S⌋ ≥ 2`). At most `10⁶` combinations (M7.5, D31), hence `S ≤ 22`
+  (`(S/2)·⌊T/S⌋ ≥ 2`). At most `10⁶` combinations, hence `S ≤ 22`
   (`C(22, 11) = 705 432`; `C(24, 12) = 2 704 156` needs about 1.3 GB).
 - Null expectation: for IID (exchangeable) configurations the OOS rank of `n*` is uniform on
   `1..N`, so `E[PBO] = ⌊(N+1)/2⌋ / N` (½ for even `N`, slightly above ½ for odd `N` because
   `λ = 0` at the median rank counts as overfit). Tested by Monte Carlo.
 - Probability of loss: share of combinations with OOS performance of `n*` strictly `< 0`.
-- Vectorization (M4.4, D17): each IS/OOS set is a union of `S/2` blocks of equal size `m`,
+- Vectorization: each IS/OOS set is a union of `S/2` blocks of equal size `m`,
   so the built-in metrics are combined from per-block statistics computed once: mean =
   `Σ_b sum_b / (m S/2)`; sum of squared deviations by the parallel decomposition
   `SS = Σ_b SS_b + m Σ_b (μ_b − μ)²` (Chan, Golub & LeVeque 1983) with two-pass `SS_b`, then
@@ -202,7 +201,7 @@ Implementation details (M4.1, D14):
   vectorized. Results equal the row-wise computation up to rounding; a callable metric is
   still called on the rows, twice per combination.
 
-Performance degradation (M4.2): over the combinations `c`, fit by OLS
+Performance degradation: over the combinations `c`, fit by OLS
 `R̄_{n*_c} = α + β R_{n*_c} + ε_c` (OOS on IS performance of the selected configuration) and
 report `β`, `α` and `R² = corr(R, R̄)²`. Overfitting gives `β < 0`, but so does a genuine
 edge, because the IS and OOS halves of one sample are anti-correlated. Closed form used as a
@@ -224,7 +223,7 @@ but not in every sample, so it is a diagnostic, not a test.
   Haircut Sharpe: annualized SR → t-stat `t = SR_ann · sqrt(years)` → two-sided p-value →
   adjusted p-value given `m` tests and method → adjusted t → haircut SR. Report
   `haircut = 1 − SR_adj / SR`.
-  Details (checked against the paper, see DECISIONS D9): `t = SR_ann · sqrt(years)`
+  Details (checked against the paper): `t = SR_ann · sqrt(years)`
   (footnote 21, IID); two-sided p-value `p = 2 (1 − Φ(|t|))` (normal approximation of the
   paper's t(T − 1), which reproduces its examples); `t_adj = Φ⁻¹(1 − p_adj / 2)`,
   `SR_adj = t_adj / sqrt(years)`, so `0 ≤ SR_adj ≤ SR` and `haircut ∈ [0, 1]`; only
@@ -234,7 +233,7 @@ but not in every sample, so it is a diagnostic, not a test.
   Holm, BH and `min(1, m c(m) p)` for BHY — a conservative bound, exact for Bonferroni
   and for Holm when the strategy is the most significant. The paper instead simulates the
   other tests from the Harvey, Liu & Zhu (2016) model and takes the median adjusted
-  p-value (not implemented, Q1). Computed in log space so that huge `t` do not underflow.
+  p-value (not implemented). Computed in log space so that huge `t` do not underflow.
   Paper example: SR 0.75, 20 years → `p = 0.0008`; with its independence formula
   `p_M = 1 − (1 − p)^200 = 0.15` → `SR_adj = 0.32`; Bonferroni gives 0.315.
   The paper's BHY example leaves the largest p-value unadjusted; we keep Benjamini &
@@ -252,7 +251,7 @@ For each test fold with span `[T0, T1]`:
   `(T1, T1 + h]`, where `h = embargo` (fraction of `T` → number of observations, ceil).
 Inputs: `t1: pd.Series` indexed by `t0` (pandas DatetimeIndex or integer index).
 Without `t1`, assume `t1 = t0` (degenerates to plain contiguous K-fold + embargo).
-Details (D10): fold sizes as `KFold(shuffle=False)` (`np.array_split`); `T0` = start of
+Details: fold sizes as `KFold(shuffle=False)` (`np.array_split`); `T0` = start of
 the first test observation, `T1 = max t1` over the test fold; overlap of closed spans is
 `t0_i ≤ T1 and t1_i ≥ T0`; the embargo drops the `h` observations whose `t0` comes first
 after `T1` (AFML snippet 7.2 truncates `h = int(embargo · T)`; we round up as specified
@@ -266,14 +265,14 @@ uses `k` groups as test → `C(N, k)` splits, purged and embargoed as in (10).
 Number of backtest paths: `φ = C(N − 1, k − 1)`. Provide `paths()` mapping every group
 to the split that tests it on each path, so out-of-sample predictions can be stitched
 into `φ` full-length paths.
-Details (D12): groups as `np.array_split` (as the folds of §10); splits in the
+Details: groups as `np.array_split` (as the folds of §10); splits in the
 lexicographic order of `itertools.combinations(range(N), k)`; purging and embargo are
 applied around **each test group separately** (span `[T0_g, T1_g]`, `h` observations after
 `T1_g`), and a training observation must survive every test group of the split. For adjacent
 test groups this equals purging the merged block (tested). `k = 1` reproduces §10 exactly.
 A split left without training data raises `ValueError`. At most `C(N, k) = 10⁶` splits,
-checked by the constructor (M7.5, D31).
-Paths (D13): `paths()[g, p]` = the `p`-th split (in split order) that tests group `g`
+checked by the constructor.
+Paths: `paths()[g, p]` = the `p`-th split (in split order) that tests group `g`
 (AFML fig. 12.2); `assemble_paths(predictions)` takes one entry per split (rows in the order
 of its test indices) and returns shape `(T, φ)` (+ trailing dims), one column per path,
 with `T = Σ rows / φ`.
@@ -283,14 +282,14 @@ with `T = Σ rows / φ`.
 Expanding or rolling train window, fixed test window, optional `gap` (embargo)
 between train and test. Equivalent to scikit-learn `TimeSeriesSplit` semantics plus
 rolling windows and purging by `t1`.
-Details (D11): the last `n_splits · test_size` observations form the test blocks
+Details: the last `n_splits · test_size` observations form the test blocks
 (`test_size` default `T // (n_splits + 1)`); fold `k` tests `[s_k, s_k + test_size)` and
 trains on `[0, s_k − gap)` (expanding) or `[s_k − gap − train_size, s_k − gap)` (rolling,
 `train_size` default = the first fold's available length, and it may not exceed it), then
 purges spans overlapping the test span as in (10). No embargo: training data precede the
 test block.
 
-Leakage study (M5.5, `experiments/cv_leakage.py`, D22): 100 replications of T = 2 000
+Leakage study (`experiments/cv_leakage.py`): 100 replications of T = 2 000
 observations with three AR(1) features (ρ = 0.99) and labels `y_t = 1{r_{t+1} + … + r_{t+H} > 0}`
 of an independent white noise `r` (true accuracy 0.5, label span `[t, t + H]`), H ∈ {1, 5, 20};
 1-nearest-neighbour model; mean `cross_val_score` accuracy of shuffled / contiguous `KFold(5)`,
@@ -301,7 +300,7 @@ without / with `t1`. Every scheme scores the same data sets within a replication
 
 López de Prado, M. (2018). *Advances in Financial Machine Learning*, ch. 11 (look-ahead
 bias, transaction costs). Not a published method: the minimal convention used by the
-experiments (M5), stated here so that every number they produce can be checked.
+experiments, stated here so that every number they produce can be checked.
 
 Inputs: target weights `w[t, k]` (fraction of capital in asset `k`, decided at the end of
 period `t` with information up to `t`; any sign or leverage) and simple asset returns
@@ -319,7 +318,7 @@ ignored (turnover counts changes of targets only), there is no compounding insid
 portfolio and no financing cost (returns are excess returns, as everywhere in the library).
 No look-ahead: `g[t]` and `n[t]` depend only on `w[≤ t]` and `r[≤ t]`.
 
-Random signal strategies (M5.2, `data/synthetic.py`, D19): the search space of the
+Random signal strategies (`data/synthetic.py`): the search space of the
 mining-noise experiment. On one asset with returns `r`, price `P[t] = Π_{u≤t}(1 + r[u])`;
 for a window pair `fast < slow` drawn without replacement among
 `min_window ≤ fast < slow ≤ max_window`, the target weight is
@@ -327,7 +326,7 @@ for a window pair `fast < slow` drawn without replacement among
 with `MA_n(P)[t]` the mean of `P[t−n+1..t]`, then run through the backtest above. On an IID
 zero-mean market `w[t−1]` is independent of `r[t]`, so every rule has zero expected return.
 
-Mining-noise experiment (M5.3, `experiments/mining_noise.py`, D20): on each IID zero-mean
+Mining-noise experiment (`experiments/mining_noise.py`): on each IID zero-mean
 Gaussian market, 1 000 such rules (windows 2..100) are backtested; the first `max_window − 1`
 rows (warm-up) are dropped, the next 1 000 are in sample and the last 500 out of sample. For
 N ∈ {1, 10, 100, 1000} the best IS rule among the first N columns is selected; reported:
@@ -340,7 +339,7 @@ López de Prado, M. (2018). *Advances in Financial Machine Learning*, ch. 4 (sec
 snippets 4.1–4.9).
 
 Labels `i = 1..I` with spans `[t0_i, t1_i]` (same `t1` Series as §10) on a sorted grid of
-bars `t` (the price-series index; default here: the distinct `t0`, D27). Closed spans:
+bars `t` (the price-series index; default here: the distinct `t0`). Closed spans:
 - indicator `1_{t,i} = 1` if `t0_i ≤ t ≤ t1_i`, else 0;
 - number of concurrent events `c_t = Σ_i 1_{t,i}`;
 - uniqueness `u_{t,i} = 1_{t,i} / c_t`; average uniqueness
@@ -355,7 +354,7 @@ not reduce to the standard bootstrap for non-overlapping labels.
 Worked example (§4.5.3): `t1 = {0: 2, 2: 3, 4: 5}`, bars 0..5 → `c = [1, 1, 2, 1, 1, 1]`,
 `ū = (5/6, 3/4, 1)`; after drawing the second label `δ = (5/14, 3/14, 6/14)`, after drawing
 the third as well `δ = (5/11, 3/11, 3/11)`.
-Implementation (D27): spans are contiguous bar ranges `[s_i, e_i]`, so `c_t` is a difference
+Implementation: spans are contiguous bar ranges `[s_i, e_i]`, so `c_t` is a difference
 array and every `ū_j` a prefix-sum difference: `O(n_bars + I)` per draw, no indicator matrix.
 
 ## 15. Stationary bootstrap confidence interval for the Sharpe ratio
@@ -377,8 +376,8 @@ Interval: for `b = 1..B` resamples, `SR*_b = mean(r*_b) / std(r*_b, ddof=1)` (§
 `(1 − c)/2` and `(1 + c)/2` quantiles of `{SR*_b}` (linear interpolation) for confidence `c`
 (percentile method); bootstrap SE = `std(SR*, ddof=1)`. Default `L = T^{1/3}` (Hall et al.
 1995: optimal block-length order for variance estimation; their order for two-sided
-intervals, `T^{1/5}`, is shorter and keeps less dependence, D28), `B = 2000`. A resample with zero
-volatility (same rule as §1) raises `ValueError`. D28.
+intervals, `T^{1/5}`, is shorter and keeps less dependence), `B = 2000`. A resample with zero
+volatility (same rule as §1) raises `ValueError`.
 
 **Automatic block length** (Politis, D. N. & White, H. (2004), *Automatic Block-Length
 Selection for the Dependent Bootstrap*, Econometric Reviews 23(1); Patton, Politis & White
@@ -392,7 +391,7 @@ Flat-top window `λ(t) = 1` on `|t| ≤ 1/2`, `2(1 − |t|)` on `1/2 < |t| ≤ 1
 PPW correction; the 2004 paper's `D_SB` was wrong).
 `b̂ = (2Ĝ²/D̂_SB)^{1/3} T^{1/3} = |Ĝ/ĝ(0)|^{2/3} T^{1/3}`, clipped to `[1, b_max]`,
 `b_max = ⌈min(3√T, T/3)⌉`. Population values: AR(1) `(2φ/(1−φ²))^{2/3} T^{1/3}`; MA(1)
-`(2θ/(1+θ)²)^{2/3} T^{1/3}`; IID 0 (→ 1). `T ≥ 3`, not constant. D37.
+`(2θ/(1+θ)²)^{2/3} T^{1/3}`; IID 0 (→ 1). `T ≥ 3`, not constant.
 Checks: MA(1) and AR(1) closed forms on long series; direct two-sided transcription; IID;
 cap on over-differenced noise (`ĝ(0) → 0`); scale and shift invariance.
 
@@ -421,7 +420,7 @@ Returns `r_a, r_b` over the same `T` periods; `H0: SR_a = SR_b`; `Δ̂ = SR̂_a 
      Σ_a σ_a⁴/(1 − ρ_a)⁴` from AR(1) fits `(ρ_a, σ_a²)` of each column of `e` (Andrews 1991
      eq. 6.4, unit weights, `|ρ_a| ≤ 0.97`);
   4. recoloring `Ψ̂ = (I − Â)^{−1} Ψ̂_e (I − Â)^{−T}`, times `T / (T − 4)`.
-Implementation details (D29): the columns of `y` are standardized before steps 1–4 (and the
+Implementation details: the columns of `y` are standardized before steps 1–4 (and the
 gradient multiplied by their scales), which makes the test invariant to the units of each
 series; `Γ̂(j)` for all `j` by FFT. Minimum `T`: 6 (HAC), 3 (Memmel). Equal series (zero
 variance of `Δ̂`) raise `ValueError`.
@@ -439,11 +438,11 @@ Prado (2014); López de Prado & Lewis (2019) estimate `N` by clustering instead.
 Checks: identity → `M`; all-ones → 1; `b` blocks of `s` identical trials → `b` (Galwey,
 Li & Ji), `M − s + 1` (Nyholt); equicorrelation `ρ = 0.5`, `M = 10` → 6 (Li & Ji), 7.75
 (Nyholt), `(√5.5 + 9√0.5)²/10 ≈ 7.585` (Galwey). Results clipped to `[1, M]` (rounding only),
-not rounded; for the DSR round up. Details (D30): per-column power-of-two scaling before the
+not rounded; for the DSR round up. Details: per-column power-of-two scaling before the
 correlation; Li & Ji's `⌊·⌋` taken with a `10⁻⁹ M` tolerance (its `f` is discontinuous at
 integers ≥ 2); a zero-volatility column raises `ValueError`.
 
-ONC (M7.6, D32; López de Prado & Lewis 2019; López de Prado 2020, *Machine Learning for
+ONC (López de Prado & Lewis 2019; López de Prado 2020, *Machine Learning for
 Asset Managers*, snippets 4.1–4.2): `M_eff` = number of clusters of the trials.
 - Observations: rows of `D = sqrt((1 − ρ)/2)` (`M × M`), Euclidean distances between rows;
   `D² < 10⁻¹²` (rounding of `ρ = 1`) set to 0.
@@ -455,7 +454,7 @@ Asset Managers*, snippets 4.1–4.2): `M_eff` = number of clusters of the trials
   `t_g < mean_g t_g`, re-run the top level on their trials (`K` = their count − 1) and keep
   the kept clusters + the new ones only if the mean `t` over all of them exceeds the mean
   `t` of the re-clustered ones.
-- Conventions (D32): `t = ±∞` for zero spread with nonzero mean, 0 for zero mean; a single
+- Conventions: `t = ±∞` for zero spread with nonzero mean, 0 for zero mean; a single
   k-means cluster has silhouettes 0; two singleton clusters below the mean are not
   re-clustered; `M = 1` → 1, `M = 2` raises. Seeded by `seed`.
 Checks: recovers `b` on `b` blocks (equal and unequal sizes, within-block `ρ` down to 0.5);
@@ -482,10 +481,10 @@ whole rows of `d` (§15, mean block length `L`, `p = 1/L`, default `L = T^{1/3}`
   `μ̂^l_k = min(d̄_k, 0)`, `μ̂^c_k = d̄_k · 1{t_k < −√(2 log log T)}`, `μ̂^u_k = 0`
   (Hansen's `Z* = d* − g(d̄)`, `g_l(x) = max(x, 0)`, `g_c(x) = x · 1{x ≥ −ω̂ √(2 log log T / T)}`,
   `g_u(x) = x`). `p_i = #{T*_b > T_SPA} / B`, `p_l ≤ p_c ≤ p_u`; reported `pvalue = p_c`.
-  `T_SPA = 0` → all p-values 1 (D34). `T ≥ 3` (`log log T > 0`).
+  `T_SPA = 0` → all p-values 1. `T ≥ 3` (`log log T > 0`).
 - Same seed ⇒ same resamples for both tests. A constant differential (a strategy equal to
   the benchmark) raises `ValueError`; so does a vanishing `ω̂²` (`L` so long that every
-  resample is a rotation of the sample). D34.
+  resample is a rotation of the sample).
 Checks: direct-loop reference from Hansen's `g` form (exact p-values); `ω̂²` vs Monte Carlo
 bootstrap variance and vs the `κ` form; `N = 1` IID bootstrap vs `1 − Φ(t)`; size at the
 least favourable null; power; poor strategies inflate the RC p-value but not `p_c`.
@@ -496,16 +495,16 @@ least favourable null; power; poor strategies inflate the RC p-value but not `p_
   bootstrap value `c` with `#{M*_b > c} ≤ αB`) of `M*_b = max_{k∈A_j} s*_{b,k}`; reject
   `k ∈ A_j` with `s_k ≥ c_j` and `s_k > 0`; stop when a step rejects nothing new (or all are
   rejected). `s ≥ c_j` ⇔ `#{M* > s}/B ≤ α`, so step 1 rejects iff the RC p-value (basic) or
-  `p_u` (studentized) is `≤ α` with the same seed. `c_j` non-increasing. `T ≥ 2`. D35.
+  `p_u` (studentized) is `≤ α` with the same seed. `c_j` non-increasing. `T ≥ 2`.
   Checks: direct-loop reference with numpy's `inverted_cdf` quantile; step-1 equivalence
   with RC / SPA_u; FWER under a partial null; exact tie case; large-`α` case.
   The level is applied to the share `#{M* > c}/B ≤ α`, not to the count against `αB`
-  (rounded in floating point, D38).
+  (rounded in floating point).
 - **Step-down adjusted p-values (Romano & Wolf 2016, Statistics & Probability Letters
   113):** order `s_(1) ≥ … ≥ s_(N)`; raw `p̃_(j) = #{max_{k: s_k ≤ s_(j)} s*_{b,k} > s_(j)} / B`;
   adjusted `p_(j) = max_{i ≤ j} p̃_(i)`; `p_k = 1` if `s_k ≤ 0`. Then StepM at level `α`
   rejects `H_k` iff `p_k ≤ α`, for every `α` (same resamples), and `p` of the best
-  strategy is the RC p-value (basic) or `p_u` (studentized). D38.
+  strategy is the RC p-value (basic) or `p_u` (studentized).
   Checks: equals the smallest level at which the direct-loop StepM rejects (all levels
   `m/B`); `rejected == p ≤ α` over 7 levels × 20 markets; exact bootstrap tie; ties;
   units invariance.

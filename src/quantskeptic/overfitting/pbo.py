@@ -200,7 +200,7 @@ def probability_of_backtest_overfitting(
     oos_perf = np.empty(n_comb)
 
     # Step 3: performance of every configuration on each set, a chunk of combinations at a
-    # time (vectorized from block statistics for the built-in metrics, see M4.4 / D17).
+    # time (vectorized from block statistics for the built-in metrics).
     if callable(metric):
         chunks = _callable_performance(blocks, is_blocks, oos_blocks, metric)
     else:
@@ -209,7 +209,7 @@ def probability_of_backtest_overfitting(
         # Step 4: IS optimum (first maximum on ties) and its relative OOS rank, ranks 1..N
         # ascending, average rank on ties: (#values below) + (#equal incl. itself + 1) / 2.
         # Scores closer than `_TIE_RTOL` times the largest |score| of the set count as tied
-        # (D23): sums of the same values in a different order differ by rounding, so on
+        # Sums of the same values in a different order differ by rounding, so on
         # grid-valued returns bit equality misses most ties.
         best, below, equal = _select_and_rank(r_train, r_test)
         picked = np.arange(best.shape[0])
@@ -327,7 +327,7 @@ def degradation_regression(result: PBOResult) -> DegradationResult:
     dy = y - y.mean()
     sxx = float(dx @ dx)
     syy = float(dy @ dy)
-    # Same scale-aware zero test as the zero-volatility rule (M1.8): centred sums of
+    # Same scale-aware zero test as the zero-volatility rule: centred sums of
     # squares below rounding noise of the values mean the series is constant.
     tol = _ZERO_VOLATILITY_RTOL
     if math.sqrt(sxx / n) <= tol * float(np.max(np.abs(x))):
@@ -374,7 +374,7 @@ def _check_n_blocks(n_blocks: int, n_obs: int) -> None:
 _MAX_N_BLOCKS = max(s for s in range(2, 64, 2) if math.comb(s, s // 2) <= MAX_COMBINATIONS)
 
 #: Relative tolerance under which two scores of one IS or OOS set are tied, as a fraction of
-#: the largest |score| of that set (D23). Rounding of the per-set statistics is around
+#: the largest |score| of that set. Rounding of the per-set statistics is around
 #: 1e-15 relative; distinct values of grid-valued returns are about 1e-3 relative apart.
 _TIE_RTOL = 1e-9
 
@@ -462,7 +462,7 @@ def _builtin_performance(
             between = block_mean[side] - mean[:, None, :]
             ss = block_ss[side].sum(axis=1) + block_size * (between * between).sum(axis=1)
             std = np.sqrt(ss / (half_rows - 1))
-            # Same zero-volatility rule as `sharpe_ratio` (M1.8), per column and set, with
+            # Same zero-volatility rule as `sharpe_ratio`, per column and set, with
             # the scale max|r| over the set = the max of its blocks' max|r|.
             zero_vol = std <= _ZERO_VOLATILITY_RTOL * block_maxabs[side].max(axis=1)
             if np.any(zero_vol):
@@ -477,7 +477,7 @@ def _check_no_overflow(matrix: npt.NDArray[np.float64], metric: PBOMetric) -> No
     With ``M = max |r|`` over ``T`` rows, every sum in `_builtin_performance` is at most
     ``T M`` and every sum of squares at most ``T (2 M)^2`` (deviations from a mean are at
     most ``2 M``). Checking these bounds up front keeps the chunked computation free of
-    overflow, as ``sharpe_ratio`` does for a single series (D25).
+    overflow, as ``sharpe_ratio`` does for a single series.
     """
     n_obs = matrix.shape[0]
     max_abs = float(np.max(np.abs(matrix)))

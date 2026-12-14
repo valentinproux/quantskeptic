@@ -1,7 +1,5 @@
 # Vision
 
-> This file is owned by the human maintainer. Agents must not edit it.
-
 ## One-sentence pitch
 
 **quantskeptic** is a small, rigorous, well-tested Python library that answers the
@@ -64,7 +62,8 @@ aims to be the **reference, readable, tested implementation** of these tools.
 
 ## What "done" looks like for v0.1.0
 
-- Milestones M1–M4 of `BACKLOG.md` complete, test coverage >= 90 %.
+- Sharpe statistics, multiple testing, leakage-free cross-validation and overfitting
+  diagnostics complete, test coverage >= 90 %.
 - Every public function documented, cited, and validated.
 - The "mining noise" experiment runs end-to-end from a single command and produces
   the figures used in the README.

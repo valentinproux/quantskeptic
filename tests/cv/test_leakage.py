@@ -1,4 +1,4 @@
-"""Statistical demonstration that purged splitters remove label-overlap leakage (M3.5).
+"""Statistical demonstration that purged splitters remove label-overlap leakage.
 
 Setting (López de Prado 2018, sections 7.2-7.3): features are persistent AR(1) processes,
 labels are the sign of the forward 20-bar return of an *independent* white-noise series, so

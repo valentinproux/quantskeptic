@@ -1,4 +1,4 @@
-"""Tests for White's Reality Check, Hansen's SPA test (task P2) and StepM (task P3)."""
+"""Tests for White's Reality Check, Hansen's SPA test and StepM."""
 
 from __future__ import annotations
 
@@ -358,7 +358,7 @@ def test_minimal_valid_sizes() -> None:
     assert 0.0 <= sp.pvalue <= 1.0
 
 
-# ---------------------------------------------------------------- StepM (task P3)
+# ---------------------------------------------------------------- StepM
 
 
 def _reference_stepm(
@@ -542,7 +542,7 @@ def test_stepm_never_rejects_a_negative_sample_mean() -> None:
     assert not res.rejected.any()
 
 
-# ---------------------------------------------------- StepM adjusted p-values (task P7)
+# ---------------------------------------------------- StepM adjusted p-values
 
 
 def _reference_adjusted_pvalues(

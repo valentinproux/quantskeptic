@@ -294,7 +294,7 @@ def test_repr_and_export() -> None:
     assert quantskeptic.cv.CombinatorialPurgedCV is CombinatorialPurgedCV
 
 
-# ---------------------------------------------------------------- backtest paths (M3.4)
+# ---------------------------------------------------------------- backtest paths
 
 
 def _test_index_predictions(cv: CombinatorialPurgedCV, n: int) -> list[np.ndarray]:
@@ -432,7 +432,7 @@ def test_assemble_paths_rejects_too_few_rows_and_strings() -> None:
         cv.assemble_paths("abc")
 
 
-# ---------------------------------------------------------------- combination limit (M7.5, D31)
+# ---------------------------------------------------------------- combination limit
 
 
 @pytest.mark.parametrize(
@@ -455,7 +455,7 @@ def test_split_count_at_or_below_the_limit_is_accepted(n_groups: int, n_test_gro
         (1_000_001, 1, "1,000,001"),  # just above
         (1415, 2, "1,000,405"),  # just above with k = 2
         (24, 12, "2,704,156"),
-        (40, 20, "137,846,528,820"),  # the fuzzing case of D26
+        (40, 20, "137,846,528,820"),  # the case found by fuzzing
     ],
 )
 def test_split_count_above_the_limit_raises_at_construction(

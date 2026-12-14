@@ -1,6 +1,6 @@
 """CV leakage: bias of cross-validation estimates on overlapping labels.
 
-Monte Carlo study (BACKLOG M5.5). The setting is that of ``tests/cv/test_leakage.py``
+Monte Carlo study. The setting is that of ``tests/cv/test_leakage.py``
 (López de Prado 2018, sections 7.2-7.3): three persistent AR(1) features (rho = 0.99) and
 labels equal to the sign of the forward ``H``-bar return of an *independent* white-noise
 series. No model can predict these labels, so the true accuracy of any classifier is 0.5

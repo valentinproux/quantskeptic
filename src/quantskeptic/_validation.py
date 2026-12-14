@@ -251,7 +251,7 @@ def check_mean_block_length(mean_block_length: float) -> float:
     return length
 
 
-#: Largest number of combinations ``C(n, k)`` that a combinatorial method enumerates (D31).
+#: Largest number of combinations ``C(n, k)`` that a combinatorial method enumerates.
 #: 78 times the papers' default (CSCV with S = 16 blocks: 12 870); PBO reaches it at S = 22
 #: (705 432 combinations, about 0.4 GB and 5 s for 10 configurations), while S = 24
 #: (2 704 156) already takes 1.3 GB and S = 40 (~1.4e11) would need terabytes.

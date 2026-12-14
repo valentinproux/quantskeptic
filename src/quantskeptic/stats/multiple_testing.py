@@ -302,7 +302,7 @@ def haircut_sharpe(
     Bonferroni it is exact, and for Holm it is exact when this strategy has the smallest
     p-value of the family (the usual case: the best backtest is the one reported).
     Harvey & Liu instead simulate the other tests from the Harvey, Liu & Zhu (2016)
-    model; that simulation is not implemented (see DECISIONS.md, D9). Because the HLZ
+    model; that simulation is not implemented. Because the HLZ
     model assumes that many of the other strategies are genuine discoveries (small
     p-values), the paper's BH/BHY haircuts are much smaller than this bound: pass the
     other tests' p-values whenever they are available.
@@ -371,7 +371,7 @@ def haircut_sharpe(
     log_p = math.log(2.0) + float(stats.norm.logsf(t))
     if not math.isfinite(log_p):
         # Even log p underflows (t > ~1.9e154, where t^2 / 2 overflows): the adjusted
-        # t-statistic would be returned as inf (D25: overflow raises).
+        # t-statistic would be returned as inf (overflow raises).
         raise ValueError(
             f"t-statistic {t:.3g} is too large: even its log p-value underflows; "
             "check sharpe_ratio and years."

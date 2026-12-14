@@ -1,4 +1,4 @@
-"""Tests of the shared integer and block-length validators (R2026-50.2)."""
+"""Tests of the shared integer and block-length validators."""
 
 from __future__ import annotations
 

@@ -448,7 +448,7 @@ def superior_predictive_ability(
         # Both T_SPA and T* have a point mass at 0. With no strategy above the benchmark in
         # the sample (T_SPA = 0) the null cannot be rejected: P*(T* >= 0) = 1. The strict
         # share of T* > 0 would reject whenever the recentering pushes every bootstrap
-        # maximum below 0, i.e. precisely when all strategies are clearly worse (D34).
+        # maximum below 0, i.e. precisely when all strategies are clearly worse.
         pvalues[name] = 1.0 if statistic == 0.0 else float(np.mean(boot_stat > statistic))
     return SPAResult(
         statistic=statistic,
@@ -473,7 +473,7 @@ def _critical_value(maxima: FloatArray, alpha: float) -> float:
     n_greater = n_boot - np.searchsorted(ordered, ordered, side="right")
     # n_greater is non-increasing and 0 at the largest value: argmax finds the first True.
     # Compare the share, not the count with alpha * B: the product is rounded (0.29 * 100 =
-    # 28.999...), so the count form could disagree with the p-value convention (D38).
+    # 28.999...), so the count form could disagree with the p-value convention.
     return float(ordered[int(np.argmax(n_greater / n_boot <= alpha))])
 
 
