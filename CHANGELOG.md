@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 
 ## [Unreleased]
 
+### Added
+- `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
+  independent-tests formula of Harvey & Liu (2015); reproduces their worked example
+  (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).
+
 ## [0.1.0] - 2026-12-14
 
 First release. The `Changed` and `Fixed` entries below record changes made during

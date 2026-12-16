@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from fractions import Fraction
 from statistics import NormalDist
 from typing import Any
 
@@ -22,8 +23,8 @@ from quantskeptic import (
 )
 from quantskeptic.stats.multiple_testing import AdjustMethod, _pvalue_to_tstat
 
-METHODS = ["bonferroni", "holm", "bh", "bhy"]
-TYPED_METHODS: list[AdjustMethod] = ["bonferroni", "holm", "bh", "bhy"]
+METHODS = ["bonferroni", "sidak", "holm", "bh", "bhy"]
+TYPED_METHODS: list[AdjustMethod] = ["bonferroni", "sidak", "holm", "bh", "bhy"]
 
 
 def _random_pvalue_vectors(n_vectors: int, seed: int) -> list[npt.NDArray[np.float64]]:
@@ -112,6 +113,7 @@ def test_adjusted_pvalues_reproduce_the_rejection_procedures(alpha: float) -> No
         c_m = float(np.sum(1.0 / np.arange(1, p.size + 1)))
         expected = {
             "bonferroni": {int(j) for j in np.flatnonzero(p <= alpha / p.size)},
+            "sidak": {int(j) for j in np.flatnonzero(p <= 1 - (1 - alpha) ** (1 / p.size))},
             "holm": _holm_rejections(p, alpha),
             "bh": _bh_rejections(p, alpha),
             "bhy": _bh_rejections(p, alpha, scale=c_m),
@@ -156,8 +158,10 @@ def test_adjusted_pvalues_are_permutation_equivariant(method: Any) -> None:
 
 def test_methods_are_ordered_by_conservativeness() -> None:
     for p in VECTORS:
-        bonferroni, holm, bh, bhy = (adjust_pvalues(p, m) for m in METHODS)
+        bonferroni, sidak, holm, bh, bhy = (adjust_pvalues(p, m) for m in METHODS)
         assert np.all(bonferroni >= holm)
+        # Bernoulli's inequality, (1 - p)^m >= 1 - m p; relative slack for round-off.
+        assert np.all(bonferroni * (1 + 1e-12) >= sidak)
         assert np.all(holm >= bh)
         assert np.all(bhy >= bh)
 
@@ -226,6 +230,8 @@ def test_error_rates_under_the_global_null() -> None:
         for method in METHODS
     }
     assert any_rejection["bonferroni"] == pytest.approx(1 - (1 - alpha / 20) ** 20, abs=0.012)
+    # Sidak is exact under independence: FWER = 1 - (1 - alpha_s)^20 = alpha = 5 %.
+    assert any_rejection["sidak"] == pytest.approx(alpha, abs=0.012)
     assert any_rejection["holm"] == pytest.approx(any_rejection["bonferroni"], abs=1e-12)
     assert any_rejection["bh"] == pytest.approx(alpha, abs=0.012)
     c20 = float(np.sum(1.0 / np.arange(1, 21)))
@@ -247,7 +253,7 @@ def _hand_haircut(sr: float, years: float, m: int, method: str) -> tuple[float, 
     mult = float(m)
     if method == "bhy":
         mult *= sum(1.0 / k for k in range(1, m + 1))
-    p_adj = min(1.0, mult * p)
+    p_adj = 1.0 - (1.0 - p) ** m if method == "sidak" else min(1.0, mult * p)
     t_adj = -_N01.inv_cdf(p_adj / 2.0)
     return p_adj, t_adj / math.sqrt(years)
 
@@ -299,6 +305,38 @@ def test_haircut_sharpe_bonferroni_on_paper_example() -> None:
     assert res.tstat == pytest.approx(3.3541019662496847)
 
 
+def test_haircut_sharpe_sidak_reproduces_the_paper_example() -> None:
+    # Harvey & Liu (2015), Eq. (4): SR 0.75, 20 years, 200 independent tests ->
+    # p = 0.0008, p_M = 0.15, adjusted SR 0.32.
+    res = haircut_sharpe(0.75, years=20, n_tests=200, method="sidak")
+    assert round(res.pvalue, 4) == 0.0008
+    assert round(res.adjusted_pvalue, 2) == 0.15
+    assert round(res.haircut_sharpe_ratio, 2) == 0.32
+
+
+def test_sidak_hand_computed_and_accurate_for_tiny_pvalues() -> None:
+    # m = 3: 1 - 0.9^3 = 0.271, 1 - 0.5^3 = 0.875, 1 - 0^3 = 1.
+    assert adjust_pvalues([0.1, 0.5, 1.0], "sidak") == pytest.approx([0.271, 0.875, 1.0])
+    # The naive 1 - (1 - p)^m returns 0 for p = 1e-20; the exact value is m p (1 - O(p)).
+    assert adjust_pvalues([1e-20, 0.5], "sidak")[0] == pytest.approx(2e-20, rel=1e-12)
+
+
+def test_sidak_haircut_extreme_arguments() -> None:
+    # p ~ 1e-650 underflows: Sidak and Bonferroni coincide to first order in m p.
+    sidak = haircut_sharpe(10.0, 30, 1000, "sidak")
+    bonferroni = haircut_sharpe(10.0, 30, 1000, "bonferroni")
+    assert sidak.adjusted_tstat == pytest.approx(bonferroni.adjusted_tstat, rel=1e-12)
+    # More tests than float64 can represent, and p-values rounding to 1.
+    assert haircut_sharpe(1.0, 10, 10**400, "sidak").haircut == 1.0
+    assert haircut_sharpe(1e-300, 1, 2, "sidak").adjusted_pvalue == 1.0
+    # Exact reference: rational arithmetic, across the branches of the log-space formula.
+    for t in (0.5, 2.0, 5.0, 8.0, 8.6, 9.0, 12.0):
+        for m in (1, 2, 1000):
+            res = haircut_sharpe(t, 1, m, "sidak")
+            exact = 1 - (1 - Fraction(res.pvalue)) ** m
+            assert res.adjusted_pvalue == pytest.approx(float(exact), rel=1e-12)
+
+
 @pytest.mark.parametrize("method", TYPED_METHODS)
 @pytest.mark.parametrize(
     ("sr", "years", "m"),
@@ -336,7 +374,7 @@ def test_haircut_sharpe_other_pvalues_match_joint_adjustment(method: AdjustMetho
         # Without other_pvalues the result is an upper bound on the adjusted p-value.
         assert res.adjusted_pvalue <= bound.adjusted_pvalue * (1 + 1e-12)
         assert res.haircut <= bound.haircut + 1e-12
-        if method == "bonferroni":
+        if method in ("bonferroni", "sidak"):  # independent of the other p-values
             assert res.adjusted_pvalue == pytest.approx(bound.adjusted_pvalue, rel=1e-12)
 
 
@@ -377,6 +415,7 @@ def test_method_ordering_for_unknown_other_tests() -> None:
     res = {m: haircut_sharpe(1.2, 15, 50, m) for m in TYPED_METHODS}
     assert res["bonferroni"].haircut == res["holm"].haircut == res["bh"].haircut
     assert res["bhy"].haircut > res["bh"].haircut
+    assert res["sidak"].haircut < res["bonferroni"].haircut
 
 
 @pytest.mark.parametrize("method", TYPED_METHODS)
@@ -463,7 +502,7 @@ def test_tstat_to_pvalue_known_values_and_symmetry() -> None:
         ({"n_tests": 0}, "n_tests"),
         ({"n_tests": 2.5}, "n_tests"),
         ({"n_tests": True}, "n_tests"),
-        ({"method": "sidak"}, "method"),
+        ({"method": "by"}, "method"),
         ({"other_pvalues": [0.1, 0.2]}, "n_tests - 1"),
         ({"other_pvalues": [[0.1, 0.2, 0.3]]}, "n_tests - 1"),
         ({"other_pvalues": [0.1, 0.2, 1.5]}, r"\[0, 1\]"),

@@ -212,11 +212,12 @@ but not in every sample, so it is a diagnostic, not a test.
 
 ## 9. Multiple-testing corrections and Sharpe haircut
 
-- Bonferroni, Holm (step-down), Benjamini–Hochberg–Yekutieli (BHY,
+- Bonferroni, Šidák, Holm (step-down), Benjamini–Hochberg–Yekutieli (BHY,
   `c(m) = Σ_{i=1}^{m} 1/i`) adjusted p-values. Validate against
   `scipy.stats.false_discovery_control` where it applies (BH, BY) and hand-computed
   values for Holm/Bonferroni.
-  With sorted `p_(1) ≤ … ≤ p_(m)`: Bonferroni `min(1, m p_i)`; Holm
+  With sorted `p_(1) ≤ … ≤ p_(m)`: Bonferroni `min(1, m p_i)`; Šidák (1967)
+  `1 − (1 − p_i)^m`, exact for independent tests, computed as `−expm1(m · log1p(−p_i))`; Holm
   `max_{j ≤ i} min(1, (m − j + 1) p_(j))`; BH `min_{j ≥ i} min(1, m p_(j) / j)`; BHY = BH with
   `m` replaced by `m · c(m)`. `adjust_pvalues(pvalues, method)` has no default method.
 - Harvey, C. R. & Liu, Y. (2015). *Backtesting.* Journal of Portfolio Management 42(1).
@@ -233,9 +234,11 @@ but not in every sample, so it is a diagnostic, not a test.
   Holm, BH and `min(1, m c(m) p)` for BHY — a conservative bound, exact for Bonferroni
   and for Holm when the strategy is the most significant. The paper instead simulates the
   other tests from the Harvey, Liu & Zhu (2016) model and takes the median adjusted
-  p-value (not implemented). Computed in log space so that huge `t` do not underflow.
+  p-value (not implemented). Šidák's `1 − (1 − p)^m` does not depend on the other p-values.
+  Computed in log space so that huge `t` do not underflow.
   Paper example: SR 0.75, 20 years → `p = 0.0008`; with its independence formula
-  `p_M = 1 − (1 − p)^200 = 0.15` → `SR_adj = 0.32`; Bonferroni gives 0.315.
+  (`method="sidak"`, its Eq. (4)) `p_M = 1 − (1 − p)^200 = 0.15` → `SR_adj = 0.32`;
+  Bonferroni gives 0.315.
   The paper's BHY example leaves the largest p-value unadjusted; we keep Benjamini &
   Yekutieli's (and scipy's) definition, which scales it by `c(m)`.
 

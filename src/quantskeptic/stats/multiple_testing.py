@@ -20,9 +20,9 @@ __all__ = [
     "tstat_to_pvalue",
 ]
 
-AdjustMethod: TypeAlias = Literal["bonferroni", "holm", "bh", "bhy"]
+AdjustMethod: TypeAlias = Literal["bonferroni", "sidak", "holm", "bh", "bhy"]
 
-_METHODS: tuple[str, ...] = ("bonferroni", "holm", "bh", "bhy")
+_METHODS: tuple[str, ...] = ("bonferroni", "sidak", "holm", "bh", "bhy")
 
 
 def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[np.float64]:
@@ -32,6 +32,10 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
     p-values are:
 
     - ``"bonferroni"`` (family-wise error rate): ``min(1, m * p_i)``.
+    - ``"sidak"`` (FWER, single-step): ``1 - (1 - p_i)^m``, the probability that the
+      smallest of ``m`` independent null p-values is at most ``p_i``. Exact for independent
+      tests and slightly less strict than Bonferroni; under an arbitrary dependence it can
+      fail to control the FWER, unlike Bonferroni and Holm.
     - ``"holm"`` (FWER, step-down): ``p~_(i) = max_{j <= i} min(1, (m - j + 1) * p_(j))``.
     - ``"bh"`` (Benjamini–Hochberg, false discovery rate under independence or positive
       dependence, step-up): ``p~_(i) = min_{j >= i} min(1, m / j * p_(j))``.
@@ -39,14 +43,15 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
       as ``"bh"`` with ``m`` replaced by ``m * c(m)``, ``c(m) = sum_{k=1}^{m} 1 / k``.
 
     Rejecting every hypothesis whose adjusted p-value is ``<= alpha`` controls the FWER
-    (Bonferroni, Holm) or the FDR (BH, BHY) at level ``alpha``. Harvey & Liu (2015) use
-    these corrections to haircut Sharpe ratios found by searching over many strategies.
+    (Bonferroni, Holm, and Sidak for independent tests) or the FDR (BH, BHY) at
+    level ``alpha``. Harvey & Liu (2015) use these corrections to haircut Sharpe ratios
+    found by searching over many strategies.
 
     Parameters
     ----------
     pvalues : array-like of shape (m,)
         Raw p-values in [0, 1], one per hypothesis (at least one, no NaN).
-    method : {"bonferroni", "holm", "bh", "bhy"}
+    method : {"bonferroni", "sidak", "holm", "bh", "bhy"}
         Correction to apply. There is no default: FWER and FDR control answer different
         questions, so the choice is left explicit.
 
@@ -64,18 +69,23 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
 
     References
     ----------
+    Sidak, Z. (1967). Rectangular Confidence Regions for the Means of Multivariate Normal
+    Distributions. JASA 62(318).
     Holm, S. (1979). A Simple Sequentially Rejective Multiple Test Procedure.
     Scandinavian Journal of Statistics 6(2).
     Benjamini, Y. & Hochberg, Y. (1995). Controlling the False Discovery Rate: A
     Practical and Powerful Approach to Multiple Testing. JRSS B 57(1).
     Benjamini, Y. & Yekutieli, D. (2001). The Control of the False Discovery Rate in
     Multiple Testing under Dependency. Annals of Statistics 29(4), Theorem 1.3.
-    Harvey, C. R. & Liu, Y. (2015). Backtesting. Journal of Portfolio Management 42(1).
+    Harvey, C. R. & Liu, Y. (2015). Backtesting. Journal of Portfolio Management 42(1),
+    Eq. (4) for ``"sidak"``.
 
     Examples
     --------
     >>> adjust_pvalues([0.01, 0.04, 0.03], method="bonferroni").round(4).tolist()
     [0.03, 0.12, 0.09]
+    >>> adjust_pvalues([0.01, 0.04, 0.03], method="sidak").round(4).tolist()
+    [0.0297, 0.1153, 0.0873]
     >>> adjust_pvalues([0.01, 0.04, 0.03], method="holm").round(4).tolist()
     [0.03, 0.06, 0.06]
     >>> adjust_pvalues([0.01, 0.04, 0.03], method="bh").round(4).tolist()
@@ -96,6 +106,12 @@ def adjust_pvalues(pvalues: npt.ArrayLike, method: AdjustMethod) -> npt.NDArray[
     if method == "bonferroni":
         bonferroni: npt.NDArray[np.float64] = np.minimum(1.0, m * p)
         return bonferroni
+    if method == "sidak":
+        if m == 1:
+            return p.copy()  # exact, without the log1p / expm1 round trip
+        with np.errstate(divide="ignore"):  # p = 1 gives log(0) = -inf, hence exactly 1
+            sidak: npt.NDArray[np.float64] = -np.expm1(m * np.log1p(-p))
+        return sidak
 
     # Stable sort so that the mapping back to input order is deterministic.
     order = np.argsort(p, kind="stable")
@@ -138,6 +154,24 @@ def _harmonic_number(m: int) -> float:
         - 1.0 / (12.0 * x**2)
         + 1.0 / (120.0 * x**4)
     )
+
+
+def _log_sidak(log_p: float, m: int) -> float:
+    """Return ``log(1 - (1 - p)^m)`` from ``log p``, for any ``p`` in (0, 1] and ``m >= 1``.
+
+    With ``lam = -m log(1 - p)`` the result is ``log(1 - exp(-lam))``. Working with
+    ``log lam`` keeps it finite when ``p`` underflows or ``m`` exceeds the float range.
+    """
+    p = math.exp(log_p)
+    if p >= 1.0:
+        return 0.0
+    # Below 1e-17, -log(1 - p) = p to float64 precision (and p itself may underflow).
+    log_lam = math.log(m) + (log_p if p < 1e-17 else math.log(-math.log1p(-p)))
+    if log_lam < -40.0:
+        return log_lam  # 1 - exp(-lam) = lam to float64 precision
+    if log_lam > 40.0:
+        return 0.0  # exp(-lam) underflows
+    return math.log(-math.expm1(-math.exp(log_lam)))
 
 
 def sharpe_to_tstat(sharpe_ratio: float, n_periods: float) -> float:
@@ -294,13 +328,16 @@ def haircut_sharpe(
     ``1 - HSR / SR``.
 
     The adjusted p-value of one strategy depends on the p-values of the other ``m - 1``
-    tests (except for Bonferroni). If ``other_pvalues`` is given, the ``m`` p-values are
+    tests (except for Bonferroni and Sidak). If ``other_pvalues`` is given, the ``m`` p-values are
     adjusted jointly, as in the paper. If not, the other tests are treated as unknown and
     the largest possible adjusted p-value is used (all other p-values equal to 1), which
     gives ``min(1, m p)`` for Bonferroni, Holm and BH and ``min(1, m c(m) p)`` for BHY:
     an upper bound on the adjusted p-value, so a conservative (largest) haircut. For
-    Bonferroni it is exact, and for Holm it is exact when this strategy has the smallest
-    p-value of the family (the usual case: the best backtest is the one reported).
+    Bonferroni it is exact, as is ``1 - (1 - p)^m`` for Sidak, and for Holm it
+    is exact when this strategy has the smallest p-value of the family (the usual case: the best
+    backtest is the one reported).
+    ``"sidak"`` is the paper's formula for independent tests (its headline example); variants
+    of one strategy are rarely independent, and Holm or Bonferroni does not need that.
     Harvey & Liu instead simulate the other tests from the Harvey, Liu & Zhu (2016)
     model; that simulation is not implemented. Because the HLZ
     model assumes that many of the other strategies are genuine discoveries (small
@@ -320,7 +357,7 @@ def haircut_sharpe(
         Length of the track record in years (``> 0``, may be fractional).
     n_tests : int
         Number of strategies tested, including this one (``>= 1``).
-    method : {"bonferroni", "holm", "bh", "bhy"}
+    method : {"bonferroni", "sidak", "holm", "bh", "bhy"}
         Multiple-testing correction, see :func:`adjust_pvalues`. Harvey & Liu recommend
         BHY or Holm over Bonferroni.
     other_pvalues : array-like of shape (n_tests - 1,), optional
@@ -342,7 +379,7 @@ def haircut_sharpe(
     References
     ----------
     Harvey, C. R. & Liu, Y. (2015). Backtesting. Journal of Portfolio Management 42(1),
-    Eq. (5) and Appendix.
+    Eq. (4)-(5) and Appendix.
     Harvey, C. R., Liu, Y. & Zhu, H. (2016). ... and the Cross-Section of Expected
     Returns. Review of Financial Studies 29(1).
 
@@ -351,6 +388,9 @@ def haircut_sharpe(
     >>> res = haircut_sharpe(0.75, years=20, n_tests=200, method="bonferroni")
     >>> round(res.pvalue, 6), round(res.haircut_sharpe_ratio, 4), round(res.haircut, 4)
     (0.000796, 0.3148, 0.5803)
+    >>> res = haircut_sharpe(0.75, years=20, n_tests=200, method="sidak")  # paper: 0.15, 0.32
+    >>> round(res.adjusted_pvalue, 4), round(res.haircut_sharpe_ratio, 4)
+    (0.1473, 0.3241)
 
     """
     sr = check_finite_float(sharpe_ratio, "sharpe_ratio")
@@ -378,10 +418,14 @@ def haircut_sharpe(
         )
     if other_pvalues is None:
         # Upper bound over the unknown p-values of the other tests (all set to 1).
-        log_mult = math.log(m)
-        if method == "bhy":
-            log_mult += math.log(_harmonic_number(m))
-        log_adj = min(0.0, log_p + log_mult)
+        # Bonferroni and Sidak do not depend on them.
+        if method == "sidak":
+            log_adj = _log_sidak(log_p, m)
+        else:
+            log_mult = math.log(m)
+            if method == "bhy":
+                log_mult += math.log(_harmonic_number(m))
+            log_adj = min(0.0, log_p + log_mult)
         adjusted_p = math.exp(log_adj)
     else:
         others = as_float_array(other_pvalues, "other_pvalues")

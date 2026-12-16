@@ -380,7 +380,9 @@ def test_deflated_sharpe_ratio_from_trials(m: Any) -> None:
 
 # ---------------------------------------------------------------- stats: multiple testing
 
-_METHODS = st.one_of(st.sampled_from(["bonferroni", "holm", "bh", "bhy"]), scalar, st.text())
+_METHODS = st.one_of(
+    st.sampled_from(["bonferroni", "sidak", "holm", "bh", "bhy"]), scalar, st.text()
+)
 
 
 @_FUZZ
