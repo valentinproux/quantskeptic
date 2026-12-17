@@ -441,6 +441,15 @@ PPW correction; the 2004 paper's `D_SB` was wrong).
 Checks: MA(1) and AR(1) closed forms on long series; direct two-sided transcription; IID;
 cap on over-differenced noise (`ĝ(0) → 0`); scale and shift invariance.
 
+Coverage study (`experiments/sharpe_interval_coverage.py`): 95 % intervals from the two
+standard errors of §3 and from the bootstrap with both block lengths, at `SR = 0.1` and
+T ∈ {120, 500}. Predictions: with `V` the true limit of `T·Var(SR̂)` (§3) and `V_iid` the
+Mertens term, the ideal width is `2 z √(V/T)` and the IID interval covers
+`2Φ(z √(V_iid/V)) − 1` for large `T` (89.1 % for an AR(1) with ρ = 0.2, 74.3 % for ρ = 0.5).
+The moments needed by `V_iid` are `γ4 = 3 + 6/(ν − 4)` for the Student-t and, for the jump
+mixture with jump probability `p`, `q = 1 − p` and jump share `v` of the variance,
+`γ4 = 3 + v² (1 − 6pq)/(pq)`.
+
 ## 16. Test of equal Sharpe ratios of two strategies
 
 Jobson, J. D. & Korkie, B. M. (1981). *Performance Hypothesis Testing with the Sharpe and

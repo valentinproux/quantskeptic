@@ -40,7 +40,7 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 | Cross-validation | **Purged K-fold with embargo**, Combinatorial Purged CV with path reconstruction, walk-forward (scikit-learn compatible); label uniqueness and sequential bootstrap for overlapping labels | ✅ |
 | Overfitting | **Probability of Backtest Overfitting** (CSCV), performance degradation | ✅ |
 | Backtesting | Minimal vectorized backtester (one-period lag, turnover, proportional costs) | ✅ |
-| Experiments | "Mining noise", DSR calibration, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
+| Experiments | "Mining noise", DSR calibration, Sharpe interval coverage, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
 
 See [`docs/METHODS.md`](docs/METHODS.md) for the mathematical specification of every method.
 
@@ -176,18 +176,19 @@ of one sample are mechanically anti-correlated), so read it as a diagnostic, not
 ## Experiments
 
 Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
-`python experiments/<name>.py`; each takes under two minutes):
+`python experiments/<name>.py`; each takes a few minutes at most):
 
 | Study | Question | Headline |
 |-------|----------|----------|
 | [Mining noise](experiments/results/mining_noise.md) | What does searching over N strategies do to the best backtest? | Best IS Sharpe ≈ 1.0 for N = 1 000, OOS ≈ 0; naive PSR fooled in 66 % of markets, DSR in 0 % |
 | [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew and autocorrelation? | PSR size ≈ 5 % under IID returns, ≈ 8–10 % under AR(1) ρ = 0.2; DSR conservative |
+| [Sharpe interval coverage](experiments/results/sharpe_interval_coverage.md) | Do 95 % Sharpe ratio intervals cover the true value? | Yes under IID returns; under AR(1) ρ = 0.5 the IID interval covers 74 %, the bootstrap 87–92 %, HAC 93–95 % |
 | [CV leakage](experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
 
 Short runnable walkthroughs of each module are in [`examples/`](examples/)
 (`python examples/deflated_sharpe.py`, `purged_cv_sklearn.py`, `pbo.py`,
 [`data_snooping.py`](examples/data_snooping.py)). The methods and
-the three studies are written up in the [technical report](docs/report/report.md).
+the mining-noise, calibration and leakage studies are written up in the [technical report](docs/report/report.md).
 
 ## Design principles
 

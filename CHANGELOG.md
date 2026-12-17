@@ -14,6 +14,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `minimum_track_record_length`: `method="hac"`, the number of observations needed when the
   returns are autocorrelated, consistent with the HAC version of the PSR (about 1.5 times the
   IID length for an AR(1) with ρ = 0.2).
+- Experiment `experiments/sharpe_interval_coverage.py` (results in
+  `experiments/results/sharpe_interval_coverage.md`): coverage and width of 95 % Sharpe ratio
+  intervals. Under AR(1) returns with ρ = 0.5 the IID interval covers the true value in 74 %
+  of cases, the HAC interval in 93–95 % and the stationary-bootstrap intervals in 87–92 %; all
+  are close to nominal on IID returns.
 - `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).
