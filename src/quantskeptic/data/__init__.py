@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from quantskeptic.data.synthetic import (
     ar1_returns,
+    correlated_strategies,
+    garch_returns,
     gaussian_returns,
     noise_strategies,
     random_signal_strategies,
@@ -13,6 +15,8 @@ from quantskeptic.data.synthetic import (
 
 __all__ = [
     "ar1_returns",
+    "correlated_strategies",
+    "garch_returns",
     "gaussian_returns",
     "noise_strategies",
     "random_signal_strategies",

@@ -123,6 +123,8 @@ def test_public_classes_are_documented() -> None:
         ("skewed_returns", "n_observations", "n_obs"),
         ("ar1_returns", "n_observations", "n_obs"),
         ("noise_strategies", "n_observations", "n_obs"),
+        ("garch_returns", "n_observations", "n_obs"),
+        ("correlated_strategies", "n_observations", "n_obs"),
     ],
 )
 def test_argument_names_follow_the_api_vocabulary(

@@ -699,6 +699,43 @@ def test_skewed_returns(
 
 @_FUZZ
 @given(
+    n_obs_like,
+    st.one_of(st.floats(-0.2, 1.2), scalar),
+    st.one_of(st.floats(-0.2, 1.2), scalar),
+    st.one_of(finite_float, scalar),
+    st.one_of(st.floats(0.0, 1.0), scalar),
+    small_int,
+    seeds,
+)
+def test_garch_returns(
+    n_obs: Any, alpha: Any, beta: Any, mean: Any, vol: Any, burn_in: Any, seed: Any
+) -> None:
+    _check(
+        lambda: qs.garch_returns(n_obs, alpha, beta, mean, vol, burn_in, seed),
+        _generated((_as_int(n_obs),)),
+    )
+
+
+@_FUZZ
+@given(
+    n_obs_like,
+    n_obs_like,
+    st.one_of(st.floats(-1.5, 1.5), scalar),
+    st.one_of(st.floats(0.0, 1.0), scalar),
+    seeds,
+)
+def test_correlated_strategies(
+    n_obs: Any, n_strategies: Any, correlation: Any, vol: Any, seed: Any
+) -> None:
+    shape = (_as_int(n_obs), _as_int(n_strategies))
+    _check(
+        lambda: qs.correlated_strategies(n_obs, n_strategies, correlation, vol, seed),
+        _generated(shape),
+    )
+
+
+@_FUZZ
+@given(
     st.one_of(vectors(80, finite_float), returns_like),
     small_int,
     small_int,

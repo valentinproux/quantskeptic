@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   intervals. Under AR(1) returns with ρ = 0.5 the IID interval covers the true value in 74 %
   of cases, the HAC interval in 93–95 % and the stationary-bootstrap intervals in 87–92 %; all
   are close to nominal on IID returns.
+- Synthetic data: `garch_returns`, Gaussian GARCH(1,1) returns with a target mean and
+  unconditional volatility (Bollerslev 1986; documented burn-in, default 1 000 periods), and
+  `correlated_strategies`, equicorrelated no-skill strategies with a given `correlation`.
 - `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).

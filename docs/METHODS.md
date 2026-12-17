@@ -28,6 +28,7 @@ Notation: `T` number of observations, `SR̂` estimated per-period Sharpe ratio,
 | 16 | Test of equal Sharpe ratios (Memmel; Ledoit–Wolf HAC) | `stats/sharpe_difference.py` | done |
 | 17 | Effective number of independent trials (eigenvalue rules, ONC) | `stats/deflated.py`, `stats/_clustering.py` | done |
 | 18 | Data-snooping tests of the best of N strategies (White Reality Check, Hansen SPA, Romano–Wolf StepM and adjusted p-values) | `stats/data_snooping.py` | done |
+| 19 | Synthetic nulls: GARCH(1,1) returns, equicorrelated no-skill strategies | `data/synthetic.py` | done |
 
 ---
 
@@ -563,3 +564,42 @@ least favourable null; power; poor strategies inflate the RC p-value but not `p_
   Checks: equals the smallest level at which the direct-loop StepM rejects (all levels
   `m/B`); `rejected == p ≤ α` over 7 levels × 20 markets; exact bootstrap tie; ties;
   units invariance.
+
+## 19. Synthetic nulls: GARCH(1,1) returns and equicorrelated strategies
+
+Two generators of no-skill data closer to real returns than IID noise, for Monte Carlo
+studies of the size of the tests above.
+
+**GARCH(1,1)** (`garch_returns`). Bollerslev, T. (1986). Generalized Autoregressive
+Conditional Heteroskedasticity. *Journal of Econometrics* 31(3), 307–327; Bollerslev, T.
+(1988). On the Correlation Structure for the GARCH Process. *Journal of Time Series
+Analysis* 9(2), 121–131.
+
+`r_t = μ + e_t`, `e_t = σ_t z_t`, `z_t ~ N(0, 1)` IID,
+`σ_t² = ω + α e_{t−1}² + β σ_{t−1}²`, `α, β ≥ 0`, `s = α + β < 1`, `ω = vol² (1 − s)`.
+
+- Unconditional variance `ω / (1 − s) = vol²`; `e_t` serially uncorrelated.
+- Fourth moment finite iff `s² + 2α² < 1`; then non-excess kurtosis
+  `3 (1 − s²) / (1 − s² − 2α²)`.
+- `e_t²` is an ARMA(1,1) with AR coefficient `s` and MA coefficient `−β`, so its
+  autocorrelations are `ρ_1 = α (1 − αβ − β²) / (1 − 2αβ − β²)`, `ρ_k = s^{k−1} ρ_1`.
+- Start: the stationary law of `σ_t²` has no closed form, so `σ_0² = vol²` and the first
+  `burn_in` draws (default 1 000) are discarded. `E[σ_t² | σ_0²] − vol² = s^t (σ_0² − vol²)`,
+  so the mean variance is exact at every date and the other moments converge geometrically.
+  The simulation runs the unit-variance process (`ω = 1 − s`) and multiplies by `vol`.
+
+Checks: kurtosis against the moment recursion `E[σ⁴] = (ω² + 2ωs) / (1 − 3α² − 2αβ − β²)`
+and the squared-return autocorrelations against the Box–Jenkins ARMA(1,1) formula (both
+independent derivations); sample std, kurtosis and lag-1/3 autocorrelations of squares on
+10⁶ draws; explicit recursion on the same draws; `α = 0` equals `gaussian_returns`.
+
+**Equicorrelated strategies** (`correlated_strategies`). Each row `~ N(0, vol² C)` with
+`C = (1 − c) I + c 11'` (`N` strategies, common correlation `c`), independent over time:
+`x_tj = √(1 − c) z_tj + k Σ_i z_ti`, `k = (√(1 + (N − 1)c) − √(1 − c)) / N`, the root of
+`N k² + 2√(1 − c) k = c`. `C` is positive semi-definite iff `−1/(N − 1) ≤ c ≤ 1`, the
+accepted range. `c = 0` reproduces `noise_strategies` (same seed), `c = 1` gives identical
+columns, `c = −1/(N − 1)` rows that sum to 0. Reference for the null: Bailey & López de
+Prado (2014) on correlated trials (§17).
+
+Checks: loading matrix recovered by least squares from the same draws gives `L L' = C`
+exactly; sample correlations and volatilities on 10⁵ rows.

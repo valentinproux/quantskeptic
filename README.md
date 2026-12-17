@@ -40,6 +40,7 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 | Cross-validation | **Purged K-fold with embargo**, Combinatorial Purged CV with path reconstruction, walk-forward (scikit-learn compatible); label uniqueness and sequential bootstrap for overlapping labels | ✅ |
 | Overfitting | **Probability of Backtest Overfitting** (CSCV), performance degradation | ✅ |
 | Backtesting | Minimal vectorized backtester (one-period lag, turnover, proportional costs) | ✅ |
+| Synthetic data | IID Gaussian, Student-t, skewed, AR(1) and GARCH(1,1) returns; independent, equicorrelated or moving-average-rule no-skill strategies | ✅ |
 | Experiments | "Mining noise", DSR calibration, Sharpe interval coverage, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
 
 See [`docs/METHODS.md`](docs/METHODS.md) for the mathematical specification of every method.

@@ -11,6 +11,8 @@ from scipy import integrate, stats
 from quantskeptic._validation import as_returns_matrix, check_seed
 from quantskeptic.data import (
     ar1_returns,
+    correlated_strategies,
+    garch_returns,
     gaussian_returns,
     noise_strategies,
     random_signal_strategies,
@@ -398,3 +400,199 @@ def test_random_signal_strategies_rejects_invalid(kwargs: dict[str, Any], match:
     args.update(kwargs)
     with pytest.raises(ValueError, match=match):
         random_signal_strategies(**args)
+
+
+# ---------------------------------------------------------------- garch_returns
+
+
+def _garch_kurtosis(alpha: float, beta: float) -> float:
+    # Closed form of the docstring (Bollerslev 1986, eq. 16).
+    s = alpha + beta
+    return 3.0 * (1.0 - s**2) / (1.0 - s**2 - 2.0 * alpha**2)
+
+
+def _garch_squared_acf(alpha: float, beta: float, lag: int) -> float:
+    # Closed form of the docstring (Bollerslev 1988).
+    rho_1 = alpha * (1.0 - alpha * beta - beta**2) / (1.0 - 2.0 * alpha * beta - beta**2)
+    return rho_1 * (alpha + beta) ** (lag - 1)
+
+
+@pytest.mark.parametrize(("alpha", "beta"), [(0.1, 0.85), (0.05, 0.9), (0.2, 0.5)])
+def test_garch_closed_forms_match_an_independent_derivation(alpha: float, beta: float) -> None:
+    # Kurtosis from the moment recursion of the unit-variance process: with
+    # sigma2_{t+1} = omega + (alpha z^2 + beta) sigma2_t and E[z^4] = 3,
+    # E[sigma^4] = (omega^2 + 2 omega (alpha + beta)) / (1 - 3 alpha^2 - 2 alpha beta - beta^2),
+    # kurtosis = 3 E[sigma^4] / E[sigma^2]^2 with E[sigma^2] = 1.
+    omega = 1.0 - alpha - beta
+    e_sigma4 = (omega**2 + 2.0 * omega * (alpha + beta)) / (
+        1.0 - 3.0 * alpha**2 - 2.0 * alpha * beta - beta**2
+    )
+    assert _garch_kurtosis(alpha, beta) == pytest.approx(3.0 * e_sigma4, rel=1e-12)
+    # e_t^2 is an ARMA(1,1) with phi = alpha + beta and MA coefficient theta = -beta; its
+    # autocorrelations (Box & Jenkins): rho_1 = (1 + phi theta)(phi + theta) /
+    # (1 + 2 phi theta + theta^2), rho_k = phi^(k - 1) rho_1.
+    phi, theta = alpha + beta, -beta
+    rho_1 = (1 + phi * theta) * (phi + theta) / (1 + 2 * phi * theta + theta**2)
+    for lag in (1, 2, 5):
+        assert _garch_squared_acf(alpha, beta, lag) == pytest.approx(
+            rho_1 * phi ** (lag - 1), rel=1e-12
+        )
+
+
+def test_garch_returns_moments_match_closed_form() -> None:
+    alpha, beta = 0.1, 0.85  # finite 8th moment, so the sample kurtosis has a finite SE
+    r = garch_returns(1_000_000, alpha=alpha, beta=beta, mean=0.001, vol=0.02, seed=3)
+    # Over 10 seeds of 400 000 draws the spreads were: std 0.27 %, kurtosis 0.05, squared
+    # autocorrelations 0.005; at 10^6 draws these shrink by sqrt(2.5). The tolerances are
+    # > 4 such standard deviations (the kurtosis one also covers the downward small-sample
+    # bias of the sample kurtosis of a fat-tailed series).
+    assert r.mean() == pytest.approx(0.001, abs=1e-4)  # SE of the mean 2e-5
+    assert r.std() == pytest.approx(0.02, rel=0.01)
+    assert stats.kurtosis(r, fisher=False) == pytest.approx(_garch_kurtosis(alpha, beta), abs=0.2)
+    squared = (r - r.mean()) ** 2
+    for lag in (1, 3):
+        assert _autocorr(squared, lag) == pytest.approx(
+            _garch_squared_acf(alpha, beta, lag), abs=0.015
+        )
+    # No predictability of the returns themselves (SE of an autocorrelation ~ 1e-3).
+    assert abs(_autocorr(r, 1)) < 0.006
+
+
+def test_garch_returns_matches_recursion() -> None:
+    # Independent re-implementation on the same standard normal draws, without burn-in.
+    alpha, beta, mean, vol = 0.15, 0.8, 0.001, 0.03
+    z = np.random.default_rng(11).standard_normal(300)
+    omega = vol**2 * (1 - alpha - beta)
+    sigma2 = vol**2
+    expected = np.empty(300)
+    for t in range(300):
+        e = np.sqrt(sigma2) * z[t]
+        expected[t] = mean + e
+        sigma2 = omega + alpha * e**2 + beta * sigma2
+    got = garch_returns(300, alpha, beta, mean=mean, vol=vol, burn_in=0, seed=11)
+    np.testing.assert_allclose(got, expected, rtol=1e-12)
+    # The burn-in drops the first draws of the same path.
+    longer = garch_returns(300, alpha, beta, mean=mean, vol=vol, burn_in=0, seed=12)
+    tail = garch_returns(200, alpha, beta, mean=mean, vol=vol, burn_in=100, seed=12)
+    np.testing.assert_allclose(tail, longer[100:], rtol=1e-12)
+
+
+def test_garch_returns_variance_is_unconditional_at_every_date() -> None:
+    # Started at sigma^2 = vol^2, E[sigma_t^2] = vol^2 for every t, burn-in or not: across
+    # 20 000 short paths the cross-sectional std at t = 0 and t = 4 is vol (SE ~ 0.7 % at
+    # kurtosis 3.8 for t = 4, 0.5 % at t = 0).
+    rng = np.random.default_rng(4)
+    paths = np.array([garch_returns(5, 0.1, 0.85, burn_in=0, seed=rng) for _ in range(20_000)])
+    assert paths[:, 0].std() == pytest.approx(0.01, rel=0.03)
+    assert paths[:, 4].std() == pytest.approx(0.01, rel=0.04)
+
+
+def test_garch_returns_without_arch_term_is_gaussian_iid() -> None:
+    np.testing.assert_allclose(
+        garch_returns(100, alpha=0.0, beta=0.7, mean=0.5, vol=2.0, burn_in=0, seed=5),
+        gaussian_returns(100, mean=0.5, vol=2.0, seed=5),
+        rtol=1e-12,
+    )
+
+
+def test_garch_returns_reproducible_and_constant_when_vol_zero() -> None:
+    np.testing.assert_array_equal(garch_returns(40, seed=1), garch_returns(40, seed=1))
+    assert garch_returns(1, seed=0).shape == (1,)
+    np.testing.assert_array_equal(garch_returns(10, mean=0.3, vol=0.0, seed=0), np.full(10, 0.3))
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"n_observations": 0}, "n_observations"),
+        ({"vol": -0.01}, "vol"),
+        ({"alpha": -0.1}, "non-negative"),
+        ({"beta": -0.1}, "non-negative"),
+        ({"alpha": 0.3, "beta": 0.7}, "alpha \\+ beta"),
+        ({"alpha": float("nan")}, "alpha"),
+        ({"beta": float("inf")}, "beta"),
+        ({"mean": float("nan")}, "mean"),
+        ({"burn_in": -1}, "burn_in"),
+        ({"burn_in": 2.0}, "burn_in"),
+        ({"n_observations": 1000, "vol": 1e308, "seed": 0}, "overflow"),
+    ],
+)
+def test_garch_returns_rejects_invalid(kwargs: dict[str, Any], match: str) -> None:
+    arguments: dict[str, Any] = {"n_observations": 10, **kwargs}
+    with pytest.raises(ValueError, match=match):
+        garch_returns(**arguments)
+
+
+# ---------------------------------------------------------------- correlated_strategies
+
+
+@pytest.mark.parametrize("correlation", [-0.2, 0.0, 0.3, 0.9])
+def test_correlated_strategies_sample_correlation_and_vol(correlation: float) -> None:
+    x = correlated_strategies(100_000, 5, correlation=correlation, vol=0.02, seed=2)
+    corr = np.corrcoef(x, rowvar=False)
+    off_diagonal = corr[~np.eye(5, dtype=bool)]
+    # SE of a sample correlation (1 - c^2) / sqrt(n) <= 3.2e-3; 0.015 is > 4.5 SE.
+    np.testing.assert_allclose(off_diagonal, correlation, atol=0.015)
+    np.testing.assert_allclose(x.std(axis=0), 0.02, rtol=0.01)  # SE of a std ~ 0.22 %
+    np.testing.assert_allclose(x.mean(axis=0), 0.0, atol=3e-4)  # SE of a mean 6e-5
+
+
+def test_correlated_strategies_match_the_target_covariance_exactly() -> None:
+    # Independent of the formula for k: the generator is linear in its standard normal
+    # draws, x = z L'. Recover L from the same draws by least squares and check that the
+    # exact covariance L L' is the equicorrelation matrix, for every N and c in range.
+    for n in (1, 2, 7):
+        lower = -1.0 if n == 1 else -1.0 / (n - 1)
+        for c in (lower, lower / 2, 0.0, 0.4, 1.0):
+            x = correlated_strategies(3 * n, n, c, vol=1.0, seed=8)
+            z = np.random.default_rng(8).standard_normal((3 * n, n))
+            loading = np.linalg.lstsq(z, x, rcond=None)[0].T
+            target = (1 - c) * np.eye(n) + c * np.ones((n, n))
+            np.testing.assert_allclose(loading @ loading.T, target, atol=1e-10)
+
+
+def test_correlated_strategies_zero_and_full_correlation() -> None:
+    np.testing.assert_allclose(
+        correlated_strategies(50, 4, 0.0, seed=3), noise_strategies(50, 4, seed=3), rtol=1e-15
+    )
+    x = correlated_strategies(50, 4, 1.0, vol=0.02, seed=3)
+    np.testing.assert_allclose(x, np.repeat(x[:, :1], 4, axis=1), rtol=1e-12)
+    # At the lower bound -1 / (N - 1) every row sums to 0 (singular covariance).
+    y = correlated_strategies(50, 4, -1.0 / 3.0, seed=3)
+    np.testing.assert_allclose(y.sum(axis=1), 0.0, atol=1e-15)
+
+
+def test_correlated_strategies_reproducible_and_scaled() -> None:
+    np.testing.assert_array_equal(
+        correlated_strategies(20, 3, 0.5, seed=1), correlated_strategies(20, 3, 0.5, seed=1)
+    )
+    np.testing.assert_allclose(
+        correlated_strategies(20, 3, 0.5, vol=0.04, seed=1),
+        4.0 * correlated_strategies(20, 3, 0.5, vol=0.01, seed=1),
+        rtol=1e-12,
+    )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"n_observations": 0}, "n_observations"),
+        ({"n_strategies": 0}, "n_strategies"),
+        ({"n_strategies": 2.0}, "n_strategies"),
+        ({"vol": -0.01}, "vol"),
+        ({"correlation": 1.01}, "correlation"),
+        ({"correlation": -0.26}, "correlation"),  # lower bound -1/4 for 5 strategies
+        ({"correlation": float("nan")}, "correlation"),
+        ({"correlation": True}, "correlation"),
+        ({"n_observations": 1000, "vol": 1e308, "seed": 0}, "overflow"),
+    ],
+)
+def test_correlated_strategies_rejects_invalid(kwargs: dict[str, Any], match: str) -> None:
+    arguments: dict[str, Any] = {
+        "n_observations": 10,
+        "n_strategies": 5,
+        "correlation": 0.2,
+        **kwargs,
+    }
+    with pytest.raises(ValueError, match=match):
+        correlated_strategies(**arguments)

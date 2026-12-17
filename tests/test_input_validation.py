@@ -97,6 +97,11 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
     ("student_t_returns vol overflow", lambda: qs.student_t_returns(10, 5.0, vol=1e308, seed=0)),
     ("ar1_returns overflow", lambda: qs.ar1_returns(10, 0.5, mean=1e308, vol=1e308, seed=0)),
     ("skewed_returns vol overflow", lambda: qs.skewed_returns(10, -1.0, vol=1e308, seed=0)),
+    ("garch_returns vol overflow", lambda: qs.garch_returns(1000, vol=1e308, seed=0)),
+    (
+        "correlated_strategies vol overflow",
+        lambda: qs.correlated_strategies(10, 3, 0.5, vol=1e308, seed=0),
+    ),
     # Found by the hypothesis pass.
     # Regression: adjusted_tstat = inf (log p underflows once t > ~1.9e154).
     ("haircut_sharpe log p underflow", lambda: qs.haircut_sharpe(17631.0, 1e308, 11, "holm")),
@@ -156,6 +161,12 @@ _FLOAT_PARAMS: list[tuple[str, Callable[[Any], object]]] = [
     ("skewed_returns mean", lambda v: qs.skewed_returns(5, -1.0, mean=v, seed=0)),
     ("skewed_returns vol", lambda v: qs.skewed_returns(5, -1.0, vol=v, seed=0)),
     ("skewed_returns jump_prob", lambda v: qs.skewed_returns(5, -1.0, jump_prob=v, seed=0)),
+    ("garch_returns alpha", lambda v: qs.garch_returns(5, alpha=v, seed=0)),
+    ("garch_returns beta", lambda v: qs.garch_returns(5, beta=v, seed=0)),
+    ("garch_returns mean", lambda v: qs.garch_returns(5, mean=v, seed=0)),
+    ("garch_returns vol", lambda v: qs.garch_returns(5, vol=v, seed=0)),
+    ("correlated_strategies correlation", lambda v: qs.correlated_strategies(5, 3, v, seed=0)),
+    ("correlated_strategies vol", lambda v: qs.correlated_strategies(5, 3, 0.5, vol=v, seed=0)),
     # Already validated before the sweep; kept so that the sweep covers every float parameter.
     ("probabilistic_sharpe_ratio sr_benchmark", lambda v: qs.probabilistic_sharpe_ratio(_R, v)),
     (

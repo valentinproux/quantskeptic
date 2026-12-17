@@ -13,6 +13,8 @@ from quantskeptic.cv import (
 )
 from quantskeptic.data import (
     ar1_returns,
+    correlated_strategies,
+    garch_returns,
     gaussian_returns,
     noise_strategies,
     random_signal_strategies,
@@ -79,11 +81,13 @@ __all__ = [
     "annualize_sharpe_lo",
     "ar1_returns",
     "average_uniqueness",
+    "correlated_strategies",
     "deflated_sharpe_ratio",
     "deflated_sharpe_ratio_from_trials",
     "degradation_regression",
     "effective_number_of_trials",
     "expected_max_sharpe",
+    "garch_returns",
     "gaussian_returns",
     "haircut_sharpe",
     "minimum_backtest_length",

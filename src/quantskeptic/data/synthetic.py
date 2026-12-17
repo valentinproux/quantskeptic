@@ -20,6 +20,8 @@ from quantskeptic.backtest.vectorized import vectorized_backtest
 
 __all__ = [
     "ar1_returns",
+    "correlated_strategies",
+    "garch_returns",
     "gaussian_returns",
     "noise_strategies",
     "random_signal_strategies",
@@ -121,6 +123,89 @@ def noise_strategies(
     check_int(n_strategies, "n_strategies", 1, maximum=None)
     rng = check_seed(seed)
     return _finite_output(rng.normal(loc=0.0, scale=vol, size=(n_observations, n_strategies)))
+
+
+def correlated_strategies(
+    n_observations: int,
+    n_strategies: int,
+    correlation: float,
+    vol: float = 0.01,
+    seed: SeedLike = None,
+) -> npt.NDArray[np.float64]:
+    """Matrix of equicorrelated zero-mean Gaussian strategy returns (no true edge).
+
+    The null of :func:`noise_strategies` with the dependence of a real search space: the
+    variants of one idea are positively correlated, so the best of ``N`` of them is less
+    extreme than the best of ``N`` independent trials. Each row is drawn from
+    ``N(0, vol^2 * C)`` with ``C = (1 - c) I + c 1 1'`` (unit diagonal, every off-diagonal
+    entry equal to ``c = correlation``), independently over time, as
+
+    ``x_tj = sqrt(1 - c) * z_tj + k * sum_i z_ti``,
+    ``k = (sqrt(1 + (N - 1) c) - sqrt(1 - c)) / N``,
+
+    with ``z`` IID standard normal; ``k`` solves ``N k^2 + 2 sqrt(1 - c) k = c``, which gives
+    ``Var(x_tj) = 1`` and ``Cov(x_tj, x_tl) = c``. ``correlation = 0`` gives exactly
+    :func:`noise_strategies` for the same seed, and ``correlation = 1`` identical columns.
+
+    Parameters
+    ----------
+    n_observations : int
+        Number of periods (rows, >= 1).
+    n_strategies : int
+        Number of strategies / trials (columns, >= 1).
+    correlation : float
+        Common pairwise correlation ``c``, in ``[-1 / (n_strategies - 1), 1]`` (the range in
+        which ``C`` is positive semi-definite; ``[-1, 1]`` for a single strategy, where it
+        has no effect).
+    vol : float, default 0.01
+        Per-period standard deviation of every strategy (>= 0).
+    seed : int, numpy.random.Generator or None
+        Source of randomness.
+
+    Returns
+    -------
+    numpy.ndarray of shape (n_observations, n_strategies)
+
+    Raises
+    ------
+    ValueError
+        If ``n_observations`` or ``n_strategies`` is not an integer >= 1, ``vol`` or
+        ``correlation`` is not a finite number, ``vol < 0``, ``correlation`` is outside
+        ``[-1 / (n_strategies - 1), 1]``, or the returns overflow float64.
+
+    References
+    ----------
+    Bailey, D. H. & López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting for
+    Selection Bias, Backtest Overfitting and Non-Normality. Journal of Portfolio
+    Management 40(5) (correlated trials and the effective number of independent trials).
+    Tong, Y. L. (1990). The Multivariate Normal Distribution. Springer, sec. 8.2
+    (equicorrelated normal variables: positive semi-definite range of the correlation).
+
+    Examples
+    --------
+    >>> x = correlated_strategies(100_000, 3, correlation=0.5, seed=0)
+    >>> bool(abs(np.corrcoef(x, rowvar=False)[0, 1] - 0.5) < 0.01)
+    True
+
+    """
+    _check_n_observations_and_vol(n_observations, vol)
+    n = check_int(n_strategies, "n_strategies", 1, maximum=None)
+    c = check_finite_float(correlation, "correlation")
+    lower = -1.0 if n == 1 else -1.0 / (n - 1)
+    if not lower <= c <= 1.0:
+        raise ValueError(
+            f"correlation must be in [{lower:.4g}, 1] for {n} strategies (the range of a "
+            f"valid equicorrelation matrix), got {correlation}."
+        )
+    rng = check_seed(seed)
+    z = rng.standard_normal((int(n_observations), n))
+    # max(., 0) guards the boundary c = -1 / (N - 1) against a rounding to -1e-17.
+    idiosyncratic = math.sqrt(1.0 - c)
+    k = (math.sqrt(max(1.0 + (n - 1) * c, 0.0)) - idiosyncratic) / n
+    unit = idiosyncratic * z + k * z.sum(axis=1, keepdims=True)
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
+        returns = vol * unit
+    return _finite_output(returns)
 
 
 def student_t_returns(
@@ -240,6 +325,110 @@ def ar1_returns(
     unit_ar1 = np.asarray(signal.lfilter([1.0], [1.0, -rho], shocks), dtype=np.float64)
     with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
         returns = mu + vol * unit_ar1
+    return _finite_output(returns)
+
+
+def garch_returns(
+    n_observations: int,
+    alpha: float = 0.08,
+    beta: float = 0.9,
+    mean: float = 0.0,
+    vol: float = 0.01,
+    burn_in: int = 1000,
+    seed: SeedLike = None,
+) -> npt.NDArray[np.float64]:
+    """Gaussian GARCH(1,1) returns with a target mean and unconditional volatility.
+
+    Volatility clustering without any predictability of the returns themselves:
+
+    ``r_t = mean + e_t``, ``e_t = sigma_t * z_t`` with ``z_t ~ N(0, 1)`` IID, and
+    ``sigma_t^2 = omega + alpha * e_{t-1}^2 + beta * sigma_{t-1}^2``,
+    ``omega = vol^2 * (1 - alpha - beta)``,
+
+    so that the unconditional variance ``omega / (1 - alpha - beta)`` equals ``vol^2``. The
+    returns are serially uncorrelated (a no-skill null) but their squares are not. With
+    ``s = alpha + beta`` and when ``s^2 + 2 alpha^2 < 1`` (finite fourth moment):
+
+    - non-excess kurtosis ``3 (1 - s^2) / (1 - s^2 - 2 alpha^2)`` (``> 3`` when ``alpha > 0``);
+    - autocorrelation of the squared returns ``rho_1 = alpha (1 - alpha beta - beta^2) /
+      (1 - 2 alpha beta - beta^2)`` at lag 1 and ``rho_k = rho_1 s^(k - 1)`` at lag ``k``.
+
+    The stationary distribution of ``sigma_t^2`` has no closed form, so the recursion starts
+    at the unconditional variance ``sigma^2 = vol^2`` and the first ``burn_in`` draws are
+    discarded. ``E[sigma_t^2] = vol^2`` holds exactly at every ``t``; the influence of the
+    start on the higher moments decays geometrically (as ``s^t`` on the conditional mean of
+    ``sigma_t^2``), so the default 1 000 periods are ample unless ``s`` is very close to 1.
+    ``alpha = 0`` gives IID Gaussian returns.
+
+    Parameters
+    ----------
+    n_observations : int
+        Number of observations returned (>= 1).
+    alpha : float, default 0.08
+        Reaction of the variance to the last squared shock (ARCH term), ``>= 0``.
+    beta : float, default 0.9
+        Persistence of the variance (GARCH term), ``>= 0``, with ``alpha + beta < 1``
+        (covariance stationarity). The defaults are typical of daily equity index returns.
+    mean : float, default 0.0
+        Per-period mean.
+    vol : float, default 0.01
+        Unconditional per-period standard deviation (>= 0).
+    burn_in : int, default 1000
+        Number of initial periods simulated and discarded (>= 0).
+    seed : int, numpy.random.Generator or None
+        Source of randomness.
+
+    Returns
+    -------
+    numpy.ndarray of shape (n_observations,)
+
+    Raises
+    ------
+    ValueError
+        If ``n_observations < 1`` or ``burn_in < 0`` (or either is not an integer), a float
+        argument is not a finite number, ``vol < 0``, ``alpha < 0``, ``beta < 0``,
+        ``alpha + beta >= 1``, or the returns overflow float64.
+
+    References
+    ----------
+    Bollerslev, T. (1986). Generalized Autoregressive Conditional Heteroskedasticity.
+    Journal of Econometrics 31(3), 307-327 (model, covariance-stationarity condition,
+    fourth moment and kurtosis of the GARCH(1,1) process).
+    Bollerslev, T. (1988). On the Correlation Structure for the Generalized Autoregressive
+    Conditional Heteroskedastic Process. Journal of Time Series Analysis 9(2), 121-131
+    (autocorrelations of the squared process).
+
+    Examples
+    --------
+    >>> r = garch_returns(200_000, alpha=0.1, beta=0.85, vol=0.02, seed=0)
+    >>> bool(abs(r.std() - 0.02) < 1e-3)
+    True
+
+    """
+    _check_n_observations_and_vol(n_observations, vol)
+    mu = check_finite_float(mean, "mean")
+    a = check_finite_float(alpha, "alpha")
+    b = check_finite_float(beta, "beta")
+    if a < 0.0 or b < 0.0:
+        raise ValueError(f"alpha and beta must be non-negative, got alpha={alpha}, beta={beta}.")
+    if not a + b < 1.0:
+        raise ValueError(
+            f"alpha + beta must be < 1 for a finite unconditional variance, got {a + b}."
+        )
+    n_burn = check_int(burn_in, "burn_in", 0)
+    rng = check_seed(seed)
+    z = rng.standard_normal(n_burn + int(n_observations))
+    # Unit-variance GARCH (omega = 1 - alpha - beta), scaled by vol at the end: scaling e_t
+    # by vol scales omega by vol^2 and leaves alpha and beta unchanged.
+    omega = 1.0 - a - b
+    unit = np.empty(z.shape[0])
+    variance = 1.0  # start at the unconditional variance
+    for t, z_t in enumerate(z.tolist()):
+        e_t = math.sqrt(variance) * z_t
+        unit[t] = e_t
+        variance = omega + a * e_t * e_t + b * variance
+    with np.errstate(over="ignore", invalid="ignore"):  # overflow -> _finite_output
+        returns = mu + vol * unit[n_burn:]
     return _finite_output(returns)
 
 
