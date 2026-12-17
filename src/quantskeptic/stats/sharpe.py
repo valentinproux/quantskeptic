@@ -605,8 +605,9 @@ def minimum_track_record_length(
     Raises
     ------
     ValueError
-        On invalid returns, ``alpha`` outside (0, 1), an unknown ``method``, or a
-        non-positive variance of the Sharpe ratio.
+        On invalid returns, ``alpha`` outside (0, 1), an unknown ``method``, a
+        non-positive variance of the Sharpe ratio, or a Sharpe ratio so close above
+        ``sr_benchmark`` that the result overflows.
 
     Notes
     -----
@@ -658,6 +659,15 @@ def minimum_track_record_length(
     # isf(alpha) rather than ppf(1 - alpha): 1 - alpha rounds to 1 (z = inf) for
     # alpha < 1.1e-16, while isf stays finite down to the smallest subnormal.
     z_alpha = float(stats.norm.isf(level))
+    ratio = z_alpha / (sr - benchmark)
+    squared = ratio * ratio  # not ratio**2, which raises OverflowError instead of giving inf
     if method == "hac":
-        return max(1.0, long_run_variance * (z_alpha / (sr - benchmark)) ** 2)
-    return 1.0 + variance_term * (z_alpha / (sr - benchmark)) ** 2
+        mintrl = max(1.0, long_run_variance * squared)
+    else:
+        mintrl = 1.0 + variance_term * squared
+    if not math.isfinite(mintrl):
+        raise ValueError(
+            "the minimum track record length overflows float64: the Sharpe ratio exceeds "
+            f"sr_benchmark by only {sr - benchmark:.3g}."
+        )
+    return mintrl

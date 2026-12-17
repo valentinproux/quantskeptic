@@ -18,6 +18,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).
 
+### Fixed
+- `minimum_track_record_length` raises `ValueError` instead of `OverflowError` when the Sharpe
+  ratio exceeds the benchmark by so little that the result overflows float64.
+
 ## [0.1.0] - 2026-12-14
 
 First release. The `Changed` and `Fixed` entries below record changes made during

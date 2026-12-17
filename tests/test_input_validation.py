@@ -76,6 +76,11 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
     ("deflated_sharpe_ratio kurtosis overflow", lambda: qs.deflated_sharpe_ratio(_BIG, 10, 0.1)),
     # Scalar results that overflow (regression: returned inf).
     ("annualize_sharpe overflow", lambda: qs.annualize_sharpe(1e308, 252)),
+    # Regression: OverflowError (SR ~ 5e-201, so z / SR squared overflows).
+    (
+        "minimum_track_record_length overflow",
+        lambda: qs.minimum_track_record_length([1.0, -1.0, 1e-200, 0.0, 0.0]),
+    ),
     ("sharpe_to_tstat overflow", lambda: qs.sharpe_to_tstat(-1e308, 100)),
     ("haircut_sharpe overflow", lambda: qs.haircut_sharpe(1e308, 10, 100, "bhy")),
     # Flags (regression: any truthy value accepted).
