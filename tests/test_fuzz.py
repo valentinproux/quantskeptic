@@ -119,6 +119,9 @@ block_count = st.one_of(st.integers(-3, 16), st.sampled_from([2**63, -(2**63), T
 # ---------------------------------------------------------------- stats: Sharpe statistics
 
 
+std_error_method = st.one_of(st.sampled_from(["mertens", "hac"]), scalar)
+
+
 @_FUZZ
 @given(returns_like)
 def test_sharpe_ratio(r: Any) -> None:
@@ -126,7 +129,7 @@ def test_sharpe_ratio(r: Any) -> None:
 
 
 @_FUZZ
-@given(returns_like, st.one_of(st.sampled_from(["mertens", "hac"]), scalar))
+@given(returns_like, std_error_method)
 def test_sharpe_std_error(r: Any, method: Any) -> None:
     def valid(se: float) -> None:
         _finite(se)
@@ -290,9 +293,9 @@ def test_sharpe_ratio_difference_test(pair: tuple[Any, Any], method: Any) -> Non
 
 
 @_FUZZ
-@given(returns_like, scalar)
-def test_probabilistic_sharpe_ratio(r: Any, sr_benchmark: Any) -> None:
-    _check(lambda: qs.probabilistic_sharpe_ratio(r, sr_benchmark), _probability)
+@given(returns_like, scalar, std_error_method)
+def test_probabilistic_sharpe_ratio(r: Any, sr_benchmark: Any, method: Any) -> None:
+    _check(lambda: qs.probabilistic_sharpe_ratio(r, sr_benchmark, method), _probability)
 
 
 @_FUZZ
@@ -350,9 +353,9 @@ def test_optimal_block_length(r: Any) -> None:
 
 
 @_FUZZ
-@given(returns_like, small_int, st.one_of(st.floats(0.0, 1.0), scalar))
-def test_deflated_sharpe_ratio(r: Any, n_trials: Any, sr_variance: Any) -> None:
-    _check(lambda: qs.deflated_sharpe_ratio(r, n_trials, sr_variance), _probability)
+@given(returns_like, small_int, st.one_of(st.floats(0.0, 1.0), scalar), std_error_method)
+def test_deflated_sharpe_ratio(r: Any, n_trials: Any, sr_variance: Any, method: Any) -> None:
+    _check(lambda: qs.deflated_sharpe_ratio(r, n_trials, sr_variance, method), _probability)
 
 
 @_FUZZ
@@ -366,8 +369,8 @@ def test_effective_number_of_trials(m: Any, method: Any) -> None:
 
 
 @_FUZZ
-@given(matrix_like)
-def test_deflated_sharpe_ratio_from_trials(m: Any) -> None:
+@given(matrix_like, std_error_method)
+def test_deflated_sharpe_ratio_from_trials(m: Any, method: Any) -> None:
     def valid(res: qs.DeflatedSharpeResult) -> None:
         _probability(res.deflated_sharpe_ratio)
         _finite(res.sharpe_ratio)
@@ -375,7 +378,7 @@ def test_deflated_sharpe_ratio_from_trials(m: Any) -> None:
         _finite(res.sr_variance)
         assert 0 <= res.best_index < res.n_trials
 
-    _check(lambda: qs.deflated_sharpe_ratio_from_trials(m), valid)
+    _check(lambda: qs.deflated_sharpe_ratio_from_trials(m, method), valid)
 
 
 # ---------------------------------------------------------------- stats: multiple testing

@@ -17,9 +17,9 @@ from quantskeptic.stats._hac import _hac_long_run_covariance, _normalize_scale
 
 SharpeStdErrorMethod = Literal["mertens", "hac"]
 _STD_ERROR_METHODS: tuple[str, ...] = ("mertens", "hac")
-# Minimum number of observations of the HAC standard error: the estimate fits a 2-variable
-# VAR(1) on T - 1 rows and uses the small-sample factor T / (T - 2).
-_HAC_MIN_OBS = 4
+# Minimum number of observations: the sample skewness needs 3; the HAC estimate fits a
+# 2-variable VAR(1) on T - 1 rows and uses the small-sample factor T / (T - 2).
+_STD_ERROR_MIN_OBS = {"mertens": 3, "hac": 4}
 
 __all__ = [
     "annualize_sharpe",
@@ -261,7 +261,9 @@ def annualize_sharpe_lo(
     return _eta(q, _autocorrelations(r, int(m))) * sr
 
 
-def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) -> float:
+def probabilistic_sharpe_ratio(
+    returns: ReturnsLike, sr_benchmark: float = 0.0, method: SharpeStdErrorMethod = "mertens"
+) -> float:
     """Probabilistic Sharpe Ratio (PSR).
 
     Probability that the true per-period Sharpe ratio exceeds ``sr_benchmark``, given
@@ -270,14 +272,20 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     ``PSR = Phi((SR - SR*) * sqrt(T - 1) / sqrt(1 - g3 * SR + (g4 - 1) / 4 * SR^2))``
 
     where ``g3`` is the sample skewness and ``g4`` the sample non-excess kurtosis, both
-    bias-corrected.
+    bias-corrected. The formula is ``Phi((SR - SR*) / sigma(SR))`` with the IID standard
+    error of :func:`sharpe_std_error`; ``method="hac"`` uses its autocorrelation-robust one.
 
     Parameters
     ----------
     returns : array-like of shape (n_observations,)
-        Per-period excess returns. At least 3 observations.
+        Per-period excess returns. At least 3 observations (``"mertens"``) or 4
+        (``"hac"``).
     sr_benchmark : float, default 0.0
         Benchmark Sharpe ratio ``SR*``, in the same per-period units.
+    method : {"mertens", "hac"}, default "mertens"
+        Standard error of the Sharpe ratio, as in :func:`sharpe_std_error`: ``"mertens"``
+        is the formula of the paper, for IID returns; ``"hac"`` is valid under serial
+        correlation and heteroskedasticity.
 
     Returns
     -------
@@ -287,14 +295,37 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     Raises
     ------
     ValueError
-        On invalid returns or if the variance term of the denominator is not positive,
-        which only happens for very short series (bias-corrected kurtosis below
-        ``1 + g3^2``).
+        On invalid returns, an unknown ``method``, or if the estimated variance is not
+        positive, which for ``"mertens"`` only happens for very short series
+        (bias-corrected kurtosis below ``1 + g3^2``).
+
+    Notes
+    -----
+    Read as a one-sided test of ``SR <= SR*``, the PSR is calibrated only asymptotically.
+    Monte Carlo rates of ``PSR(0) > 0.95`` for returns with a true Sharpe ratio of 0
+    (nominal 5 %; 20 000 replications, standard error 0.15 %):
+
+    =======================  ==========  =======  =======  =======  =======
+    returns                  method      T = 30   T = 60   T = 250  T = 1000
+    =======================  ==========  =======  =======  =======  =======
+    Gaussian                 mertens     4.7 %    4.8 %    5.0 %    5.0 %
+    Gaussian                 hac         5.8 %    5.2 %    5.1 %    5.0 %
+    AR(1), ``rho = 0.2``     mertens     8.6 %    8.9 %    9.0 %    8.8 %
+    AR(1), ``rho = 0.2``     hac         6.0 %    5.3 %    5.1 %    4.7 %
+    AR(1), ``rho = 0.5``     mertens     17.2 %   17.3 %   17.2 %   17.1 %
+    AR(1), ``rho = 0.5``     hac         7.4 %    6.0 %    5.5 %    5.1 %
+    =======================  ==========  =======  =======  =======  =======
+
+    ``"hac"`` removes most of the size distortion due to autocorrelation, but it is itself
+    liberal on short samples, the more so the stronger the autocorrelation.
 
     References
     ----------
     Bailey, D. H. & López de Prado, M. (2012). The Sharpe Ratio Efficient Frontier.
     Journal of Risk 15(2), Eq. (9).
+
+    Lo, A. W. (2002). The Statistics of Sharpe Ratios. Financial Analysts Journal 58(4),
+    36-52. Standard error for non-IID returns (``method="hac"``).
 
     Examples
     --------
@@ -303,11 +334,37 @@ def probabilistic_sharpe_ratio(returns: ReturnsLike, sr_benchmark: float = 0.0) 
     >>> 0.0 <= probabilistic_sharpe_ratio(r) <= 1.0
     True
 
+    With positively autocorrelated returns the HAC standard error is larger, so the same
+    Sharpe ratio is less significant:
+
+    >>> from quantskeptic.data import ar1_returns
+    >>> r = ar1_returns(1000, rho=0.3, mean=0.001, vol=0.01, seed=0)
+    >>> probabilistic_sharpe_ratio(r, method="hac") < probabilistic_sharpe_ratio(r)
+    True
+
     """
     benchmark = check_finite_float(sr_benchmark, "sr_benchmark")
-    r = as_returns_array(returns, min_obs=3)
+    _check_std_error_method(method)
+    r = as_returns_array(returns, min_obs=_STD_ERROR_MIN_OBS[method])
+    return _psr_of_returns(r, benchmark, method)
+
+
+def _check_std_error_method(method: object) -> None:
+    """Raise ``ValueError`` unless ``method`` names a standard error of the Sharpe ratio."""
+    if method not in _STD_ERROR_METHODS:
+        raise ValueError(f"method must be one of {_STD_ERROR_METHODS}, got {method!r}.")
+
+
+def _psr_of_returns(
+    r: npt.NDArray[np.float64], sr_benchmark: float, method: SharpeStdErrorMethod
+) -> float:
+    """``Phi((SR - SR*) / sigma(SR))`` of validated returns, with the chosen standard error."""
+    if method == "hac":
+        with np.errstate(over="ignore"):  # as in _psr_from_moments
+            z = (sharpe_ratio(r) - np.float64(sr_benchmark)) / _hac_std_error(r)
+        return float(stats.norm.cdf(z))
     sr, skew, kurt = _sharpe_moments(r)
-    return _psr_from_moments(sr, benchmark, r.shape[0], skew, kurt)
+    return _psr_from_moments(sr, sr_benchmark, r.shape[0], skew, kurt)
 
 
 def _psr_from_moments(
@@ -449,25 +506,28 @@ def sharpe_std_error(returns: ReturnsLike, method: SharpeStdErrorMethod = "merte
     True
 
     """
-    if method not in _STD_ERROR_METHODS:
-        raise ValueError(f"method must be one of {_STD_ERROR_METHODS}, got {method!r}.")
+    _check_std_error_method(method)
+    r = as_returns_array(returns, min_obs=_STD_ERROR_MIN_OBS[method])
     if method == "hac":
-        r = as_returns_array(returns, min_obs=_HAC_MIN_OBS)
         sharpe_ratio(r)  # rejects zero volatility and overflowing moments
-        variance = _hac_sharpe_variance(_normalize_scale(r))
-        # The QS-kernel estimate is positive semi-definite, so only rounding of a singular
-        # long-run covariance could give 0 (never observed in fuzzing); refuse it rather than
-        # return a zero standard error.
-        if not variance > 0.0:
-            raise ValueError(
-                "the HAC variance of the Sharpe ratio is not positive for these returns; "
-                "use method='mertens' or a longer track record."
-            )
-        return math.sqrt(variance)
-    r = as_returns_array(returns, min_obs=3)
+        return _hac_std_error(r)
     sr, skew, kurt = _sharpe_moments(r)
     variance_term = _sharpe_variance_term(sr, skew, kurt)
     return float(np.sqrt(variance_term / (r.shape[0] - 1)))
+
+
+def _hac_std_error(r: npt.NDArray[np.float64]) -> float:
+    """HAC standard error of the Sharpe ratio of returns that ``sharpe_ratio`` accepts."""
+    variance = _hac_sharpe_variance(_normalize_scale(r))
+    # The QS-kernel estimate is positive semi-definite, so only rounding of a singular
+    # long-run covariance could give 0 (never observed in fuzzing); refuse it rather than
+    # return a zero standard error.
+    if not variance > 0.0:
+        raise ValueError(
+            "the HAC variance of the Sharpe ratio is not positive for these returns; "
+            "use method='mertens' or a longer track record."
+        )
+    return math.sqrt(variance)
 
 
 def _hac_sharpe_variance(x: npt.NDArray[np.float64]) -> float:

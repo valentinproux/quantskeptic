@@ -22,9 +22,11 @@ from quantskeptic._validation import (
 )
 from quantskeptic.stats._clustering import optimal_number_of_clusters
 from quantskeptic.stats.sharpe import (
+    _STD_ERROR_MIN_OBS,
     _ZERO_VOLATILITY_RTOL,
-    _psr_from_moments,
-    _sharpe_moments,
+    SharpeStdErrorMethod,
+    _check_std_error_method,
+    _psr_of_returns,
     sharpe_ratio,
 )
 
@@ -182,25 +184,12 @@ def minimum_backtest_length(n_trials: int, sharpe_ratio: float) -> float:
     return years
 
 
-def _deflated_sharpe_from_moments(
-    sr: float,
-    n_obs: float,
-    skew: float,
-    kurt: float,
+def deflated_sharpe_ratio(
+    returns: ReturnsLike,
     n_trials: int,
     sr_variance: float,
-) -> tuple[float, float]:
-    """Return ``(DSR, SR_0)`` from summary statistics of the selected strategy.
-
-    ``DSR = PSR(SR_0)`` with ``SR_0 = expected_max_sharpe(n_trials, sr_variance)``;
-    ``kurt`` is the non-excess kurtosis. Lets tests reproduce published examples that
-    are stated in moments rather than return series.
-    """
-    sr0 = expected_max_sharpe(n_trials, sr_variance)
-    return _psr_from_moments(sr, sr0, n_obs, skew, kurt), sr0
-
-
-def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: float) -> float:
+    method: SharpeStdErrorMethod = "mertens",
+) -> float:
     """Deflated Sharpe Ratio (DSR) of a strategy selected among ``n_trials`` trials.
 
     The DSR is the Probabilistic Sharpe Ratio of the selected strategy measured against
@@ -219,10 +208,16 @@ def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: floa
     often than 5 % when ``n_trials >= 10``: the test is conservative.
     With ``n_trials = 1``, ``SR_0 = 0`` and the DSR equals the PSR against 0.
 
+    ``method="hac"`` replaces the IID standard error of the PSR by the one robust to serial
+    correlation, ``DSR = Phi((SR - SR_0) / sigma_HAC(SR))``. The benchmark ``SR_0`` is
+    unchanged: ``sr_variance`` is measured across trials, so it already reflects the larger
+    dispersion of Sharpe ratios under autocorrelation.
+
     Parameters
     ----------
     returns : array-like of shape (n_observations,)
-        Per-period excess returns of the selected strategy. At least 3 observations.
+        Per-period excess returns of the selected strategy. At least 3 observations
+        (``"mertens"``) or 4 (``"hac"``).
     n_trials : int
         Number of (effectively) independent trials ``N`` the strategy was selected from
         (>= 1).
@@ -230,6 +225,9 @@ def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: floa
         Variance ``V`` of the per-period Sharpe ratios across the trials (>= 0), in the
         same per-period units as the Sharpe ratio of ``returns``. Annualized variances
         must be divided by ``periods_per_year`` first.
+    method : {"mertens", "hac"}, default "mertens"
+        Standard error of the Sharpe ratio, as in :func:`sharpe_std_error`; see
+        :func:`probabilistic_sharpe_ratio` for its size on short samples.
 
     Returns
     -------
@@ -240,8 +238,8 @@ def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: floa
     Raises
     ------
     ValueError
-        On invalid returns, invalid ``n_trials`` / ``sr_variance``, or if the variance
-        term of the PSR denominator is not positive.
+        On invalid returns, invalid ``n_trials`` / ``sr_variance``, an unknown ``method``,
+        or if the estimated variance of the Sharpe ratio is not positive.
 
     See Also
     --------
@@ -254,6 +252,9 @@ def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: floa
     Selection Bias, Backtest Overfitting and Non-Normality. Journal of Portfolio
     Management 40(5), definition of the DSR and its numerical example.
 
+    Lo, A. W. (2002). The Statistics of Sharpe Ratios. Financial Analysts Journal 58(4),
+    36-52. Standard error for non-IID returns (``method="hac"``).
+
     Examples
     --------
     >>> import numpy as np
@@ -264,10 +265,9 @@ def deflated_sharpe_ratio(returns: ReturnsLike, n_trials: int, sr_variance: floa
     True
 
     """
-    r = as_returns_array(returns, min_obs=3)
-    sr, skew, kurt = _sharpe_moments(r)
-    dsr, _ = _deflated_sharpe_from_moments(sr, r.shape[0], skew, kurt, n_trials, sr_variance)
-    return dsr
+    _check_std_error_method(method)
+    r = as_returns_array(returns, min_obs=_STD_ERROR_MIN_OBS[method])
+    return _psr_of_returns(r, expected_max_sharpe(n_trials, sr_variance), method)
 
 
 @dataclass(frozen=True)
@@ -301,7 +301,9 @@ class DeflatedSharpeResult:
     sr_variance: float
 
 
-def deflated_sharpe_ratio_from_trials(trial_returns: ReturnsMatrixLike) -> DeflatedSharpeResult:
+def deflated_sharpe_ratio_from_trials(
+    trial_returns: ReturnsMatrixLike, method: SharpeStdErrorMethod = "mertens"
+) -> DeflatedSharpeResult:
     """Deflated Sharpe Ratio of the best of several backtested trials.
 
     Convenience wrapper around :func:`deflated_sharpe_ratio`: computes the per-period
@@ -318,7 +320,12 @@ def deflated_sharpe_ratio_from_trials(trial_returns: ReturnsMatrixLike) -> Defla
     ----------
     trial_returns : array-like of shape (n_observations, n_trials)
         Per-period excess returns, one column per trial (strategy configuration).
-        At least 3 rows and 1 column; every column must have non-zero volatility.
+        At least 3 rows (4 with ``method="hac"``) and 1 column; every column must have
+        non-zero volatility.
+    method : {"mertens", "hac"}, default "mertens"
+        Standard error of the Sharpe ratio of the selected trial, as in
+        :func:`deflated_sharpe_ratio`. The selection, ``N``, ``V`` and ``SR_0`` do not
+        depend on it.
 
     Returns
     -------
@@ -328,8 +335,9 @@ def deflated_sharpe_ratio_from_trials(trial_returns: ReturnsMatrixLike) -> Defla
     Raises
     ------
     ValueError
-        On invalid input (not 2-D, too few rows, NaN/inf, a constant column) or if the
-        variance term of the PSR denominator is not positive for the selected trial.
+        On invalid input (not 2-D, too few rows, NaN/inf, a constant column), an unknown
+        ``method``, or if the estimated variance of the Sharpe ratio of the selected trial
+        is not positive.
 
     References
     ----------
@@ -347,7 +355,8 @@ def deflated_sharpe_ratio_from_trials(trial_returns: ReturnsMatrixLike) -> Defla
     True
 
     """
-    m = as_returns_matrix(trial_returns, min_obs=3, min_cols=1)
+    _check_std_error_method(method)
+    m = as_returns_matrix(trial_returns, min_obs=_STD_ERROR_MIN_OBS[method], min_cols=1)
     sharpes = np.array([sharpe_ratio(m[:, j]) for j in range(m.shape[1])])
     n_trials = int(m.shape[1])
     # Cross-sectional variance of the trials' Sharpe ratios (Bailey & López de Prado
@@ -355,12 +364,11 @@ def deflated_sharpe_ratio_from_trials(trial_returns: ReturnsMatrixLike) -> Defla
     # SR_0 = 0 regardless, so 0 is used.
     sr_variance = float(np.var(sharpes, ddof=1)) if n_trials > 1 else 0.0
     best = int(np.argmax(sharpes))
-    sr, skew, kurt = _sharpe_moments(m[:, best])
-    dsr, sr0 = _deflated_sharpe_from_moments(sr, m.shape[0], skew, kurt, n_trials, sr_variance)
+    sr0 = expected_max_sharpe(n_trials, sr_variance)
     return DeflatedSharpeResult(
-        deflated_sharpe_ratio=dsr,
+        deflated_sharpe_ratio=_psr_of_returns(m[:, best], sr0, method),
         best_index=best,
-        sharpe_ratio=sr,
+        sharpe_ratio=float(sharpes[best]),
         expected_max_sharpe=sr0,
         n_trials=n_trials,
         sr_variance=sr_variance,

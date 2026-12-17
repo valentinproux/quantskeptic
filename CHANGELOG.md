@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 ## [Unreleased]
 
 ### Added
+- `probabilistic_sharpe_ratio`, `deflated_sharpe_ratio` and
+  `deflated_sharpe_ratio_from_trials`: `method="hac"` uses the autocorrelation-robust standard
+  error of the Sharpe ratio (Lo 2002). On AR(1) returns with ρ = 0.2 and no skill, the false
+  positive rate of the PSR at 5 % drops from 9.0 % to 5.1 % (T = 250). The default
+  `"mertens"` is unchanged.
 - `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).

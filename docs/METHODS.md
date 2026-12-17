@@ -75,7 +75,8 @@ Minimum `T`: 4. For IID returns it tends to the Mertens term above; for Gaussian
 returns with coefficient `φ`: `T·Var(SR̂) → (1 + φ)/(1 − φ) + SR² (1 + φ²) / (2(1 − φ²))`
 (delta method on `(μ, σ²)`, `T·Var(σ̂²) → 2σ⁴(1 + φ²)/(1 − φ²)`, zero covariance); used as
 the test target. Lo (2002) uses the Newey–West kernel; the library reuses the §16
-estimator. PSR, MinTRL and DSR keep the IID (Mertens) variance.
+estimator. PSR (§4) and DSR (§7) accept the same `method` argument; their default, and
+MinTRL, use the IID (Mertens) variance.
 
 ## 4. Probabilistic Sharpe Ratio (PSR)
 
@@ -85,6 +86,25 @@ Journal of Risk 15(2).
 `PSR(SR*) = Φ( (SR̂ − SR*) · sqrt(T − 1) / sqrt(1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) )`
 
 Probability that the true Sharpe exceeds the benchmark `SR*` (per-period units).
+This is `Φ((SR̂ − SR*) / σ(SR̂))` with the IID standard error of §3 (`method="mertens"`,
+default). `method="hac"` uses the HAC standard error of §3 instead, so that the PSR remains
+asymptotically valid under serial correlation and heteroskedasticity; the paper only treats
+the IID case.
+
+Size of the one-sided test `PSR(0) > 0.95` at `SR = 0` (nominal 5 %; 20 000 replications,
+standard error ≈ 0.15 %; `mertens` / `hac`):
+
+| returns | T = 30 | T = 60 | T = 120 | T = 250 | T = 1000 |
+|---|---|---|---|---|---|
+| Gaussian | 4.7 / 5.8 % | 4.8 / 5.2 % | 4.7 / 5.0 % | 5.0 / 5.1 % | 5.0 / 5.0 % |
+| Student-t, df = 5 | 6.0 / 6.9 % | 5.8 / 6.2 % | 5.4 / 5.6 % | 5.2 / 5.4 % | 5.1 / 5.2 % |
+| Skewness −1 | 6.5 / 7.5 % | 5.7 / 6.1 % | 4.9 / 5.3 % | 5.1 / 5.2 % | 4.9 / 5.0 % |
+| AR(1), ρ = −0.2 | 2.2 / 5.5 % | 2.4 / 5.4 % | 2.3 / 5.3 % | 2.2 / 5.2 % | 2.2 / 4.9 % |
+| AR(1), ρ = 0.2 | 8.6 / 6.0 % | 8.9 / 5.3 % | 9.0 / 5.4 % | 9.0 / 5.1 % | 8.8 / 4.7 % |
+| AR(1), ρ = 0.5 | 17.2 / 7.4 % | 17.3 / 6.0 % | 16.9 / 5.2 % | 17.2 / 5.5 % | 17.1 / 5.1 % |
+
+The HAC version is slightly liberal below about 60 observations (the long-run variance is
+estimated, but its normal quantile is not adjusted), more so under strong autocorrelation.
 
 ## 5. Minimum Track Record Length (MinTRL)
 
@@ -132,6 +152,10 @@ Same reference. `DSR = PSR(SR*)` evaluated with `SR* = SR₀` from (6), using th
 selected strategy's `SR̂, γ3, γ4, T`:
 
 `DSR = Φ( (SR̂ − SR₀) · sqrt(T − 1) / sqrt(1 − γ3 · SR̂ + (γ4 − 1)/4 · SR̂²) )`.
+
+With `method="hac"`, `DSR = Φ((SR̂ − SR₀) / σ_HAC(SR̂))` (§3, §4). `SR₀` does not change:
+`V[SR_n]` is measured across trials and so already contains the larger dispersion of Sharpe
+ratios under autocorrelation.
 
 `SR̂`, `V[SR_n]` and `SR₀` are all per-period (annualized inputs: divide `V` by
 `periods_per_year`). `deflated_sharpe_ratio_from_trials` takes a `(T, N)` matrix, selects

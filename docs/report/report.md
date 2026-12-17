@@ -326,10 +326,12 @@ often than 5 % of the time (section 3.2). It answers "is the winner better than 
 typical luckiest no-skill strategy?", which is the paper's intent; used as a 5 % test it
 has low power against small true edges.
 
-**Serial correlation.** The PSR, the MinTRL and the DSR use the IID variance of the
+**Serial correlation.** By default, the PSR, the MinTRL and the DSR use the IID variance of the
 Sharpe ratio. Positive autocorrelation, common in returns of slow strategies or of
 smoothed (illiquid, marked-to-model) assets, inflates their false positive rate (8–10 %
-instead of 5 % for $\rho = 0.2$). The library also offers Lo's annualization, an
+instead of 5 % for $\rho = 0.2$). With `method="hac"` the PSR and the DSR use an
+autocorrelation-robust standard error instead; it is not the default and is slightly liberal
+on samples of a few dozen observations. The library also offers Lo's annualization, an
 autocorrelation-robust (HAC) standard error and stationary-bootstrap intervals.
 
 **Multiple-testing haircut.** Without the p-values of the other tests, the haircut uses

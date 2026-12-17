@@ -19,9 +19,10 @@ from quantskeptic import (
     expected_max_sharpe,
     probabilistic_sharpe_ratio,
     sharpe_ratio,
+    sharpe_std_error,
 )
-from quantskeptic.data import gaussian_returns, noise_strategies, skewed_returns
-from quantskeptic.stats.deflated import _deflated_sharpe_from_moments
+from quantskeptic.data import ar1_returns, gaussian_returns, noise_strategies, skewed_returns
+from quantskeptic.stats.sharpe import _psr_from_moments
 
 
 def _exact_expected_max_of_normals(n: int) -> float:
@@ -133,8 +134,8 @@ def test_expected_max_sharpe_rejects_invalid_variance(variance: float) -> None:
 
 def _paper_example_dsr(days_per_year: int) -> float:
     sr = 2.5 / math.sqrt(days_per_year)
-    dsr, _ = _deflated_sharpe_from_moments(sr, 1250, -3.0, 10.0, 100, 0.5 / days_per_year)
-    return dsr
+    sr0 = expected_max_sharpe(100, 0.5 / days_per_year)
+    return _psr_from_moments(sr, sr0, 1250, -3.0, 10.0)
 
 
 def test_dsr_reproduces_independent_published_implementation() -> None:
@@ -295,6 +296,53 @@ def test_dsr_is_exported() -> None:
     ]:
         assert name in quantskeptic.__all__
         assert name in quantskeptic.stats.__all__
+
+
+# ---------------------------------------------------------------- HAC standard error
+
+
+def test_dsr_hac_standardizes_by_the_hac_standard_error() -> None:
+    # Stdlib normal CDF and the public pieces: Phi((SR - SR_0) / sigma_HAC).
+    r = ar1_returns(600, rho=0.3, mean=0.002, vol=0.01, seed=31)
+    z = (sharpe_ratio(r) - expected_max_sharpe(20, 0.0005)) / sharpe_std_error(r, method="hac")
+    got = deflated_sharpe_ratio(r, 20, 0.0005, method="hac")
+    assert got == pytest.approx(NormalDist().cdf(z), rel=1e-12)
+    # SR > SR_0 here, so the larger HAC standard error lowers the DSR.
+    assert 0.5 < got < deflated_sharpe_ratio(r, 20, 0.0005)
+    assert deflated_sharpe_ratio(r, 1, 0.3, method="hac") == probabilistic_sharpe_ratio(
+        r, method="hac"
+    )
+
+
+def test_dsr_from_trials_method_changes_only_the_dsr() -> None:
+    # 12 independent AR(1) trials: consecutive segments of one path.
+    m = ar1_returns(12 * 400, rho=0.4, vol=0.01, seed=32).reshape(12, 400).T
+    default = deflated_sharpe_ratio_from_trials(m)
+    assert deflated_sharpe_ratio_from_trials(m, method="mertens") == default
+    hac = deflated_sharpe_ratio_from_trials(m, method="hac")
+    assert hac.deflated_sharpe_ratio == pytest.approx(
+        deflated_sharpe_ratio(m[:, hac.best_index], 12, hac.sr_variance, method="hac"), rel=1e-12
+    )
+    assert hac.deflated_sharpe_ratio != default.deflated_sharpe_ratio
+    assert dataclasses.replace(hac, deflated_sharpe_ratio=0.0) == dataclasses.replace(
+        default, deflated_sharpe_ratio=0.0
+    )
+
+
+@pytest.mark.parametrize("method", ["HAC", "lo", None, 1])
+def test_dsr_rejects_unknown_method(method: Any) -> None:
+    r = gaussian_returns(50, seed=0)
+    with pytest.raises(ValueError, match="method must be one of"):
+        deflated_sharpe_ratio(r, 10, 0.001, method=method)
+    with pytest.raises(ValueError, match="method must be one of"):
+        deflated_sharpe_ratio_from_trials(r[:, None], method=method)
+
+
+def test_dsr_hac_requires_four_observations() -> None:
+    with pytest.raises(ValueError, match="at least 4"):
+        deflated_sharpe_ratio([0.01, -0.02, 0.03], 10, 0.001, method="hac")
+    with pytest.raises(ValueError, match="at least 4 rows"):
+        deflated_sharpe_ratio_from_trials(np.array([[0.01], [-0.02], [0.03]]), method="hac")
 
 
 # ---------------------------------------------------------------- calibration (Monte Carlo)

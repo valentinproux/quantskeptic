@@ -19,7 +19,7 @@ from quantskeptic import (
     sharpe_ratio,
     sharpe_std_error,
 )
-from quantskeptic.data import gaussian_returns
+from quantskeptic.data import ar1_returns, gaussian_returns
 from quantskeptic.stats._hac import _hac_long_run_covariance
 from quantskeptic.stats.sharpe import _eta, _psr_from_moments, _sharpe_moments
 
@@ -513,6 +513,65 @@ def test_psr_is_calibrated_under_the_null() -> None:
     rng = np.random.default_rng(2026)
     psr = np.array([probabilistic_sharpe_ratio(rng.normal(0.0, 0.01, 250)) for _ in range(2_000)])
     assert np.mean(psr > 0.95) == pytest.approx(0.05, abs=0.02)
+
+
+def test_psr_hac_matches_the_ar1_closed_form() -> None:
+    # Independent of the estimator: z = SR^ / sqrt(V / T) with the population variance
+    # V = (1 + phi) / (1 - phi) + SR^2 (1 + phi^2) / (2 (1 - phi^2)) of a Gaussian AR(1)
+    # (METHODS §3). The sample mean is shifted so that z ~ 1. At T = 100 000 the HAC standard
+    # error is within ~2 % of its limit, i.e. ~0.02 on z and ~0.005 on Phi(z); the IID PSR is
+    # Phi(sqrt(3)) ~ 0.96 against 0.84.
+    n, phi = 100_000, 0.5
+    r = ar1_returns(n, rho=phi, vol=1.0, seed=41)
+    r = r - r.mean() + math.sqrt(3.0 / n)
+    sr = float(r.mean() / r.std(ddof=1))
+    variance = (1 + phi) / (1 - phi) + sr**2 * (1 + phi**2) / (2 * (1 - phi**2))
+    expected = float(stats.norm.cdf(sr * math.sqrt(n / variance)))
+    assert probabilistic_sharpe_ratio(r, method="hac") == pytest.approx(expected, abs=0.01)
+    assert probabilistic_sharpe_ratio(r) - expected > 0.05
+
+
+def test_psr_hac_is_the_normal_cdf_of_the_hac_z_score() -> None:
+    r = ar1_returns(300, rho=0.2, mean=0.001, vol=0.01, seed=42)
+    z = (sharpe_ratio(r) - 0.02) / sharpe_std_error(r, method="hac")
+    got = probabilistic_sharpe_ratio(r, 0.02, method="hac")
+    assert got == pytest.approx(float(stats.norm.cdf(z)), rel=1e-12)
+    assert probabilistic_sharpe_ratio(r, 0.02, method="mertens") == probabilistic_sharpe_ratio(
+        r, 0.02
+    )
+
+
+def test_psr_hac_properties_and_edge_cases() -> None:
+    r = ar1_returns(200, rho=0.2, mean=0.001, vol=0.01, seed=43)
+    base = probabilistic_sharpe_ratio(r, method="hac")
+    assert probabilistic_sharpe_ratio(r * 2.0**-300, method="hac") == base  # scale-invariant
+    # SR and -SR against 0: the probabilities are complementary.
+    assert probabilistic_sharpe_ratio(-r, method="hac") == pytest.approx(1.0 - base, rel=1e-9)
+    assert probabilistic_sharpe_ratio(r, sharpe_ratio(r), method="hac") == 0.5
+    assert probabilistic_sharpe_ratio(r, 1e308, method="hac") == 0.0
+    assert probabilistic_sharpe_ratio(r, -1e308, method="hac") == 1.0
+    with pytest.raises(ValueError, match="at least 4"):
+        probabilistic_sharpe_ratio([0.01, 0.02, 0.04], method="hac")
+    with pytest.raises(ValueError, match="volatility"):
+        probabilistic_sharpe_ratio([0.01] * 10, method="hac")
+    bad_method: Any = "newey_west"
+    with pytest.raises(ValueError, match="method must be one of"):
+        probabilistic_sharpe_ratio(r, method=bad_method)
+
+
+@pytest.mark.parametrize(("rho", "seed"), [(0.0, 44), (0.2, 45)])
+def test_psr_hac_size_under_the_null(rho: float, seed: int) -> None:
+    # True SR = 0, T = 250: 20 000 replications gave a HAC size of 5.1 % both for IID and
+    # rho = 0.2, and an IID-formula size of 9.0 % for rho = 0.2 (theory 9.0 %). With 2 000
+    # replications the binomial SE is 0.5 % at 5 %; 1.5 % tolerance is ~3 SE.
+    rng = np.random.default_rng(seed)
+    paths = ar1_returns(2_000 * 250, rho=rho, vol=0.01, seed=rng).reshape(2_000, 250)
+    hac = np.mean([probabilistic_sharpe_ratio(r, method="hac") > 0.95 for r in paths])
+    default = np.mean([probabilistic_sharpe_ratio(r) > 0.95 for r in paths])
+    assert hac == pytest.approx(0.051, abs=0.015)
+    if rho > 0.0:
+        assert default > 0.07
+        assert abs(hac - 0.05) < abs(default - 0.05) / 2
 
 
 def test_psr_requires_three_observations() -> None:
