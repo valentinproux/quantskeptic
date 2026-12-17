@@ -728,6 +728,72 @@ def test_mintrl_monte_carlo_with_known_population_moments(
     assert share == pytest.approx(target, abs=0.25 * alpha)
 
 
+@pytest.mark.parametrize("sr_benchmark", [-0.2, 0.0, 0.03])
+@pytest.mark.parametrize("alpha", [0.01, 0.05, 0.4])
+def test_mintrl_hac_agrees_with_psr_hac(sr_benchmark: float, alpha: float) -> None:
+    # Definition (METHODS §5): MinTRL <= T iff PSR_HAC >= 1 - alpha, and the PSR z-score at
+    # n observations is the one at T times sqrt(n / T), which equals z_alpha at n = MinTRL.
+    for seed in range(8):
+        n = 250
+        r = ar1_returns(n, rho=0.3, mean=0.001, vol=0.01, seed=seed)
+        mintrl = minimum_track_record_length(r, sr_benchmark, alpha, method="hac")
+        psr = probabilistic_sharpe_ratio(r, sr_benchmark, method="hac")
+        assert (mintrl <= n) == (psr >= 1.0 - alpha)
+        if math.isfinite(mintrl) and mintrl > 1.0:
+            z = (sharpe_ratio(r) - sr_benchmark) / sharpe_std_error(r, method="hac")
+            z_at_mintrl = z * math.sqrt(mintrl / n)
+            assert float(stats.norm.sf(z_at_mintrl)) == pytest.approx(alpha, rel=1e-9)
+
+
+def test_mintrl_hac_monte_carlo_under_autocorrelation() -> None:
+    # Independent of the PSR and of the HAC estimator in part (2). Gaussian AR(1), phi = 0.3,
+    # SR = 0.1: V = (1 + phi) / (1 - phi) + SR^2 (1 + phi^2) / (2 (1 - phi^2)) = 1.863 (§3), so
+    # MinTRL = V (1.645 / 0.1)^2 = 504 against 272 for the IID formula.
+    phi, sr, alpha = 0.3, 0.1, 0.05
+    variance = (1 + phi) / (1 - phi) + sr**2 * (1 + phi**2) / (2 * (1 - phi**2))
+    z_alpha = float(stats.norm.ppf(1.0 - alpha))
+    population = variance * (z_alpha / sr) ** 2
+    assert population == pytest.approx(504.1, abs=0.1)
+
+    # (1) The estimate on one long sample converges to it. The sample mean is shifted so
+    # that SR^ = SR exactly; what is left is the error of the HAC variance, ~2 % at 100 000.
+    long_sample = ar1_returns(100_000, rho=phi, vol=1.0, seed=51)
+    long_sample += sr * long_sample.std(ddof=1) - long_sample.mean()
+    estimate = minimum_track_record_length(long_sample, alpha=alpha, method="hac")
+    assert estimate == pytest.approx(population, rel=0.06)
+
+    # (2) Track records of that length miss SR* = 0 with probability ~ alpha, and the standard
+    # deviation of SR^ is SR / z_alpha: the V / n law. 8 000 replications: SE 0.8 % on the
+    # standard deviation and 0.24 pp on the share; tolerances of ~4 SE.
+    n_obs, n_rep = math.ceil(population), 8_000
+    x = ar1_returns(n_obs * n_rep, rho=phi, mean=sr, vol=1.0, seed=52).reshape(n_rep, n_obs)
+    sr_hat = x.mean(axis=1) / x.std(axis=1, ddof=1)
+    assert sr_hat.std(ddof=1) == pytest.approx(sr / z_alpha, rel=0.03)
+    assert float(np.mean(sr_hat <= 0.0)) == pytest.approx(alpha, abs=0.01)
+    # The IID length is too short: at n = 272 the miss rate is 1 - Phi(1.645 sqrt(272 / 504))
+    # = 11.3 %.
+    short = x[:, :272]
+    missed = float(np.mean(short.mean(axis=1) <= 0.0))
+    assert missed == pytest.approx(0.113, abs=0.015)
+
+
+def test_mintrl_hac_properties_and_edge_cases() -> None:
+    r = ar1_returns(500, rho=0.3, mean=0.002, vol=0.01, seed=53)
+    base = minimum_track_record_length(r, method="hac")
+    assert base > minimum_track_record_length(r)
+    assert minimum_track_record_length(r, method="mertens") == minimum_track_record_length(r)
+    assert minimum_track_record_length(r * 2.0**-300, method="hac") == base
+    assert minimum_track_record_length(r, alpha=0.01, method="hac") > base
+    assert minimum_track_record_length(-r, method="hac") == math.inf
+    # A benchmark far below the estimate: never less than one observation.
+    assert minimum_track_record_length(r, sr_benchmark=-100.0, method="hac") == 1.0
+    with pytest.raises(ValueError, match="at least 4"):
+        minimum_track_record_length([0.01, 0.02, 0.04], method="hac")
+    bad_method: Any = "bartlett"
+    with pytest.raises(ValueError, match="method must be one of"):
+        minimum_track_record_length(r, method=bad_method)
+
+
 def test_mintrl_grows_with_confidence_and_benchmark() -> None:
     r = gaussian_returns(500, mean=0.001, vol=0.01, seed=24)
     assert sharpe_ratio(r) > 0.05

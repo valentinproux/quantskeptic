@@ -75,8 +75,8 @@ Minimum `T`: 4. For IID returns it tends to the Mertens term above; for Gaussian
 returns with coefficient `φ`: `T·Var(SR̂) → (1 + φ)/(1 − φ) + SR² (1 + φ²) / (2(1 − φ²))`
 (delta method on `(μ, σ²)`, `T·Var(σ̂²) → 2σ⁴(1 + φ²)/(1 − φ²)`, zero covariance); used as
 the test target. Lo (2002) uses the Newey–West kernel; the library reuses the §16
-estimator. PSR (§4) and DSR (§7) accept the same `method` argument; their default, and
-MinTRL, use the IID (Mertens) variance.
+estimator. PSR (§4), MinTRL (§5) and DSR (§7) accept the same `method` argument; their
+default is the IID (Mertens) variance.
 
 ## 4. Probabilistic Sharpe Ratio (PSR)
 
@@ -117,6 +117,25 @@ Validation: with known population moments, simulated track records of length
 is only ≈ α: the normal approximation of `SR̂` carries an O(1/√T) skewness error (4.2–4.4 % for
 nominal 5 % at skew −1, T = 301; 10.8–11.4 % for nominal 9.9 % at skew +√2, T = 136), which
 shrinks as `T` grows.
+
+**HAC variant** (`method="hac"`, an extension: the paper only treats IID returns). The HAC
+variance of §3 is `σ_HAC(SR̂)² = V̂ / T` with `V̂ = ∇f' Ψ̂ ∇f` (small-sample factor included) an
+estimate of the long-run variance `V = lim n · Var(SR̂_n)`. `V` is a property of the return
+process, not of the sample length, so a track record of `n` observations has
+`Var(SR̂_n) = V/n · (1 + O(1/n))`. (For the sample mean of an AR(1) the correction is exactly
+`−2ρ(1 − ρⁿ) / (n(1 − ρ²))` in relative terms: 0.4 % at ρ = 0.2, n = 100.) Solving
+`(SR̂ − SR*) · sqrt(n / V̂) = z_α` for `n`:
+
+`MinTRL_HAC = max(1, V̂ · (z_α / (SR̂ − SR*))²)`, `V̂ = T · σ_HAC(SR̂)²`.
+
+Consistency with §4 holds by construction: `PSR_HAC ≥ 1 − α` on the sample of length `T` if and
+only if `MinTRL_HAC ≤ T`. The `1 +` of the IID formula comes from its `T − 1` divisor, which the
+HAC variance does not use; the floor at 1 replaces it (negative autocorrelation, or a very low
+`SR*`, can make the product smaller than 1). Under an AR(1) with `SR` near 0 the result is
+`(1 + ρ)/(1 − ρ)` times the IID one, e.g. ×1.5 at ρ = 0.2. The result is only meaningful when
+long compared with the memory of the returns. Validation: AR(1) with ρ = 0.3 and SR = 0.1:
+closed form 504 observations (IID formula 272); simulated track records of 504 observations
+have `SR̂ ≤ 0` in ≈ 5 % of cases, of 272 observations in ≈ 11 %.
 
 ## 6. Expected maximum Sharpe ratio over N independent trials
 

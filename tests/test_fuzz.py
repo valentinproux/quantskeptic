@@ -299,14 +299,14 @@ def test_probabilistic_sharpe_ratio(r: Any, sr_benchmark: Any, method: Any) -> N
 
 
 @_FUZZ
-@given(returns_like, scalar, st.one_of(st.floats(0.0, 1.0), scalar))
-def test_minimum_track_record_length(r: Any, sr_benchmark: Any, alpha: Any) -> None:
+@given(returns_like, scalar, st.one_of(st.floats(0.0, 1.0), scalar), std_error_method)
+def test_minimum_track_record_length(r: Any, sr_benchmark: Any, alpha: Any, method: Any) -> None:
     def valid(t: float) -> None:
         # inf when SR <= SR*; otherwise at least one observation.
         assert isinstance(t, float)
         assert t == math.inf or (math.isfinite(t) and t >= 1.0), t
 
-    _check(lambda: qs.minimum_track_record_length(r, sr_benchmark, alpha), valid)
+    _check(lambda: qs.minimum_track_record_length(r, sr_benchmark, alpha, method), valid)
 
 
 @_FUZZ

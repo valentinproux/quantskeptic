@@ -555,7 +555,10 @@ def _hac_sharpe_variance(x: npt.NDArray[np.float64]) -> float:
 
 
 def minimum_track_record_length(
-    returns: ReturnsLike, sr_benchmark: float = 0.0, alpha: float = 0.05
+    returns: ReturnsLike,
+    sr_benchmark: float = 0.0,
+    alpha: float = 0.05,
+    method: SharpeStdErrorMethod = "mertens",
 ) -> float:
     """Minimum Track Record Length (MinTRL).
 
@@ -568,16 +571,29 @@ def minimum_track_record_length(
 
     with ``z_alpha = Phi^-1(1 - alpha)`` (one-sided), ``SR`` the per-period sample Sharpe
     ratio, ``g3`` the sample skewness and ``g4`` the sample **non-excess** kurtosis, both
-    bias-corrected.
+    bias-corrected. It assumes IID returns: positive autocorrelation makes it too short.
+
+    ``method="hac"`` uses the autocorrelation-robust variance of :func:`sharpe_std_error`.
+    That variance decreases as ``V / n`` with the track-record length ``n``, where ``V`` is
+    the long-run variance of the Sharpe ratio, estimated by ``T * sigma_HAC(SR)^2`` on the
+    ``T`` observations of ``returns``. Hence
+
+    ``MinTRL = max(1, T * sigma_HAC(SR)^2 * (z_alpha / (SR - SR*))^2)``,
+
+    which is at most ``T`` exactly when ``probabilistic_sharpe_ratio(returns, SR*,
+    method="hac") >= 1 - alpha``.
 
     Parameters
     ----------
     returns : array-like of shape (n_observations,)
-        Per-period excess returns. At least 3 observations.
+        Per-period excess returns. At least 3 observations (``"mertens"``) or 4
+        (``"hac"``).
     sr_benchmark : float, default 0.0
         Benchmark Sharpe ratio ``SR*``, in the same per-period units.
     alpha : float, default 0.05
         One-sided significance level, in (0, 1).
+    method : {"mertens", "hac"}, default "mertens"
+        Variance of the Sharpe ratio, as in :func:`sharpe_std_error`.
 
     Returns
     -------
@@ -589,12 +605,23 @@ def minimum_track_record_length(
     Raises
     ------
     ValueError
-        On invalid returns, ``alpha`` outside (0, 1), or a non-positive variance term.
+        On invalid returns, ``alpha`` outside (0, 1), an unknown ``method``, or a
+        non-positive variance of the Sharpe ratio.
+
+    Notes
+    -----
+    The ``"hac"`` version is an extension of the paper, which only treats IID returns. The
+    ``V / n`` law holds up to a relative error of order ``1 / n``, so the result is meaningful
+    only if it is long compared with the memory of the returns. ``V`` itself is estimated
+    from ``T`` observations, which makes the HAC version noisier than the default one.
 
     References
     ----------
     Bailey, D. H. & López de Prado, M. (2012). The Sharpe Ratio Efficient Frontier.
     Journal of Risk 15(2), section on the minimum track record length.
+
+    Lo, A. W. (2002). The Statistics of Sharpe Ratios. Financial Analysts Journal 58(4),
+    36-52. Variance for non-IID returns (``method="hac"``).
 
     Examples
     --------
@@ -606,17 +633,31 @@ def minimum_track_record_length(
     >>> minimum_track_record_length(-r)
     inf
 
+    Positively autocorrelated returns need a longer track record than the IID formula says:
+
+    >>> from quantskeptic.data import ar1_returns
+    >>> r = ar1_returns(1000, rho=0.3, mean=0.001, vol=0.01, seed=0)
+    >>> minimum_track_record_length(r, method="hac") > minimum_track_record_length(r)
+    True
+
     """
     level = check_finite_float(alpha, "alpha")
     if not 0.0 < level < 1.0:
         raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
     benchmark = check_finite_float(sr_benchmark, "sr_benchmark")
-    r = as_returns_array(returns, min_obs=3)
-    sr, skew, kurt = _sharpe_moments(r)
-    variance_term = _sharpe_variance_term(sr, skew, kurt)
+    _check_std_error_method(method)
+    r = as_returns_array(returns, min_obs=_STD_ERROR_MIN_OBS[method])
+    if method == "hac":
+        sr = sharpe_ratio(r)
+        long_run_variance = r.shape[0] * _hac_std_error(r) ** 2
+    else:
+        sr, skew, kurt = _sharpe_moments(r)
+        variance_term = _sharpe_variance_term(sr, skew, kurt)
     if sr <= benchmark:
         return math.inf
     # isf(alpha) rather than ppf(1 - alpha): 1 - alpha rounds to 1 (z = inf) for
     # alpha < 1.1e-16, while isf stays finite down to the smallest subnormal.
     z_alpha = float(stats.norm.isf(level))
+    if method == "hac":
+        return max(1.0, long_run_variance * (z_alpha / (sr - benchmark)) ** 2)
     return 1.0 + variance_term * (z_alpha / (sr - benchmark)) ** 2
