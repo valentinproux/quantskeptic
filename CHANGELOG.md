@@ -43,6 +43,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).
 
+- Examples: `examples/strategy_audit.py`, a full audit of one selected strategy among 40
+  correlated, autocorrelated variants ending in a pass/fail summary, and
+  `examples/label_uniqueness.py`, label concurrency, average uniqueness and the sequential
+  against the standard bootstrap.
+
 ### Changed
 - Technical report (`docs/report/report.md`): covers the HAC standard error, the HAC MinTRL,
   stationary-bootstrap intervals and the automatic block length, the effective number of

@@ -190,7 +190,11 @@ Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
 
 Short runnable walkthroughs of each module are in [`examples/`](examples/)
 (`python examples/deflated_sharpe.py`, `purged_cv_sklearn.py`, `pbo.py`,
-[`data_snooping.py`](examples/data_snooping.py)). The methods and
+[`data_snooping.py`](examples/data_snooping.py),
+[`label_uniqueness.py`](examples/label_uniqueness.py)), and
+[`strategy_audit.py`](examples/strategy_audit.py) runs every check of the library on one
+selected strategy (PSR and DSR with HAC errors, effective trials, PBO, StepM, haircut,
+bootstrap interval) and ends with a pass/fail summary. The methods and
 all six studies (mining noise, calibration, leakage, interval coverage, data-snooping power,
 effective trials) are written up in the [technical report](docs/report/report.md).
 

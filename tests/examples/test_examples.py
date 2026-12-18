@@ -76,3 +76,45 @@ def test_data_snooping_example(capsys: pytest.CaptureFixture[str]) -> None:
     assert lower < value(tail, "Sharpe ratio of the winner") < upper
     assert value(tail, "block length") >= 1.0
     assert 0.0 < value(tail, "equal-Sharpe") <= 1.0
+
+
+def test_strategy_audit_example(capsys: pytest.CaptureFixture[str]) -> None:
+    out = _run("strategy_audit.py", capsys)
+    # Fixed seeds: the skilled variant 0 is selected; the HAC PSR is 1.000, the DSR 0.86
+    # (below 0.95: the hardest check), PBO 0.01, StepM rejects only variant 0.
+    assert out["Selected variant 0 of 40 (4 years of daily"] == "returns)"
+    assert float(out["PSR vs 0, HAC standard error"]) > 0.95
+    assert float(out["PSR vs 0, HAC standard error"]) <= float(out["PSR vs 0, IID standard error"])
+    # Positive autocorrelation lengthens the track record needed (factor ~1.5 at rho 0.2).
+    assert float(out["minimum track record (years, HAC)"]) > float(
+        out["minimum track record (years, IID)"]
+    )
+    assert 1.0 <= float(out["effective number of trials (Galwey)"]) <= 40.0
+    assert 0.5 < float(out["Deflated Sharpe Ratio (HAC)"]) < 0.95
+    assert float(out["Probability of Backtest Overfitting"]) < 0.1
+    assert out["StepM: variants beating zero"] == "1"
+    lower = float(out["95 % bootstrap interval, lower (annualized)"])
+    upper = float(out["95 % bootstrap interval, upper (annualized)"])
+    assert 0.0 < lower < float(out["annualized Sharpe ratio"]) < upper
+    assert (
+        0.0
+        < float(out["haircut Sharpe ratio (Holm, effective trials)"])
+        < float(out["annualized Sharpe ratio"])
+    )
+    assert out["DSR > 0.95 (HAC)"] == "FAIL"
+    assert out["checks passed"] == "6/7"
+
+
+def test_label_uniqueness_example(capsys: pytest.CaptureFixture[str]) -> None:
+    out = _run("label_uniqueness.py", capsys)
+    uniqueness = float(out["mean average uniqueness"])
+    assert 0.0 < uniqueness < 1.0
+    # The effective number of labels is the sum of the average uniquenesses.
+    assert float(out["effective number of independent labels"]) == pytest.approx(
+        100 * uniqueness, abs=0.6
+    )
+    assert int(out["largest number of concurrent labels"]) >= 2
+    # Fixed seeds: 0.453 (standard) against 0.519 (sequential) over 50 samples each.
+    standard = float(out["standard bootstrap, mean sample uniqueness"])
+    sequential = float(out["sequential bootstrap, mean sample uniqueness"])
+    assert sequential > standard + 0.03
