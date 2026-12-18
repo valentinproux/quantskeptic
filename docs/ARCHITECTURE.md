@@ -15,7 +15,7 @@ src/quantskeptic/
 │   ├── data_snooping.py # White Reality Check, Hansen SPA, Romano–Wolf StepM
 │   ├── sharpe_difference.py  # test of equal Sharpe ratios (Memmel, Ledoit–Wolf HAC)
 │   ├── _hac.py          # prewhitened QS-kernel long-run covariance (Sharpe SE, difference test)
-│   └── multiple_testing.py  # Bonferroni, Holm, BHY, Sharpe haircuts
+│   └── multiple_testing.py  # Bonferroni, Šidák, Holm, BH, BHY, Sharpe haircuts
 ├── cv/                  # leakage-free cross-validation (sklearn-compatible splitters)
 │   ├── _purging.py      # shared label-span validation and purging helpers
 │   ├── purged.py        # PurgedKFold (purging + embargo)
@@ -27,7 +27,7 @@ src/quantskeptic/
 ├── backtest/            # minimal vectorized backtester
 │   └── vectorized.py    # positions -> gross/net returns, turnover, costs
 └── data/                # synthetic data for tests and experiments
-    └── synthetic.py     # gaussian / student-t / AR(1) returns, noise strategies
+    └── synthetic.py     # gaussian / student-t / skewed / AR(1) / GARCH returns, no-skill strategies
 tests/                   # mirrors src/ one-to-one: tests/stats/test_sharpe.py, ...
 examples/                # runnable scripts: python examples/<name>.py
 experiments/             # Monte Carlo studies (outputs go to experiments/results/)

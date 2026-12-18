@@ -1,4 +1,4 @@
-"""Sharpe-ratio statistics: PSR, DSR, standard errors, multiple-testing control."""
+"""Sharpe-ratio statistics: PSR, DSR, standard errors, bootstrap intervals, multiple testing."""
 
 from __future__ import annotations
 

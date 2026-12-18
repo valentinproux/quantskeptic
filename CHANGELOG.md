@@ -42,7 +42,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).
-
 - Examples: `examples/strategy_audit.py`, a full audit of one selected strategy among 40
   correlated, autocorrelated variants ending in a pass/fail summary, and
   `examples/label_uniqueness.py`, label concurrency, average uniqueness and the sequential
@@ -54,6 +53,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   trials, Šidák, the data-snooping tests and the synthetic GARCH and equicorrelated nulls,
   with the results of the interval coverage, data-snooping, effective-trials and extended
   calibration studies; the limitations section is updated accordingly.
+- Docstrings of `deflated_sharpe_ratio_from_trials` and `effective_number_of_trials`: the
+  advice on when to replace the number of columns by an effective number of trials now
+  follows the effective-trials study (keep `N = M` for uncorrelated or equicorrelated trials,
+  use an effective count for distinct groups of near-copies).
 
 ### Fixed
 - `minimum_track_record_length` raises `ValueError` instead of `OverflowError` when the Sharpe

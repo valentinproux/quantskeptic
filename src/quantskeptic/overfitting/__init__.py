@@ -1,4 +1,4 @@
-"""Backtest overfitting diagnostics: PBO via CSCV."""
+"""Backtest overfitting diagnostics: PBO via CSCV and performance degradation."""
 
 from __future__ import annotations
 

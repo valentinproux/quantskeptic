@@ -311,10 +311,12 @@ def deflated_sharpe_ratio_from_trials(
     ``N`` = number of columns and ``V`` = sample variance (``ddof=1``) of the column
     Sharpe ratios.
 
-    Treating every column as an independent trial is an assumption: correlated trials
-    overstate the effective ``N`` (and so make the DSR more conservative). Use
-    :func:`deflated_sharpe_ratio` directly with your own estimate of the effective
-    number of trials when they are strongly correlated.
+    Using the number of columns as ``N`` suits uncorrelated and equicorrelated trials:
+    ``V`` is measured across the same trials, so a common component shared by all of
+    them is already absent from it. When the trials form distinct groups of near-copies,
+    the column count overstates ``N`` (and makes the DSR more conservative); pass an
+    estimate from :func:`effective_number_of_trials` (rounded up) to
+    :func:`deflated_sharpe_ratio` instead. See ``experiments/results/effective_trials.md``.
 
     Parameters
     ----------
@@ -344,6 +346,9 @@ def deflated_sharpe_ratio_from_trials(
     Bailey, D. H. & López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting for
     Selection Bias, Backtest Overfitting and Non-Normality. Journal of Portfolio
     Management 40(5).
+
+    Lo, A. W. (2002). The Statistics of Sharpe Ratios. Financial Analysts Journal 58(4),
+    36-52. Standard error for non-IID returns (``method="hac"``).
 
     Examples
     --------
@@ -407,6 +412,12 @@ def effective_number_of_trials(
     model, against < 1 % for Galwey); Galwey's rule is continuous, hence the default.
     The result is not rounded: :func:`deflated_sharpe_ratio` takes an integer, and rounding
     up (``math.ceil``) keeps the deflation conservative.
+
+    With ``V`` measured across the same trials, as in
+    :func:`deflated_sharpe_ratio_from_trials`, a correlation shared by all trials is
+    already absent from ``V``: the raw count ``M`` then gives the right benchmark and these
+    rules make the DSR less conservative. They help when the trials form distinct groups
+    (Galwey closest in ``experiments/results/effective_trials.md``).
 
     Parameters
     ----------
