@@ -43,6 +43,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).
 
+### Changed
+- Technical report (`docs/report/report.md`): covers the HAC standard error, the HAC MinTRL,
+  stationary-bootstrap intervals and the automatic block length, the effective number of
+  trials, Šidák, the data-snooping tests and the synthetic GARCH and equicorrelated nulls,
+  with the results of the interval coverage, data-snooping, effective-trials and extended
+  calibration studies; the limitations section is updated accordingly.
+
 ### Fixed
 - `minimum_track_record_length` raises `ValueError` instead of `OverflowError` when the Sharpe
   ratio exceeds the benchmark by so little that the result overflows float64.

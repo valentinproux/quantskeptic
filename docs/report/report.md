@@ -7,10 +7,11 @@ _Technical report, December 2026. Reproduce every number with the scripts in
 the best backtest look skilful even when no configuration has an edge, and
 cross-validating a model on overlapping labels leaks the test set into the training set.
 quantskeptic implements the standard statistical answers to both problems — inference on
-the Sharpe ratio under non-normal and autocorrelated returns, the Deflated Sharpe Ratio,
-multiple-testing haircuts, the Probability of Backtest Overfitting, and purged
-cross-validation — and validates each one against closed forms, published values or Monte
-Carlo experiments. This report states the methods as implemented and the evidence that
+the Sharpe ratio under non-normal and autocorrelated returns (closed-form, HAC and
+stationary-bootstrap), the Deflated Sharpe Ratio with an effective number of trials,
+multiple-testing haircuts, the data-snooping tests of White, Hansen and Romano–Wolf, the
+Probability of Backtest Overfitting, and purged cross-validation — and validates each one
+against closed forms, published values or Monte Carlo experiments. This report states the methods as implemented and the evidence that
 they behave as claimed.
 
 ## Contents
@@ -86,6 +87,21 @@ $$\sigma(\widehat{SR}) = \sqrt{\frac{1 - \hat\gamma_3\widehat{SR} + \frac{\hat\g
 i.e. $\sqrt{(1 + \widehat{SR}^2/2)/(T-1)}$ for Gaussian returns. Negative skewness and fat
 tails widen the interval around a positive Sharpe ratio.
 
+**HAC standard error** (§3; Lo 2002, "non-IID returns"). Writing
+$\widehat{SR} = f(\hat\mu, \hat\gamma) = \hat\mu/\sqrt{\hat\gamma - \hat\mu^2}$ with
+$\hat\gamma$ the mean of $r_t^2$, the delta method gives
+
+$$\sigma_{\text{HAC}}(\widehat{SR})^2 = \frac{\nabla f^\top \hat\Psi\, \nabla f}{T}, \qquad \nabla f = \left(\frac{\gamma}{\sigma^3}, -\frac{\mu}{2\sigma^3}\right),$$
+
+where $\hat\Psi$ is the long-run covariance matrix of $(r_t - \hat\mu,\ r_t^2 - \hat\gamma)$,
+estimated with a prewhitened quadratic-spectral kernel and Andrews' automatic bandwidth
+(Andrews 1991; Andrews & Monahan 1992), the estimator of the Ledoit & Wolf (2008) test of
+equal Sharpe ratios. It tends to the IID formula for IID returns and, for a Gaussian AR(1)
+with coefficient $\phi$, to $T\,\mathrm{Var}(\widehat{SR}) \to (1+\phi)/(1-\phi) +
+SR^2 (1+\phi^2)/(2(1-\phi^2))$. The PSR, the MinTRL and the DSR accept
+`method="hac"`, which replaces the IID standard error by this one; the IID formula
+(`method="mertens"`) stays the default.
+
 **Probabilistic Sharpe Ratio** (§4; Bailey & López de Prado 2012). The probability that
 the true Sharpe ratio exceeds a benchmark $SR^*$:
 
@@ -100,7 +116,21 @@ for $PSR(SR^*) \ge 1 - \alpha$:
 $$MinTRL = 1 + \left(1 - \hat\gamma_3\widehat{SR} + \tfrac{\hat\gamma_4-1}{4}\widehat{SR}^2\right)\left(\frac{z_\alpha}{\widehat{SR} - SR^*}\right)^2,$$
 
 defined for $\widehat{SR} > SR^*$ (otherwise no track record suffices and the function
-returns $+\infty$).
+returns $+\infty$). With `method="hac"` the long-run variance
+$\hat V = T\sigma_{\text{HAC}}(\widehat{SR})^2$ is a property of the return process, not of
+the sample length, so $MinTRL_{\text{HAC}} = \max\!\big(1, \hat V\,(z_\alpha/(\widehat{SR} -
+SR^*))^2\big)$. By construction $PSR_{\text{HAC}} \ge 1 - \alpha$ on the sample if and only
+if $MinTRL_{\text{HAC}} \le T$; for an AR(1) near $SR = 0$ the HAC length is
+$(1+\rho)/(1-\rho)$ times the IID one (×1.5 at $\rho = 0.2$). This extension is ours: the
+paper treats IID returns only.
+
+**Bootstrap intervals** (§15; Politis & Romano 1994). The stationary bootstrap resamples
+blocks of geometric length with mean $L$ and wraps around the end of the sample, so every
+resampled series is stationary; the percentile interval takes the quantiles of the
+resampled Sharpe ratios. The default $L = T^{1/3}$ is the optimal order for variance
+estimation (Hall, Horowitz & Jing 1995); `optimal_block_length` estimates $L$ from the data
+with the flat-top spectral rule of Politis & White (2004), with the correction of Patton,
+Politis & White (2009).
 
 ### 2.2 Selection bias: the Deflated Sharpe Ratio
 
@@ -125,10 +155,20 @@ construction matter in practice: treating correlated trials as independent overs
 the effective $N$, and because $SR_0$ is the *expected* maximum, the DSR of a no-skill
 winner is centred near 0.5 rather than uniform — the test is conservative (section 3.2).
 
+**Effective number of trials** (§17). `effective_number_of_trials` estimates the number of
+independent trials from the eigenvalues $\lambda_i$ of the correlation matrix of the $M$
+trial return series: Galwey (2009), $(\sum_i \sqrt{\lambda_i})^2/\sum_i \lambda_i$ (the
+default); Li & Ji (2005), $\sum_i \mathbf 1\{\lambda_i \ge 1\} + (\lambda_i -
+\lfloor\lambda_i\rfloor)$; Nyholt (2004), $1 + (M-1)(1 - \mathrm{Var}(\lambda)/M)$; or, as
+López de Prado & Lewis (2019) propose, the number of clusters found by the ONC algorithm
+(k-means on correlation distances, the number of clusters chosen by silhouette scores).
+Section 3.6 shows that which count is appropriate depends on how $V$ is measured.
+
 ### 2.3 Multiple testing and the Sharpe haircut
 
 **Adjusted p-values** (§9). For $m$ sorted p-values $p_{(1)} \le \dots \le p_{(m)}$:
-Bonferroni $\min(1, m\,p_i)$; Holm $\max_{j \le i}\min(1, (m-j+1)\,p_{(j)})$;
+Bonferroni $\min(1, m\,p_i)$; Šidák (1967) $1 - (1 - p_i)^m$, exact for independent
+tests; Holm $\max_{j \le i}\min(1, (m-j+1)\,p_{(j)})$;
 Benjamini–Hochberg $\min_{j \ge i}\min(1, m\,p_{(j)}/j)$; Benjamini–Hochberg–Yekutieli
 (BHY), BH with $m$ replaced by $m\,c(m)$, $c(m) = \sum_{i=1}^m 1/i$.
 
@@ -140,9 +180,35 @@ $SR_{\text{adj}} = t_{\text{adj}}/\sqrt{Y}$; the haircut is $1 - SR_{\text{adj}}
 When the other $m - 1$ p-values are unknown, the implementation uses the largest
 possible adjusted p-value (all other p-values equal to 1), a conservative bound; the
 paper instead simulates the other tests from the Harvey, Liu & Zhu (2016) model, which
-is not implemented.
+is not implemented. Šidák's adjustment needs no other p-value; with it the haircut
+reproduces the worked example of Harvey & Liu (2015): an annualized Sharpe ratio of 0.75
+over 20 years among 200 tests is cut to 0.32.
 
-### 2.4 Backtest overfitting: CSCV and PBO
+### 2.4 Data-snooping tests
+
+The corrections above treat the tests as independent or use only their marginal
+p-values. The bootstrap tests below (§18) resample whole rows of the $(T, N)$ matrix of
+return differentials $d_{t,k} = r_{t,k} - b_t$ against a benchmark $b$ with the stationary
+bootstrap, so they inherit the correlation between strategies and the serial dependence of
+each one.
+
+**Reality Check** (White 2000). The null is that no strategy beats the benchmark,
+$\max_k E[d_k] \le 0$. The statistic $\max_k \sqrt T \bar d_k$ is compared with the
+bootstrap distribution of $\max_k \sqrt T(\bar d^*_k - \bar d_k)$.
+
+**Superior Predictive Ability** (Hansen 2005). The same null with studentized
+differentials $t_k = \sqrt T \bar d_k/\hat\omega_k$, where $\hat\omega_k^2$ is the exact
+bootstrap variance of $\sqrt T \bar d^*_k$, and with clearly poor strategies recentred so
+that they do not inflate the p-value; the consistent p-value $p_c$ is reported, with the
+lower and upper bounds $p_l \le p_c \le p_u$.
+
+**StepM** (Romano & Wolf 2005). Which strategies beat the benchmark, at a familywise error
+rate $\alpha$: the $(1-\alpha)$ bootstrap quantile of the maximum statistic over the
+strategies not yet rejected is recomputed after each round of rejections, a bootstrap
+analogue of Holm's procedure that accounts for the dependence. The step-down adjusted
+p-values of Romano & Wolf (2016) give the same decisions at every level.
+
+### 2.5 Backtest overfitting: CSCV and PBO
 
 **Combinatorially symmetric cross-validation** (§8; Bailey et al. 2017). The $(T, N)$
 matrix of returns of $N$ configurations is cut into $S$ (even) contiguous blocks of equal
@@ -164,7 +230,7 @@ The built-in metrics are computed from per-block statistics (parallel variance
 decomposition, Chan, Golub & LeVeque 1983), so each of the 12 870 splits of $S = 16$
 combines $S$ block statistics per configuration instead of re-reading the $T$ rows.
 
-### 2.5 Leakage-free cross-validation
+### 2.6 Leakage-free cross-validation
 
 Each observation $i$ has a label span $[t_{0,i}, t_{1,i}]$, where $t_1$ is when the label
 becomes known.
@@ -186,7 +252,7 @@ an expanding window and no labels it reproduces scikit-learn's `TimeSeriesSplit`
 
 All splitters follow scikit-learn's splitter protocol and work with `cross_val_score`.
 
-### 2.6 Backtest convention
+### 2.7 Backtest convention and synthetic nulls
 
 The experiments need a precise, look-ahead-free backtest (§13; López de Prado 2018, ch.
 11). Target weights $w_{t,k}$ are decided at the end of period $t$ and earn the returns of
@@ -201,13 +267,20 @@ MA_{\text{slow}}(P)_t)$ on the compounded price $P$, with window pairs drawn at 
 without replacement. On an IID zero-mean market every such rule has a true Sharpe ratio of
 0, which makes it the natural null for the experiments of section 3.
 
+Two generators provide no-skill data closer to real returns (§19). `garch_returns` draws a
+Gaussian GARCH(1,1) (Bollerslev 1986), $\sigma_t^2 = \omega + \alpha e_{t-1}^2 + \beta
+\sigma_{t-1}^2$, with $\omega$ set so that the unconditional volatility is the target; its
+returns are serially uncorrelated but their squares are not, and their kurtosis is
+$3(1-s^2)/(1-s^2-2\alpha^2)$ with $s = \alpha + \beta$. `correlated_strategies` draws $N$
+Gaussian strategies with a common pairwise correlation $c$ and no edge.
+
 ## 3. Monte Carlo validation
 
 Every function has unit tests against closed forms or published values (for example the
 DSR example of Bailey & López de Prado 2014, $DSR \approx 0.9004$). This section reports
-three larger studies whose purpose is different: to show what the tools do on a realistic
-search, and how far their nominal behaviour survives non-Gaussian and autocorrelated
-data. Each study is a script in `experiments/` with a fixed seed; the tables below are
+six larger studies whose purpose is different: to show what the tools do on a realistic
+search, how far their nominal behaviour survives non-Gaussian, autocorrelated and
+heteroskedastic data, and how the competing answers to the same question compare. Each study is a script in `experiments/` with a fixed seed; the tables below are
 copied from its generated report in `experiments/results/`.
 
 ### 3.1 Mining noise
@@ -245,42 +318,48 @@ carries no information about the OOS ranking.
 ### 3.2 Calibration of the PSR and the DSR
 
 **Setup** (`experiments/dsr_calibration.py`). Strategies with a true Sharpe ratio of 0
-under four return models with 1 % volatility: Gaussian; standardized Student-t with 5
-degrees of freedom (excess kurtosis 6); a two-Gaussian jump mixture with skewness −1; and
-a Gaussian AR(1) with $\rho = 0.2$. For $T \in \{250, 1000\}$ we record how often
-$PSR(0) > 0.95$ for one strategy (4 000 replications) and $DSR > 0.95$ for the best of
-$N \in \{10, 100\}$ strategies (1 000 replications). Intervals are 95 % Wilson score
-intervals.
+under five return models with 1 % volatility: Gaussian; standardized Student-t with 5
+degrees of freedom (excess kurtosis 6); a two-Gaussian jump mixture with skewness −1; a
+Gaussian AR(1) with $\rho = 0.2$; and a Gaussian GARCH(1,1) with $\alpha = 0.08$,
+$\beta = 0.90$. For $T \in \{250, 1000\}$ we record how often $PSR(0) > 0.95$ for one
+strategy (4 000 replications) and $DSR > 0.95$ for the best of $N \in \{10, 100\}$
+strategies (1 000 replications), each with the IID (`mertens`) and the HAC standard error
+computed on the same samples. Intervals are 95 % Wilson score intervals.
 
 The PSR has a closed-form prediction. At $SR = 0$ its denominator is 1, so under IID
-returns its size is $\alpha$ whatever the distribution. Under an AR(1) the variance of
-$\widehat{SR}$ is $(1+\rho)/(1-\rho)$ times the IID one, so the false positive rate
-becomes $1 - \Phi(z_\alpha\sqrt{(1-\rho)/(1+\rho)}) \approx 9.0\,\%$ for $\rho = 0.2$.
+returns its size is $\alpha$ whatever the distribution; the same holds for GARCH returns,
+which are serially uncorrelated, and for the HAC version under every model. Under an AR(1)
+the variance of $\widehat{SR}$ is $(1+\rho)/(1-\rho)$ times the IID one, so the false
+positive rate of the IID version becomes $1 - \Phi(z_\alpha\sqrt{(1-\rho)/(1+\rho)})
+\approx 9.0\,\%$ for $\rho = 0.2$.
 
-| returns | T | PSR > 0.95 (N = 1) | theory | DSR > 0.95, N = 10 | DSR > 0.95, N = 100 |
-|---|---:|---:|---:|---:|---:|
-| Gaussian | 250 | 4.3 % [3.7, 5.0] | 5.0 % | 0.1 % | 0.1 % |
-| Gaussian | 1000 | 4.1 % [3.5, 4.8] | 5.0 % | 0.0 % | 0.1 % |
-| Student-t, df = 5 | 250 | 5.3 % [4.6, 6.0] | 5.0 % | 0.0 % | 0.0 % |
-| Student-t, df = 5 | 1000 | 5.0 % [4.4, 5.7] | 5.0 % | 0.2 % | 0.1 % |
-| Skewed, skewness −1 | 250 | 5.0 % [4.3, 5.7] | 5.0 % | 0.4 % | 0.1 % |
-| Skewed, skewness −1 | 1000 | 4.7 % [4.1, 5.4] | 5.0 % | 0.0 % | 0.1 % |
-| AR(1), ρ = 0.2 | 250 | 8.0 % [7.2, 8.9] | 9.0 % | 0.2 % | 0.3 % |
-| AR(1), ρ = 0.2 | 1000 | 10.1 % [9.2, 11.0] | 9.0 % | 0.3 % | 0.3 % |
+| returns | T | PSR > 0.95, IID | PSR > 0.95, HAC | theory (IID / HAC) | DSR > 0.95, N = 10 (IID / HAC) | DSR > 0.95, N = 100 (IID / HAC) |
+|---|---:|---:|---:|---:|---:|---:|
+| Gaussian | 250 | 4.3 % [3.7, 5.0] | 4.7 % [4.1, 5.4] | 5.0 / 5.0 % | 0.1 / 0.1 % | 0.1 / 0.1 % |
+| Gaussian | 1000 | 4.1 % [3.5, 4.8] | 4.0 % [3.5, 4.7] | 5.0 / 5.0 % | 0.0 / 0.0 % | 0.1 / 0.1 % |
+| Student-t, df = 5 | 250 | 5.3 % [4.6, 6.0] | 5.5 % [4.8, 6.2] | 5.0 / 5.0 % | 0.0 / 0.0 % | 0.0 / 0.1 % |
+| Student-t, df = 5 | 1000 | 5.0 % [4.4, 5.7] | 5.0 % [4.3, 5.7] | 5.0 / 5.0 % | 0.2 / 0.3 % | 0.1 / 0.1 % |
+| Skewed, skewness −1 | 250 | 5.0 % [4.3, 5.7] | 5.0 % [4.4, 5.7] | 5.0 / 5.0 % | 0.4 / 0.3 % | 0.1 / 0.0 % |
+| Skewed, skewness −1 | 1000 | 4.7 % [4.1, 5.4] | 4.8 % [4.2, 5.5] | 5.0 / 5.0 % | 0.0 / 0.0 % | 0.1 / 0.1 % |
+| AR(1), ρ = 0.2 | 250 | 8.0 % [7.2, 8.9] | 4.7 % [4.1, 5.4] | 9.0 / 5.0 % | 0.2 / 0.1 % | 0.3 / 0.1 % |
+| AR(1), ρ = 0.2 | 1000 | 10.1 % [9.2, 11.0] | 5.7 % [5.0, 6.4] | 9.0 / 5.0 % | 0.3 / 0.0 % | 0.3 / 0.0 % |
+| GARCH(1,1) | 250 | 4.5 % [3.9, 5.2] | 4.7 % [4.1, 5.4] | 5.0 / 5.0 % | 0.2 / 0.2 % | 0.0 / 0.0 % |
+| GARCH(1,1) | 1000 | 4.2 % [3.6, 4.8] | 4.4 % [3.8, 5.1] | 5.0 / 5.0 % | 0.1 / 0.1 % | 0.0 / 0.0 % |
 
 **Findings.** Under IID returns the PSR has its nominal size, including with fat tails
-and negative skewness, as the theory predicts. The two Gaussian cells sit slightly below
-5 %; a separate development check with 2 × 20 000 replications (not one of the scripts in
-`experiments/`) gave 5.0 % and 5.4 %, so we read them as sampling noise (eight PSR cells
-have a theoretical rate, and with cell-wise 95 % intervals a miss among them is not
-unusual). Under positive autocorrelation the PSR is anti-conservative — 8–10 % instead of
-5 %, in line with the 9.0 % prediction — because it uses the IID variance of the Sharpe
-ratio; returns should be tested at a sampling frequency where they are close to
-uncorrelated, or the Sharpe ratio adjusted first (§2.1). The DSR exceeds 0.95 in at most
-0.4 % of the no-skill searches under every model: its median is close to 0.5 (0.47–0.53),
-so as a test at the 5 % level it is very conservative. This is a property of the
-construction — the benchmark $SR_0$ is the *expected* maximum, and the best of $N$ null
-Sharpe ratios is concentrated around it — not of the implementation.
+and negative skewness, as the theory predicts, and the HAC version costs nothing there.
+The two Gaussian cells of the IID version sit slightly below 5 %; a separate development
+check with 2 × 20 000 replications (not one of the scripts in `experiments/`) gave 5.0 %
+and 5.4 %, so we read them as sampling noise (with cell-wise 95 % intervals over 20 PSR
+cells, a few misses are not unusual). Under positive autocorrelation the IID PSR is
+anti-conservative — 8–10 % instead of 5 %, in line with the 9.0 % prediction — because it
+uses the IID variance of the Sharpe ratio; the HAC PSR is back at 4.7 % and 5.7 %.
+Volatility clustering alone does not distort the size: under the GARCH null both versions
+reject 4.2–4.7 % of the time. The DSR exceeds 0.95 in at most 0.4 % of the no-skill
+searches under every model and with either standard error: its median is close to 0.5
+(0.47–0.53), so as a test at the 5 % level it is very conservative. This is a property of
+the construction — the benchmark $SR_0$ is the *expected* maximum, and the best of $N$
+null Sharpe ratios is concentrated around it — not of the implementation.
 
 ### 3.3 Leakage in cross-validation
 
@@ -310,6 +389,115 @@ size (400 observations) the effect is within the standard error. The leak grows 
 relative to the fold size, and purging removes it by construction rather than by relying
 on it being small.
 
+### 3.4 Coverage of Sharpe ratio intervals
+
+**Setup** (`experiments/sharpe_interval_coverage.py`). True per-period Sharpe ratio 0.1,
+1 % volatility, $T \in \{120, 500\}$, 1 500 replications per cell. Four two-sided 95 %
+intervals are computed on the same samples: $\widehat{SR} \pm z\,\sigma$ with the IID and
+with the HAC standard error, and stationary-bootstrap percentile intervals (1 000
+resamples) with the default block length $T^{1/3}$ and with the Politis–White block
+length. With $V$ the true limit of $T\,\mathrm{Var}(\widehat{SR})$ and $V_{\text{iid}}$ the
+IID term, the IID interval should cover $2\Phi(z\sqrt{V_{\text{iid}}/V}) - 1$ in large
+samples: 89.1 % for an AR(1) with $\rho = 0.2$ and 74.3 % for $\rho = 0.5$. The relative
+width is the mean width divided by $2z\sqrt{V/T}$.
+
+| returns | T | IID | HAC | bootstrap, $T^{1/3}$ | bootstrap, Politis–White |
+|---|---:|---:|---:|---:|---:|
+| Gaussian | 120 | 95.5 % | 95.3 % | 93.4 % | 94.1 % |
+| Gaussian | 500 | 94.7 % | 94.7 % | 93.6 % | 94.2 % |
+| Student-t, df = 5 | 120 | 94.6 % | 93.3 % | 92.5 % | 94.2 % |
+| Student-t, df = 5 | 500 | 93.0 % | 93.5 % | 92.7 % | 93.0 % |
+| Skewed, skewness −1 | 120 | 95.7 % | 95.5 % | 93.9 % | 95.1 % |
+| Skewed, skewness −1 | 500 | 95.9 % | 95.9 % | 95.5 % | 95.8 % |
+| AR(1), ρ = 0.2 | 120 | 88.3 % | 94.5 % | 91.0 % | 90.5 % |
+| AR(1), ρ = 0.2 | 500 | 90.5 % | 95.7 % | 94.8 % | 93.8 % |
+| AR(1), ρ = 0.5 | 120 | 73.8 % | 93.4 % | 87.9 % | 86.7 % |
+| AR(1), ρ = 0.5 | 500 | 74.3 % | 95.0 % | 92.2 % | 92.3 % |
+
+Coverage of nominal 95 % intervals; Wilson half-widths about 1.1–2.2 points.
+
+**Findings.** Under IID returns, Gaussian or not, all four intervals are within 2.5 points
+of 95 %, and the HAC interval has the width of the IID one (relative width
+0.99–1.01). Under autocorrelation the IID interval is too narrow by the factor
+$\sqrt{V_{\text{iid}}/V}$ (relative width 0.82 at $\rho = 0.2$, 0.58 at $\rho = 0.5$) and its
+coverage stays at the predicted 88–91 % and 74 % whatever the sample length: more data
+does not help. The HAC interval has the right width on average (0.99–1.01) and covers
+93.4–95.7 %. The bootstrap intervals converge from below — blocks cut the dependence at
+their ends — and cover 87–92 % at $\rho = 0.5$; the data-driven block length helps on IID
+data, where it is close to 1, but does not clearly beat the default under
+autocorrelation.
+
+### 3.5 Size and power of data-snooping procedures
+
+**Setup** (`experiments/snooping_power.py`). $N = 20$ equicorrelated Gaussian strategies,
+$T = 500$, correlation $c \in \{0, 0.5, 0.9\}$; $k \in \{0, 1, 5\}$ of them have a
+per-period Sharpe ratio of 0.12 (t-statistic 2.68 on average), the others 0. At
+$\alpha = 0.05$, individual one-sided p-values are adjusted by Bonferroni, Holm, Šidák and
+BHY; the Reality Check and the SPA claim the best strategy when significant; StepM claims
+its rejections; the DSR claims the best strategy when $DSR > 0.95$. 1 000 replications per
+cell, all methods on the same samples; the familywise error rate (FWER) is the share of
+samples in which a strategy without edge is claimed.
+
+| correlation | Bonferroni | Holm | Šidák | BHY | Reality Check | SPA | StepM | DSR |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 5.8 % | 5.8 % | 5.8 % | 1.9 % | 6.2 % | 8.8 % | 8.7 % | 0.0 % |
+| 0.5 | 3.4 % | 3.4 % | 3.4 % | 1.5 % | 6.6 % | 7.2 % | 7.2 % | 2.1 % |
+| 0.9 | 0.8 % | 0.8 % | 0.8 % | 0.6 % | 4.7 % | 4.8 % | 4.8 % | 3.4 % |
+
+Size (FWER with no true edge); Wilson half-widths 0.4–1.8 points.
+
+| correlation, true edges | Bonferroni | Holm | BHY | Reality Check | SPA | StepM | DSR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0, one | 46.2 % | 46.2 % | 31.4 % | 46.4 % | 49.8 % | 50.4 % | 8.3 % |
+| 0.9, one | 45.8 % | 45.8 % | 31.9 % | 70.1 % | 69.8 % | 69.8 % | 40.1 % |
+| 0, five (share found) | 45.1 % | 46.5 % | 40.4 % | 19.1 % | 19.2 % | 48.8 % | 1.7 % |
+| 0.9, five (share found) | 45.9 % | 47.4 % | 43.2 % | 16.4 % | 16.7 % | 71.5 % | 3.6 % |
+
+Power: share of samples in which the true edge is claimed (one edge), or mean share of the
+five true edges claimed (five edges).
+
+**Findings.** Corrections of individual p-values hold their level for independent
+strategies and become conservative as the correlation grows (FWER 5.8 % → 0.8 %), because
+correlated strategies are not independent chances; their power to find one true edge
+stays at 46 %. The bootstrap tests use the joint distribution: the Reality Check keeps a
+size of 4.7–6.6 % at every correlation and its power to find one edge rises to 70 % at
+$c = 0.9$. The studentized tests (SPA, StepM) are slightly liberal at low correlation in
+this design (7–9 %). The Reality Check and the SPA only tell whether *something* beats the
+benchmark: with five edges they claim one (16–19 % of the edges), while StepM finds 49–72 %
+of them at a FWER of 5–8 %. The DSR rarely claims a strategy without edge (3.4 % at most)
+but has little power here: it claims a true edge in 8 % of the samples with one
+independent edge of $t \approx 2.7$, and in no more (8.4 %) with five, because true edges widen the spread of the Sharpe ratios across trials
+and so raise its benchmark $SR_0$.
+
+### 3.6 Effective number of trials
+
+**Setup** (`experiments/effective_trials.py`). $M \in \{10, 30\}$ no-skill Gaussian trials,
+$T = 500$, independent, equicorrelated ($c = 0.5$ or $0.9$) or in five independent
+clusters with within-cluster correlation 0.8; 300 replications per cell. The best trial is
+deflated with $V$ the variance of the $M$ Sharpe ratios and $N = M$ or $N$ = the rounded-up
+estimate of each rule of section 2.2. $SR_0$ should match the Monte Carlo mean of the best
+Sharpe ratio.
+
+| trials | M | best SR | $SR_0$, N = M | Galwey | Li & Ji | Nyholt | ONC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| independent | 30 | 0.0908 | 0.0917 | 0.0917 | 0.0917 | 0.0917 | 0.0578 |
+| equicorrelated, c = 0.5 | 30 | 0.0632 | 0.0652 | 0.0599 | 0.0570 | 0.0619 | 0.0192 |
+| equicorrelated, c = 0.9 | 30 | 0.0256 | 0.0294 | 0.0199 | 0.0164 | 0.0197 | 0.0088 |
+| 5 clusters, c = 0.8 | 30 | 0.0761 | 0.0839 | 0.0740 | 0.0688 | 0.0821 | 0.0482 |
+
+Mean $SR_0$ (per period) for each count $N$, against the mean best Sharpe ratio.
+
+**Findings.** With $V$ measured across the same trials, $N = M$ already gives the right
+benchmark for independent and equicorrelated trials: a common component moves every
+Sharpe ratio together, so it is absent from $V$, and the spread around it comes from $M$
+independent idiosyncratic parts. The eigenvalue rules then count the correlation a second
+time, lower $SR_0$ and raise the false positive rate of the DSR to 2–7 % (Li & Ji and
+Nyholt reach 7.3 % at $c = 0.9$, $M = 10$). With distinct clusters the raw count is too high
+($SR_0$ 0.0839 against 0.0761) and Galwey is the closest rule (17.0 trials, $SR_0$ 0.0740).
+ONC finds clusters in pure noise (3.0 and 8.0 on average for 10 and 30 independent trials)
+and with independent or equicorrelated trials its false positive rate is 7–23 %. López de Prado & Lewis (2019) pair the ONC count
+with a variance measured across cluster-level strategies, a pairing not studied here.
+
 ## 4. Limitations and discussion
 
 **Independent trials and the effective N.** The DSR and the multiple-testing corrections
@@ -318,26 +506,46 @@ produce strongly correlated variants (section 3.1), so $N$ overstates the effect
 of trials and the corrections are conservative; conversely, a researcher who reports fewer
 trials than were actually run makes them anti-conservative, and no statistic can detect
 it. Estimating an effective $N$ from the correlation matrix of the trials
-(`effective_number_of_trials`) addresses part of this.
+(`effective_number_of_trials`) is not a free improvement: when $V$ is the variance of the
+Sharpe ratios across the same trials, the raw count $M$ already gives the right benchmark
+for equicorrelated trials and the eigenvalue rules make the DSR less conservative (false
+positive rates up to 7.3 %); they help only when the trials form distinct groups, where
+Galwey's rule was the closest (section 3.6). ONC finds clusters in independent noise and
+should not be paired with that $V$. For the corrections of individual p-values the effect
+of correlation goes the other way: they stay valid but lose size (FWER 0.8 % at
+correlation 0.9, section 3.5); the bootstrap tests keep their level and gain power.
 
 **The DSR is a probability, not a p-value.** Its benchmark is the expected maximum of the
 null Sharpe ratios, so under the null it is centred near 0.5 and exceeds 0.95 far less
 often than 5 % of the time (section 3.2). It answers "is the winner better than the
 typical luckiest no-skill strategy?", which is the paper's intent; used as a 5 % test it
-has low power against small true edges.
+has low power against small true edges: 8 % against one independent edge with a
+t-statistic of 2.7 among 20 strategies, where Holm or the Reality Check find it in 46 % of
+the samples (section 3.5). True edges also widen the spread of the Sharpe ratios across
+trials and so raise its own benchmark.
 
-**Serial correlation.** By default, the PSR, the MinTRL and the DSR use the IID variance of the
-Sharpe ratio. Positive autocorrelation, common in returns of slow strategies or of
+**Serial correlation.** By default, the PSR, the MinTRL and the DSR use the IID variance of
+the Sharpe ratio. Positive autocorrelation, common in returns of slow strategies or of
 smoothed (illiquid, marked-to-model) assets, inflates their false positive rate (8–10 %
-instead of 5 % for $\rho = 0.2$). With `method="hac"` they use an
-autocorrelation-robust standard error instead; it is not the default and is slightly liberal
-on samples of a few dozen observations. The library also offers Lo's annualization, an
-autocorrelation-robust (HAC) standard error and stationary-bootstrap intervals.
+instead of 5 % for $\rho = 0.2$, section 3.2) and makes the IID interval cover 74 % instead
+of 95 % for $\rho = 0.5$ (section 3.4). With `method="hac"` they use an
+autocorrelation-robust standard error instead, which brings the size of the PSR back to
+4.7–5.7 % and the coverage of the interval to 93–96 % at no visible cost on IID data. It is
+not the default, to keep the published formulas as the reference, and it is slightly
+liberal on samples of a few dozen observations (METHODS §4: 7.4 % instead of 5 % at
+$T = 30$ under an AR(1) with $\rho = 0.5$), because the long-run variance is estimated but
+the normal quantile is not adjusted. The HAC MinTRL is our extension of the paper and is
+only meaningful when it is long compared with the memory of the returns. The
+stationary-bootstrap intervals are consistent but too narrow on short or strongly
+autocorrelated samples (87–92 % coverage at $\rho = 0.5$), whichever block length is used.
+Volatility clustering without autocorrelation (GARCH) did not distort the size of the PSR
+at $SR = 0$.
 
 **Multiple-testing haircut.** Without the p-values of the other tests, the haircut uses
 the most conservative adjusted p-value instead of the Harvey, Liu & Zhu simulation of the
 paper. It never understates the haircut but can be much harsher than the published
-numbers for BH and BHY.
+numbers for BH and BHY. Šidák's formula avoids the problem but assumes independent tests,
+which makes it conservative for correlated strategies (section 3.5).
 
 **PBO in practice.** CSCV needs the full return matrix of every configuration tried,
 which is rarely kept, and assumes the blocks are exchangeable (no regime change between
@@ -352,8 +560,16 @@ the embargo is a heuristic (1 % of the sample here). The leakage study uses a
 nearest-neighbour model and synthetic features designed to expose the leak; other models
 and real features leak by different amounts, but the direction of the bias is the same.
 
+**Data-snooping tests.** The Reality Check and the SPA answer whether any strategy beats
+the benchmark, not which ones: with five true edges among 20 they claim only the best
+(section 3.5). StepM answers the second question. The studentized tests (SPA, StepM) were
+slightly liberal at low correlation with $T = 500$ and the default block length (7–9 % for
+a nominal 5 %). All three need the full return matrix of the strategies tried, like CSCV.
+
 **Scope of the experiments.** All studies use simulated data, by design: the truth is
-known, and the project does not depend on data vendors or network access. The backtester
+known, and the project does not depend on data vendors or network access. The nulls range
+from IID noise to AR(1), GARCH(1,1) and equicorrelated strategies, but no single model
+reproduces every feature of real returns at once. The backtester
 is deliberately minimal — proportional costs, rebalancing to target every period, no
 financing, slippage or capacity — and is meant for these experiments, not for production
 strategy evaluation.
@@ -365,8 +581,12 @@ in-sample Sharpe ratio near 1 and a naive significance test that calls it real t
 out of three; the Deflated Sharpe Ratio rejects every such winner, and the Probability of
 Backtest Overfitting sits at its no-information value of 0.5. On unpredictable labels,
 shuffled cross-validation reports 73 % accuracy where the truth is 50 %; purged schemes
-report 50 %. The Probabilistic Sharpe Ratio keeps its nominal size under fat tails and
-skewness but not under autocorrelation. These results are what the papers predict; the
+report 50 %. The Probabilistic Sharpe Ratio keeps its nominal size under fat tails,
+skewness and volatility clustering but not under autocorrelation, where its HAC version
+restores it. Among correlated strategies, bootstrap data-snooping tests keep their level
+and gain power while p-value corrections become conservative, and StepM is the only one
+that finds most of several true edges. Estimating an effective number of trials matters
+less than the way the variance of the trials is measured. These results are what the papers predict; the
 contribution of quantskeptic is to make them reproducible from small, typed, tested
 functions whose every convention is written down (`docs/METHODS.md`) and
 whose behaviour has been measured rather than assumed.
@@ -380,25 +600,59 @@ whose behaviour has been measured rather than assumed.
   40(5).
 - Bailey, D. H., Borwein, J., López de Prado, M. & Zhu, Q. J. (2017). The Probability of
   Backtest Overfitting. *Journal of Computational Finance* 20(4).
+- Andrews, D. W. K. (1991). Heteroskedasticity and Autocorrelation Consistent Covariance
+  Matrix Estimation. *Econometrica* 59(3).
+- Andrews, D. W. K. & Monahan, J. C. (1992). An Improved Heteroskedasticity and
+  Autocorrelation Consistent Covariance Matrix Estimator. *Econometrica* 60(4).
 - Benjamini, Y. & Hochberg, Y. (1995). Controlling the False Discovery Rate: A Practical
   and Powerful Approach to Multiple Testing. *Journal of the Royal Statistical Society,
   Series B* 57(1).
 - Benjamini, Y. & Yekutieli, D. (2001). The Control of the False Discovery Rate in
   Multiple Testing under Dependency. *Annals of Statistics* 29(4).
+- Bollerslev, T. (1986). Generalized Autoregressive Conditional Heteroskedasticity.
+  *Journal of Econometrics* 31(3).
 - Chan, T. F., Golub, G. H. & LeVeque, R. J. (1983). Algorithms for Computing the Sample
   Variance: Analysis and Recommendations. *The American Statistician* 37(3).
+- Galwey, N. W. (2009). A New Measure of the Effective Number of Tests, a Practical Tool for
+  Comparing Families of Non-Independent Significance Tests. *Genetic Epidemiology* 33(7).
+- Hall, P., Horowitz, J. L. & Jing, B.-Y. (1995). On Blocking Rules for the Bootstrap with
+  Dependent Data. *Biometrika* 82(3).
+- Hansen, P. R. (2005). A Test for Superior Predictive Ability. *Journal of Business &
+  Economic Statistics* 23(4).
 - Harvey, C. R. & Liu, Y. (2015). Backtesting. *Journal of Portfolio Management* 42(1).
 - Harvey, C. R., Liu, Y. & Zhu, H. (2016). … and the Cross-Section of Expected Returns.
   *Review of Financial Studies* 29(1).
 - Holm, S. (1979). A Simple Sequentially Rejective Multiple Test Procedure. *Scandinavian
   Journal of Statistics* 6(2).
+- Ledoit, O. & Wolf, M. (2008). Robust Performance Hypothesis Testing with the Sharpe Ratio.
+  *Journal of Empirical Finance* 15(5).
+- Li, J. & Ji, L. (2005). Adjusting Multiple Testing in Multilocus Analyses Using the
+  Eigenvalues of a Correlation Matrix. *Heredity* 95(3).
 - Lo, A. W. (2002). The Statistics of Sharpe Ratios. *Financial Analysts Journal* 58(4).
 - López de Prado, M. (2018). *Advances in Financial Machine Learning.* Wiley.
+- López de Prado, M. & Lewis, M. J. (2019). Detection of False Investment Strategies Using
+  Unsupervised Learning Methods. *Quantitative Finance* 19(9).
 - Mertens, E. (2002). Comments on Variance of the IID Estimator in Lo (2002). Working
   paper, University of Basel.
 - Newcombe, R. G. (1998). Two-Sided Confidence Intervals for the Single Proportion:
   Comparison of Seven Methods. *Statistics in Medicine* 17(8).
+- Nyholt, D. R. (2004). A Simple Correction for Multiple Testing for Single-Nucleotide
+  Polymorphisms in Linkage Disequilibrium with Each Other. *American Journal of Human
+  Genetics* 74(4).
 - Opdyke, J. D. (2007). Comparing Sharpe Ratios: So Where Are the p-Values? *Journal of
   Asset Management* 8(5).
+- Patton, A., Politis, D. N. & White, H. (2009). Correction to "Automatic Block-Length
+  Selection for the Dependent Bootstrap". *Econometric Reviews* 28(4).
+- Politis, D. N. & Romano, J. P. (1994). The Stationary Bootstrap. *Journal of the American
+  Statistical Association* 89(428).
+- Politis, D. N. & White, H. (2004). Automatic Block-Length Selection for the Dependent
+  Bootstrap. *Econometric Reviews* 23(1).
+- Romano, J. P. & Wolf, M. (2005). Stepwise Multiple Testing as Formalized Data Snooping.
+  *Econometrica* 73(4).
+- Romano, J. P. & Wolf, M. (2016). Efficient Computation of Adjusted p-Values for
+  Resampling-Based Stepdown Multiple Testing. *Statistics & Probability Letters* 113.
+- Šidák, Z. (1967). Rectangular Confidence Regions for the Means of Multivariate Normal
+  Distributions. *Journal of the American Statistical Association* 62(318).
+- White, H. (2000). A Reality Check for Data Snooping. *Econometrica* 68(5).
 - Wilson, E. B. (1927). Probable Inference, the Law of Succession, and Statistical
   Inference. *Journal of the American Statistical Association* 22(158).

@@ -191,7 +191,8 @@ Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
 Short runnable walkthroughs of each module are in [`examples/`](examples/)
 (`python examples/deflated_sharpe.py`, `purged_cv_sklearn.py`, `pbo.py`,
 [`data_snooping.py`](examples/data_snooping.py)). The methods and
-the mining-noise, calibration and leakage studies are written up in the [technical report](docs/report/report.md).
+all six studies (mining noise, calibration, leakage, interval coverage, data-snooping power,
+effective trials) are written up in the [technical report](docs/report/report.md).
 
 ## Design principles
 
