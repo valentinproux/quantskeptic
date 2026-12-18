@@ -35,6 +35,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   ratios taken across the same trials, N = M already gives the right benchmark for
   equicorrelated trials and the eigenvalue rules make the DSR less conservative; with
   clustered trials Galwey is the closest rule. ONC finds clusters in independent trials.
+- Experiment `experiments/dsr_calibration.py` now also runs the PSR and the DSR with
+  `method="hac"` and under a GARCH(1,1) null. Under AR(1) returns with ρ = 0.2 the size of the
+  PSR at 5 % is 4.7–5.7 % with HAC against 8.0–10.1 % with the default; GARCH volatility
+  clustering leaves it near 5 % with either.
 - `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).

@@ -195,10 +195,14 @@ most replications (the selection bias the DSR removes).
 
 Calibration study (`experiments/dsr_calibration.py`): rates of `PSR > 0.95`
 (N = 1) and `DSR > 0.95` (best of N ∈ {10, 100}) under zero-mean Gaussian, Student-t (df = 5),
-skewed (skewness −1) and AR(1) (ρ = 0.2) returns, T ∈ {250, 1000}. Large-T prediction for the
-PSR: at `SR = 0` its denominator is 1, so the size is α for any IID distribution, and
-`1 − Φ(z_α √((1 − ρ)/(1 + ρ)))` (≈ 9.0 % for ρ = 0.2, α = 5 %) for an AR(1), whose Sharpe
-ratio variance is `(1 + ρ)/(1 − ρ)` times the IID one (§2).
+skewed (skewness −1), AR(1) (ρ = 0.2) and Gaussian GARCH(1,1) (α = 0.08, β = 0.90, §19)
+returns, T ∈ {250, 1000}, each with `method="mertens"` and `method="hac"` on the same samples.
+Large-T prediction for the PSR: at `SR = 0` its denominator is 1, so the size of the IID
+version is α for any IID distribution and for GARCH returns (serially uncorrelated, so
+`Var(mean) ≈ vol²/T`), and `1 − Φ(z_α √((1 − ρ)/(1 + ρ)))` (≈ 9.0 % for ρ = 0.2, α = 5 %) for
+an AR(1), whose Sharpe ratio variance is `(1 + ρ)/(1 − ρ)` times the IID one (§2); the HAC
+version has size α under all five models. Observed (4 000 replications): AR(1) 8.0 / 10.1 %
+with `mertens` and 4.7 / 5.7 % with `hac` (T = 250 / 1000); GARCH 4.2–4.7 % with either.
 
 ## 8. Probability of Backtest Overfitting (CSCV)
 

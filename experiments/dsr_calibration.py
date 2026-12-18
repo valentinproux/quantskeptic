@@ -1,21 +1,27 @@
 """DSR calibration: false positive rates of PSR and DSR under non-Gaussian returns.
 
 Monte Carlo study. Every simulated strategy has a true Sharpe ratio of 0.
-For four return models (Gaussian, fat-tailed Student-t, negatively skewed jump mixture,
-positively autocorrelated AR(1)) and two sample lengths, we measure how often
+For five return models (Gaussian, fat-tailed Student-t, negatively skewed jump mixture,
+positively autocorrelated AR(1), Gaussian GARCH(1,1)) and two sample lengths, we measure how
+often
 
 - the Probabilistic Sharpe Ratio of a single strategy exceeds ``1 - alpha`` (a false
   discovery of a test of size ``alpha``), and
-- the Deflated Sharpe Ratio of the best of ``N`` strategies exceeds ``1 - alpha``.
+- the Deflated Sharpe Ratio of the best of ``N`` strategies exceeds ``1 - alpha``,
+
+each with the IID standard error of the Sharpe ratio (``method="mertens"``, the default) and
+with the HAC one (``method="hac"``), computed on the same simulated samples.
 
 For the PSR the table also gives the rate predicted by theory: ``alpha`` for IID returns
-(the PSR denominator equals 1 at ``SR = 0`` whatever the skewness and kurtosis), and
-``1 - Phi(z_alpha * sqrt((1 - rho) / (1 + rho)))`` for an AR(1), whose Sharpe ratio has a
-variance ``(1 + rho) / (1 - rho)`` times larger than the IID formula assumes (Lo 2002).
+(the PSR denominator equals 1 at ``SR = 0`` whatever the skewness and kurtosis), for GARCH
+returns (serially uncorrelated, so their mean has variance ``vol**2 / T`` asymptotically)
+and for the HAC version under every model; ``1 - Phi(z_alpha * sqrt((1 - rho) / (1 + rho)))``
+for the IID version under an AR(1), whose Sharpe ratio has a variance
+``(1 + rho) / (1 - rho)`` times larger than the IID formula assumes (Lo 2002).
 
 Run from the repository root::
 
-    python experiments/dsr_calibration.py           # full study, about a minute
+    python experiments/dsr_calibration.py           # full study, a few minutes
     python experiments/dsr_calibration.py --quick   # smoke run, to a temporary directory
 
 It writes ``experiments/results/dsr_calibration.md``. Conventions are those of
@@ -31,6 +37,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -39,6 +46,7 @@ from scipy import stats
 from quantskeptic import (
     ar1_returns,
     deflated_sharpe_ratio_from_trials,
+    garch_returns,
     gaussian_returns,
     probabilistic_sharpe_ratio,
     skewed_returns,
@@ -50,10 +58,13 @@ RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 @dataclass(frozen=True)
 class Scenario:
-    """A zero-mean return model: ``kind`` in {"gaussian", "student_t", "skewed", "ar1"}.
+    """A zero-mean return model: ``kind`` in {"gaussian", "student_t", "skewed", "ar1",
+    "garch"}.
 
-    ``param`` is the degrees of freedom (Student-t), the skewness (skewed) or the lag-1
-    autocorrelation (AR(1)); it is ignored for the Gaussian model.
+    ``param`` is the degrees of freedom (Student-t), the skewness (skewed), the lag-1
+    autocorrelation (AR(1)) or the ARCH coefficient ``alpha`` (GARCH(1,1), whose
+    persistence ``alpha + beta`` is fixed at ``GARCH_PERSISTENCE``); it is ignored for the
+    Gaussian model.
     """
 
     name: str
@@ -61,12 +72,19 @@ class Scenario:
     param: float = 0.0
 
 
+GARCH_PERSISTENCE = 0.98
+
 DEFAULT_SCENARIOS = (
     Scenario("Gaussian", "gaussian"),
     Scenario("Student-t, df = 5 (excess kurtosis 6)", "student_t", 5.0),
     Scenario("Skewed jump mixture, skewness -1", "skewed", -1.0),
     Scenario("AR(1), rho = 0.2", "ar1", 0.2),
+    Scenario("GARCH(1,1), alpha = 0.08, beta = 0.90", "garch", 0.08),
 )
+
+StdErrorMethod = Literal["mertens", "hac"]
+
+METHODS: tuple[StdErrorMethod, ...] = ("mertens", "hac")
 
 
 @dataclass(frozen=True)
@@ -76,6 +94,7 @@ class CalibrationConfig:
     scenarios: tuple[Scenario, ...] = DEFAULT_SCENARIOS
     n_obs_values: tuple[int, ...] = (250, 1000)
     n_trials_values: tuple[int, ...] = (10, 100)
+    methods: tuple[StdErrorMethod, ...] = METHODS
     n_reps_psr: int = 4000
     n_reps_dsr: int = 1000
     vol: float = 0.01
@@ -85,11 +104,13 @@ class CalibrationConfig:
 
 @dataclass(frozen=True)
 class CalibrationRow:
-    """Outcome for one scenario, sample length and number of trials (1 = PSR)."""
+    """Outcome for one scenario, sample length, number of trials (1 = PSR) and standard error
+    method of the Sharpe ratio."""
 
     scenario: Scenario
     n_obs: int
     n_trials: int
+    method: str
     n_reps: int
     false_positive_rate: float
     expected_rate: float | None  # closed form for the PSR, None for the DSR
@@ -109,13 +130,21 @@ def simulate(
         return skewed_returns(n_obs, skew=scenario.param, vol=vol, seed=seed)
     if scenario.kind == "ar1":
         return ar1_returns(n_obs, rho=scenario.param, vol=vol, seed=seed)
+    if scenario.kind == "garch":
+        beta = GARCH_PERSISTENCE - scenario.param
+        return garch_returns(n_obs, alpha=scenario.param, beta=beta, vol=vol, seed=seed)
     raise ValueError(f"unknown scenario kind {scenario.kind!r}")
 
 
-def expected_psr_rate(scenario: Scenario, alpha: float) -> float:
-    """Large-sample false positive rate of ``PSR > 1 - alpha`` under the null ``SR = 0``."""
+def expected_psr_rate(scenario: Scenario, alpha: float, method: str = "mertens") -> float:
+    """Large-sample false positive rate of ``PSR > 1 - alpha`` under the null ``SR = 0``.
+
+    The HAC standard error is consistent under every model of the study, so its PSR has the
+    nominal size asymptotically; so has the IID one under serially uncorrelated returns
+    (IID or GARCH).
+    """
     z = float(stats.norm.ppf(1.0 - alpha))
-    if scenario.kind == "ar1":
+    if scenario.kind == "ar1" and method == "mertens":
         rho = scenario.param
         # Var(SR^) ~ (1 + rho) / (1 - rho) / T at SR = 0, while the PSR assumes 1 / T.
         return float(stats.norm.sf(z * math.sqrt((1.0 - rho) / (1.0 + rho))))
@@ -126,6 +155,7 @@ def _row(
     scenario: Scenario,
     n_obs: int,
     n_trials: int,
+    method: str,
     values: npt.NDArray[np.float64],
     alpha: float,
     expected: float | None,
@@ -134,6 +164,7 @@ def _row(
         scenario=scenario,
         n_obs=n_obs,
         n_trials=n_trials,
+        method=method,
         n_reps=int(values.size),
         false_positive_rate=float(np.mean(values > 1.0 - alpha)),
         expected_rate=expected,
@@ -143,7 +174,11 @@ def _row(
 
 
 def run(config: CalibrationConfig) -> list[CalibrationRow]:
-    """Run the Monte Carlo study; one row per (scenario, T, N), N = 1 meaning the PSR."""
+    """Run the Monte Carlo study; one row per (scenario, T, N, method), N = 1 meaning the PSR.
+
+    Within a (scenario, T, N) cell every method is evaluated on the same simulated samples,
+    so the methods are compared on paired data.
+    """
     rows: list[CalibrationRow] = []
     cells = [(s, t) for s in config.scenarios for t in config.n_obs_values]
     # One independent child seed per (scenario, T) cell.
@@ -151,25 +186,30 @@ def run(config: CalibrationConfig) -> list[CalibrationRow]:
         cells, np.random.SeedSequence(config.seed).spawn(len(cells)), strict=True
     ):
         rng = np.random.default_rng(child)
-        psr = np.array(
-            [
-                probabilistic_sharpe_ratio(simulate(scenario, n_obs, config.vol, rng), 0.0)
-                for _ in range(config.n_reps_psr)
-            ]
-        )
-        rows.append(
-            _row(scenario, n_obs, 1, psr, config.alpha, expected_psr_rate(scenario, config.alpha))
-        )
+        methods = config.methods
+        psr = np.empty((len(methods), config.n_reps_psr))
+        for k in range(config.n_reps_psr):
+            sample = simulate(scenario, n_obs, config.vol, rng)
+            for m, method in enumerate(methods):
+                psr[m, k] = probabilistic_sharpe_ratio(sample, 0.0, method=method)
+        for m, method in enumerate(methods):
+            expected = expected_psr_rate(scenario, config.alpha, method)
+            rows.append(_row(scenario, n_obs, 1, method, psr[m], config.alpha, expected))
         for n_trials in config.n_trials_values:
-            dsr = np.empty(config.n_reps_dsr)
+            dsr = np.empty((len(methods), config.n_reps_dsr))
             for k in range(config.n_reps_dsr):
                 # N independent strategies = N consecutive segments of one long path. For the
                 # AR(1) the segments of a stationary path are stationary AR(1) samples, and
-                # their cross-correlation (rho^lag across a boundary) is negligible.
+                # their cross-correlation (rho^lag across a boundary) is negligible; for the
+                # GARCH the returns of different segments are uncorrelated and only the
+                # volatility of the first periods of a segment depends on the previous one.
                 path = simulate(scenario, n_obs * n_trials, config.vol, rng)
                 trials = path.reshape(n_trials, n_obs).T
-                dsr[k] = deflated_sharpe_ratio_from_trials(trials).deflated_sharpe_ratio
-            rows.append(_row(scenario, n_obs, n_trials, dsr, config.alpha, None))
+                for m, method in enumerate(methods):
+                    result = deflated_sharpe_ratio_from_trials(trials, method=method)
+                    dsr[m, k] = result.deflated_sharpe_ratio
+            for m, method in enumerate(methods):
+                rows.append(_row(scenario, n_obs, n_trials, method, dsr[m], config.alpha, None))
     return rows
 
 
@@ -199,20 +239,21 @@ def summarize(
         f"Every simulated strategy has a true Sharpe ratio of 0 (zero mean, per-period vol "
         f"{config.vol:.0%}). A false positive is a PSR (one strategy, N = 1) or a DSR (best "
         f"of N independent strategies) above {level:.2f}, i.e. a test of nominal size "
-        f"{config.alpha:.0%}. Replications: {config.n_reps_psr} per PSR cell, "
-        f"{config.n_reps_dsr} per DSR cell; brackets: 95 % Wilson interval; seed "
-        f"{config.seed}.",
+        f"{config.alpha:.0%}. Standard error of the Sharpe ratio: `mertens` (IID, the "
+        "default) or `hac` (Lo 2002); both see the same samples. Replications: "
+        f"{config.n_reps_psr} per PSR cell, {config.n_reps_dsr} per DSR cell; brackets: "
+        f"95 % Wilson interval; seed {config.seed}.",
         "",
-        f"| returns | T | N | false positive rate (> {level:.2f}) | theory (large T) "
-        "| median | share > 0.5 |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        f"| returns | T | N | std error | false positive rate (> {level:.2f}) "
+        "| theory (large T) | median | share > 0.5 |",
+        "|---|---:|---:|---|---:|---:|---:|---:|",
     ]
     for row in rows:
         fpr = row.false_positive_rate
         lo, hi = wilson_interval(fpr, row.n_reps)
         expected = "—" if row.expected_rate is None else f"{row.expected_rate:.1%}"
         lines.append(
-            f"| {row.scenario.name} | {row.n_obs} | {row.n_trials} "
+            f"| {row.scenario.name} | {row.n_obs} | {row.n_trials} | {row.method} "
             f"| {fpr:.1%} [{lo:.1%}, {hi:.1%}] | {expected} "
             f"| {row.median:.2f} | {row.share_above_half:.0%} |"
         )
@@ -224,15 +265,17 @@ def summarize(
         "the tails or the skewness: at SR = 0 the skewness and kurtosis terms of the PSR "
         "denominator vanish (METHODS §4), so non-normality matters for strategies with a "
         "non-zero Sharpe ratio, not for the null of no skill.",
-        "- Under positive autocorrelation the PSR is anti-conservative: it uses the IID "
-        "variance of the Sharpe ratio, which understates the true one by the factor "
-        "(1 + rho) / (1 - rho). Adjust for serial correlation first (`annualize_sharpe_lo`, "
-        "METHODS §2) or use a longer sampling interval.",
+        "- Under positive autocorrelation the default PSR is anti-conservative: it uses the "
+        "IID variance of the Sharpe ratio, which understates the true one by the factor "
+        '(1 + rho) / (1 - rho). `method="hac"` estimates the long-run variance instead '
+        "and brings the size back near the nominal one (METHODS §3, §4).",
+        "- GARCH returns are serially uncorrelated, so volatility clustering alone does not "
+        "distort the size of the PSR at SR = 0, with either standard error.",
         "- N > 1 rows test the DSR of the best of N strategies. It is conservative: its "
         "benchmark SR₀ is the *expected* maximum of N null Sharpe ratios and the best one "
         "is centred near it, so the DSR is centred near 0.5 and rarely exceeds 0.95 "
         "(METHODS §7). Autocorrelation and fat tails are inherited from the "
-        "PSR, but the deflation dominates.",
+        "PSR, but the deflation dominates, with either standard error.",
         "- The brackets are 95 % intervals for each cell separately: across the "
         f"{len(rows)} cells, a few intervals missing the theoretical rate is expected from "
         "sampling noise alone.",

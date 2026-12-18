@@ -182,7 +182,7 @@ Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
 | Study | Question | Headline |
 |-------|----------|----------|
 | [Mining noise](experiments/results/mining_noise.md) | What does searching over N strategies do to the best backtest? | Best IS Sharpe ≈ 1.0 for N = 1 000, OOS ≈ 0; naive PSR fooled in 66 % of markets, DSR in 0 % |
-| [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew and autocorrelation? | PSR size ≈ 5 % under IID returns, ≈ 8–10 % under AR(1) ρ = 0.2; DSR conservative |
+| [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew, autocorrelation and GARCH volatility? | PSR size ≈ 5 % under IID and GARCH returns; under AR(1) ρ = 0.2, ≈ 8–10 % with the IID standard error and ≈ 5–6 % with `method="hac"`; DSR conservative |
 | [Sharpe interval coverage](experiments/results/sharpe_interval_coverage.md) | Do 95 % Sharpe ratio intervals cover the true value? | Yes under IID returns; under AR(1) ρ = 0.5 the IID interval covers 74 %, the bootstrap 87–92 %, HAC 93–95 % |
 | [Data-snooping power](experiments/results/snooping_power.md) | Which multiple-testing procedure to use among correlated strategies? | Bonferroni-type size falls from 5.8 % to 0.8 % at correlation 0.9, Reality Check stays ≈ 5 %; StepM finds the most true edges; DSR rarely wrong but low power |
 | [Effective number of trials](experiments/results/effective_trials.md) | Should the DSR count correlated trials as fewer? | Not when V is measured across the same trials: N = M matches the expected best Sharpe ratio of equicorrelated trials; for clustered trials Galwey is closest; ONC finds clusters in pure noise |
