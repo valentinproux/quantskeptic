@@ -29,6 +29,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   correlation 0.9) while the Reality Check stays near 5 %; StepM finds the most true edges;
   the DSR rarely makes a false claim but finds one true edge (t ≈ 2.7) in only 8–40 % of
   the samples.
+- Experiment `experiments/effective_trials.py` (results in
+  `experiments/results/effective_trials.md`): the DSR of the best of M correlated no-skill
+  trials with N = M or each `effective_number_of_trials` rule. With the variance of the Sharpe
+  ratios taken across the same trials, N = M already gives the right benchmark for
+  equicorrelated trials and the eigenvalue rules make the DSR less conservative; with
+  clustered trials Galwey is the closest rule. ONC finds clusters in independent trials.
 - `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).

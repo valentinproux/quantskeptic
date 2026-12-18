@@ -41,7 +41,7 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 | Overfitting | **Probability of Backtest Overfitting** (CSCV), performance degradation | ✅ |
 | Backtesting | Minimal vectorized backtester (one-period lag, turnover, proportional costs) | ✅ |
 | Synthetic data | IID Gaussian, Student-t, skewed, AR(1) and GARCH(1,1) returns; independent, equicorrelated or moving-average-rule no-skill strategies | ✅ |
-| Experiments | "Mining noise", DSR calibration, Sharpe interval coverage, data-snooping power, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
+| Experiments | "Mining noise", DSR calibration, Sharpe interval coverage, data-snooping power, effective number of trials, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
 
 See [`docs/METHODS.md`](docs/METHODS.md) for the mathematical specification of every method.
 
@@ -185,6 +185,7 @@ Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
 | [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew and autocorrelation? | PSR size ≈ 5 % under IID returns, ≈ 8–10 % under AR(1) ρ = 0.2; DSR conservative |
 | [Sharpe interval coverage](experiments/results/sharpe_interval_coverage.md) | Do 95 % Sharpe ratio intervals cover the true value? | Yes under IID returns; under AR(1) ρ = 0.5 the IID interval covers 74 %, the bootstrap 87–92 %, HAC 93–95 % |
 | [Data-snooping power](experiments/results/snooping_power.md) | Which multiple-testing procedure to use among correlated strategies? | Bonferroni-type size falls from 5.8 % to 0.8 % at correlation 0.9, Reality Check stays ≈ 5 %; StepM finds the most true edges; DSR rarely wrong but low power |
+| [Effective number of trials](experiments/results/effective_trials.md) | Should the DSR count correlated trials as fewer? | Not when V is measured across the same trials: N = M matches the expected best Sharpe ratio of equicorrelated trials; for clustered trials Galwey is closest; ONC finds clusters in pure noise |
 | [CV leakage](experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
 
 Short runnable walkthroughs of each module are in [`examples/`](examples/)

@@ -516,6 +516,17 @@ Asset Managers*, snippets 4.1–4.2): `M_eff` = number of clusters of the trials
 Checks: recovers `b` on `b` blocks (equal and unequal sizes, within-block `ρ` down to 0.5);
 identical trials → 1; silhouette equals scikit-learn's.
 
+Study (`experiments/effective_trials.py`): `M ∈ {10, 30}` zero-mean Gaussian trials,
+`T = 500`, equicorrelated (§19, `c ∈ {0, 0.5, 0.9}`) or 5 independent clusters with
+within-cluster correlation 0.8. The best trial is deflated (§7) with `V` = variance of the
+`M` Sharpe ratios and `N = M` or `N = ⌈M_eff⌉` for each rule; reported: mean `N`, mean
+`SR₀`, Monte Carlo mean of the best `SR̂` (what `SR₀` should match), median DSR and
+`P(DSR > 0.95)`. Why `N = M` fits equicorrelated trials: `SR̂_j ≈ f + e_j` with a common
+`f` and independent `e_j`; `V` estimates `Var(e_j)` only, and
+`E[max_j SR̂_j] = E[f] + E[max_j e_j] ≈ SR₀(M, V)`. Observed: ONC returns about 3 and 8
+clusters for 10 and 30 independent trials (k-means always splits, and the silhouette
+criterion does not reject spurious clusters on noise).
+
 ## 18. Data-snooping tests: White's Reality Check, Hansen's SPA, Romano–Wolf StepM
 
 White, H. (2000). *A Reality Check for Data Snooping.* Econometrica 68(5). Hansen, P. R.
