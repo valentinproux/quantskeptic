@@ -22,6 +22,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 - Synthetic data: `garch_returns`, Gaussian GARCH(1,1) returns with a target mean and
   unconditional volatility (Bollerslev 1986; documented burn-in, default 1 000 periods), and
   `correlated_strategies`, equicorrelated no-skill strategies with a given `correlation`.
+- Experiment `experiments/snooping_power.py` (results in
+  `experiments/results/snooping_power.md`): size and power of Bonferroni, Holm, Šidák, BHY,
+  Reality Check, SPA, StepM and the DSR among 20 equicorrelated strategies. The corrections
+  of individual p-values become conservative as the correlation grows (size 5.8 % → 0.8 % at
+  correlation 0.9) while the Reality Check stays near 5 %; StepM finds the most true edges;
+  the DSR rarely makes a false claim but finds one true edge (t ≈ 2.7) in only 8–40 % of
+  the samples.
 - `adjust_pvalues` and `haircut_sharpe`: `method="sidak"`, `1 − (1 − p)^m`, the
   independent-tests formula of Harvey & Liu (2015); reproduces their worked example
   (Sharpe ratio 0.75 over 20 years and 200 tests → 0.32).

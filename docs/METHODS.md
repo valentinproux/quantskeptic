@@ -565,6 +565,16 @@ least favourable null; power; poor strategies inflate the RC p-value but not `p_
   `m/B`); `rejected == p ≤ α` over 7 levels × 20 markets; exact bootstrap tie; ties;
   units invariance.
 
+Power study (`experiments/snooping_power.py`): `N = 20` equicorrelated Gaussian strategies
+(§19, `c ∈ {0, 0.5, 0.9}`), `T = 500`, `k ∈ {0, 1, 5}` of them with per-period Sharpe ratio
+0.12, `α = 0.05`. Individual p-values `1 − Φ(√T SR̂_k)` adjusted by §9 (Bonferroni, Holm,
+Šidák, BHY); Reality Check and SPA (`p_c`) claim the best strategy when `p ≤ α`; StepM
+(studentized) claims its rejections; the DSR (§7, `N` raw trials) claims the best strategy
+when `DSR > 1 − α`. The three bootstrap tests share one seed per sample (`B = 500`, default
+block length). Reported per cell: FWER (≥ 1 false claim), mean false discovery proportion
+(0 without claims), share of samples with ≥ 1 true edge claimed, mean share of true edges
+claimed; 95 % Wilson intervals for the rates.
+
 ## 19. Synthetic nulls: GARCH(1,1) returns and equicorrelated strategies
 
 Two generators of no-skill data closer to real returns than IID noise, for Monte Carlo
