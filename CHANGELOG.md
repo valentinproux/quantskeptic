@@ -26,7 +26,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `experiments/results/snooping_power.md`): size and power of Bonferroni, Holm, Šidák, BHY,
   Reality Check, SPA, StepM and the DSR among 20 equicorrelated strategies. The corrections
   of individual p-values become conservative as the correlation grows (size 5.8 % → 0.8 % at
-  correlation 0.9) while the Reality Check stays near 5 %; StepM finds the most true edges;
+  correlation 0.9) while the Reality Check stays near 5 %; the studentized SPA and StepM are
+  slightly liberal at low correlation (7–9 %); StepM finds the most true edges;
   the DSR rarely makes a false claim but finds one true edge (t ≈ 2.7) in only 8–40 % of
   the samples.
 - Experiment `experiments/effective_trials.py` (results in
