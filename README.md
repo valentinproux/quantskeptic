@@ -3,7 +3,7 @@
 [![CI](https://github.com/valentinproux/quantskeptic/actions/workflows/ci.yml/badge.svg)](https://github.com/valentinproux/quantskeptic/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%E2%80%933.13-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-pre--alpha-orange)
+![Status](https://img.shields.io/badge/status-alpha-orange)
 
 **Is your backtest real, or did you just find the luckiest of a thousand noise strategies?**
 
@@ -16,14 +16,14 @@ validated against closed forms, published values or Monte Carlo experiments.
 ## Why quantskeptic
 
 Search long enough and noise will hand you a great backtest. In the
-[mining-noise experiment](experiments/results/mining_noise.md), every market is pure noise
+[mining-noise experiment](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/mining_noise.md), every market is pure noise
 and every moving-average rule has a true Sharpe ratio of 0. Yet the best of 1 000 rules
 shows an annualized in-sample Sharpe ratio of about 1.0, and a naive significance test
 (PSR against 0) calls it real in 66 % of the markets. Out of sample, the same rule earns
 nothing. The Deflated Sharpe Ratio, which accounts for the 1 000 trials, flags none of
 them:
 
-![Best in-sample vs out-of-sample Sharpe ratio of the best of N noise rules](experiments/results/mining_noise_sharpe.png)
+![Best in-sample vs out-of-sample Sharpe ratio of the best of N noise rules](https://raw.githubusercontent.com/valentinproux/quantskeptic/main/experiments/results/mining_noise_sharpe.png)
 
 quantskeptic gives you the tools to tell the two apart before capital is at risk.
 
@@ -41,9 +41,15 @@ quantskeptic gives you the tools to tell the two apart before capital is at risk
 | Overfitting | **Probability of Backtest Overfitting** (CSCV), performance degradation | ✅ |
 | Backtesting | Minimal vectorized backtester (one-period lag, turnover, proportional costs) | ✅ |
 | Synthetic data | IID Gaussian, Student-t, skewed, AR(1) and GARCH(1,1) returns; independent, equicorrelated or moving-average-rule no-skill strategies | ✅ |
-| Experiments | "Mining noise", DSR calibration, Sharpe interval coverage, data-snooping power, effective number of trials, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
+| Experiments | Audit of trend rules on real US market data; "Mining noise", DSR calibration, Sharpe interval coverage, data-snooping power, effective number of trials, CV leakage Monte Carlo studies (`experiments/`) | ✅ |
 
-See [`docs/METHODS.md`](docs/METHODS.md) for the mathematical specification of every method.
+See [`docs/METHODS.md`](https://github.com/valentinproux/quantskeptic/blob/main/docs/METHODS.md) for the mathematical specification of every method.
+
+## Documentation
+
+The methods, the studies and the report are readable on GitHub (links below). The
+documentation site adds a searchable API reference: `pip install -e ".[docs]"`, then
+`mkdocs serve`.
 
 ## Installation
 
@@ -99,7 +105,7 @@ DSR of the best: 0.301
 ```
 
 A PSR of 0.98 for the best noise strategy is pure selection bias; the DSR (0.30) is not
-fooled. See [`docs/METHODS.md`](docs/METHODS.md) §4–7 for the formulas.
+fooled. See [`docs/METHODS.md`](https://github.com/valentinproux/quantskeptic/blob/main/docs/METHODS.md) §4–7 for the formulas.
 
 ### Leakage-free cross-validation
 
@@ -176,27 +182,29 @@ of one sample are mechanically anti-correlated), so read it as a diagnostic, not
 
 ## Experiments
 
-Reproducible Monte Carlo studies in [`experiments/`](experiments/) (run with
-`python experiments/<name>.py`; each takes a few minutes at most):
+Reproducible studies, one on real data and six by Monte Carlo, in [`experiments/`](https://github.com/valentinproux/quantskeptic/blob/main/experiments/) (run with
+`python experiments/<name>.py`; a few minutes each, about 15 for the data-snooping study; the study on
+real data needs a data file, see its docstring):
 
 | Study | Question | Headline |
 |-------|----------|----------|
-| [Mining noise](experiments/results/mining_noise.md) | What does searching over N strategies do to the best backtest? | Best IS Sharpe ≈ 1.0 for N = 1 000, OOS ≈ 0; naive PSR fooled in 66 % of markets, DSR in 0 % |
-| [DSR calibration](experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew, autocorrelation and GARCH volatility? | PSR size ≈ 5 % under IID and GARCH returns; under AR(1) ρ = 0.2, ≈ 8–10 % with the IID standard error and ≈ 5–6 % with `method="hac"`; DSR conservative |
-| [Sharpe interval coverage](experiments/results/sharpe_interval_coverage.md) | Do 95 % Sharpe ratio intervals cover the true value? | Yes under IID returns; under AR(1) ρ = 0.5 the IID interval covers 74 %, the bootstrap 87–92 %, HAC 93–95 % |
-| [Data-snooping power](experiments/results/snooping_power.md) | Which multiple-testing procedure to use among correlated strategies? | Bonferroni-type size falls from 5.8 % to 0.8 % at correlation 0.9, Reality Check stays ≈ 5 %; SPA and StepM slightly liberal at low correlation (7–9 %); StepM finds the most true edges; DSR rarely wrong but low power |
-| [Effective number of trials](experiments/results/effective_trials.md) | Should the DSR count correlated trials as fewer? | Not when V is measured across the same trials: N = M matches the expected best Sharpe ratio of equicorrelated trials; for clustered trials Galwey is closest; ONC finds clusters in pure noise |
-| [CV leakage](experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
+| [Market timing on real data](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/market_timing.md) | Did trend rules time the US market, 1928–2018? | The best of 48 rules in sample has a higher Sharpe ratio than the market in and out of sample (0.51 vs 0.38, 0.73 vs 0.53), but neither difference is significant and no rule had a higher mean return in sample |
+| [Mining noise](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/mining_noise.md) | What does searching over N strategies do to the best backtest? | Best IS Sharpe ≈ 1.0 for N = 1 000, OOS ≈ 0; naive PSR fooled in 66 % of markets, DSR in 0 % |
+| [DSR calibration](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/dsr_calibration.md) | Are PSR and DSR false positive rates right under fat tails, skew, autocorrelation and GARCH volatility? | PSR size ≈ 5 % under IID and GARCH returns; under AR(1) ρ = 0.2, ≈ 8–10 % with the IID standard error and ≈ 5–6 % with `method="hac"`; DSR conservative |
+| [Sharpe interval coverage](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/sharpe_interval_coverage.md) | Do 95 % Sharpe ratio intervals cover the true value? | Yes under IID returns; under AR(1) ρ = 0.5 the IID interval covers 74 %, the bootstrap 87–92 %, HAC 93–95 % |
+| [Data-snooping power](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/snooping_power.md) | Which multiple-testing procedure to use among correlated strategies? | Bonferroni-type size falls from 5.8 % to 0.8 % at correlation 0.9, Reality Check, SPA and StepM stay ≈ 4–7 %; StepM finds the most true edges; DSR rarely wrong but low power |
+| [Effective number of trials](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/effective_trials.md) | Should the DSR count correlated trials as fewer? | Not when V is measured across the same trials: N = M matches the expected best Sharpe ratio of equicorrelated trials; for clustered trials Galwey is closest; ONC finds clusters in pure noise |
+| [CV leakage](https://github.com/valentinproux/quantskeptic/blob/main/experiments/results/cv_leakage.md) | How biased is cross-validated accuracy with overlapping labels? | Shuffled K-fold +0.13 to +0.23; purged K-fold, CPCV and walk-forward ≈ 0 |
 
-Short runnable walkthroughs of each module are in [`examples/`](examples/)
+Short runnable walkthroughs of each module are in [`examples/`](https://github.com/valentinproux/quantskeptic/blob/main/examples/)
 (`python examples/deflated_sharpe.py`, `purged_cv_sklearn.py`, `pbo.py`,
-[`data_snooping.py`](examples/data_snooping.py),
-[`label_uniqueness.py`](examples/label_uniqueness.py)), and
-[`strategy_audit.py`](examples/strategy_audit.py) runs every check of the library on one
+[`data_snooping.py`](https://github.com/valentinproux/quantskeptic/blob/main/examples/data_snooping.py),
+[`label_uniqueness.py`](https://github.com/valentinproux/quantskeptic/blob/main/examples/label_uniqueness.py)), and
+[`strategy_audit.py`](https://github.com/valentinproux/quantskeptic/blob/main/examples/strategy_audit.py) runs every check of the library on one
 selected strategy (PSR and DSR with HAC errors, effective trials, PBO, StepM, haircut,
 bootstrap interval) and ends with a pass/fail summary. The methods and
-all six studies (mining noise, calibration, leakage, interval coverage, data-snooping power,
-effective trials) are written up in the [technical report](docs/report/report.md).
+all the studies (market timing, mining noise, calibration, leakage, interval coverage, data-snooping power,
+effective trials) are written up in the [technical report](https://github.com/valentinproux/quantskeptic/blob/main/docs/report/report.md).
 
 ## Design principles
 
@@ -207,8 +215,8 @@ effective trials) are written up in the [technical report](docs/report/report.md
 
 ## Development
 
-The scope is set in [`docs/VISION.md`](docs/VISION.md) and the layout and conventions in
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Every change passes `bash scripts/check.sh`
+The scope is set in [`docs/VISION.md`](https://github.com/valentinproux/quantskeptic/blob/main/docs/VISION.md) and the layout and conventions in
+[`docs/ARCHITECTURE.md`](https://github.com/valentinproux/quantskeptic/blob/main/docs/ARCHITECTURE.md). Every change passes `bash scripts/check.sh`
 (ruff, strict mypy, ≥ 90 % test coverage, statistical calibration tests), which CI runs on
 Python 3.11, 3.12 and 3.13.
 

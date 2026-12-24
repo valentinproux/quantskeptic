@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 ## [Unreleased]
 
 ### Added
+- Documentation site (MkDocs) with an API reference, built in CI; `docs` extra. The README
+  uses absolute links, so that it also works on PyPI.
+- Manual `Publish` workflow: builds a tagged version and uploads it to PyPI with trusted
+  publishing.
+- Case study on real data, `experiments/market_timing.py` (results in
+  `experiments/results/market_timing.md`): audit of 48 trend rules on the US stock market,
+  1928–2018. The selected rule has a higher Sharpe ratio than the market in and out of
+  sample, but neither difference is significant and no rule had a higher mean return in
+  sample. The data file is not included; the script documents where to find it.
 - `probabilistic_sharpe_ratio`, `deflated_sharpe_ratio` and
   `deflated_sharpe_ratio_from_trials`: `method="hac"` uses the autocorrelation-robust standard
   error of the Sharpe ratio (Lo 2002). On AR(1) returns with ρ = 0.2 and no skill, the false

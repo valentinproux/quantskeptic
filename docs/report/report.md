@@ -18,7 +18,7 @@ they behave as claimed.
 
 1. [The problem](#1-the-problem)
 2. [Methods](#2-methods)
-3. [Monte Carlo validation](#3-monte-carlo-validation)
+3. [Validation studies](#3-validation-studies)
 4. [Limitations and discussion](#4-limitations-and-discussion)
 5. [Conclusion](#5-conclusion) and [references](#references)
 
@@ -277,7 +277,7 @@ returns are serially uncorrelated but their squares are not, and their kurtosis 
 $3(1-s^2)/(1-s^2-2\alpha^2)$ with $s = \alpha + \beta$. `correlated_strategies` draws $N$
 Gaussian strategies with a common pairwise correlation $c$ and no edge.
 
-## 3. Monte Carlo validation
+## 3. Validation studies
 
 Every function has unit tests against closed forms or published values (for example the
 DSR example of Bailey & López de Prado 2014, $DSR \approx 0.9004$). This section reports
@@ -518,6 +518,27 @@ ONC finds clusters in pure noise (3.0 and 8.0 on average for 10 and 30 independe
 and with independent or equicorrelated trials its false positive rate is 7–23 %. López de Prado & Lewis (2019) pair the ONC count
 with a variance measured across cluster-level strategies, a pairing not studied here.
 
+### 3.7 Real data: trend rules on the US market
+
+**Setup** (`experiments/market_timing.py`). Monthly excess returns of the US stock market
+(Kenneth French's data library). 48 rules go long after a positive cumulative return over 1
+to 24 months and otherwise stay out or go short, with 10 basis points of cost. The
+rule with the best Sharpe ratio before 1990 is audited in sample (738 months), then observed
+from 1990 to November 2018 (347 months). The protocol was fixed before any rule was evaluated.
+
+| | Selected rule | Market | p-value, equal Sharpe ratios |
+|---|---:|---:|---:|
+| Sharpe ratio before 1990 | 0.51 | 0.38 | 0.23 |
+| Sharpe ratio from 1990 | 0.73 | 0.53 | 0.32 |
+
+**Findings.** The conclusion depends on the question. Against 0, the selected rule (10
+months, long or out) looks excellent: PSR 1.000, StepM adjusted p-value 0.010. But holding
+the market also beats 0. Against the market, StepM rejects nothing: no rule had a higher
+mean return. The rule's higher Sharpe ratio comes from a lower volatility and the
+difference is not significant, in or out of sample. The DSR (0.898) stays below 0.95 and the
+PBO is low (0.15). The evidence is compatible with a modest reduction of risk, and with
+none.
+
 ## 4. Limitations and discussion
 
 **Independent trials and the effective N.** The DSR and the multiple-testing corrections
@@ -587,8 +608,10 @@ resample, the size of the SPA stays within 5.5–7.2 % down to $T = 100$ (sectio
 price of one Fourier transform per strategy and resample; the Reality Check, which is not
 studentized, reaches 8.6 % at $T = 100$ under autocorrelation. All three need the full return matrix of the strategies tried, like CSCV.
 
-**Scope of the experiments.** All studies use simulated data, by design: the truth is
-known, and the project does not depend on data vendors or network access. The nulls range
+**Scope of the experiments.** All studies but one use simulated data, by design: the truth is
+known, and the project does not depend on data vendors or network access. The study on real
+data (section 3.7) covers one market and one family of rules, already studied for decades on
+overlapping data; it illustrates the tools and does not validate them. The nulls range
 from IID noise to AR(1), GARCH(1,1) and equicorrelated strategies, but no single model
 reproduces every feature of real returns at once. The backtester
 is deliberately minimal — proportional costs, rebalancing to target every period, no
