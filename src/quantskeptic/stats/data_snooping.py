@@ -98,6 +98,8 @@ class SPAResult:
         Mean block length of the stationary bootstrap.
     n_bootstrap : int
         Number of bootstrap resamples.
+    restudentize : bool
+        Whether the standard deviations were recomputed on each resample.
 
     """
 
@@ -108,6 +110,7 @@ class SPAResult:
     best_index: int
     mean_block_length: float
     n_bootstrap: int
+    restudentize: bool
 
 
 @dataclass(frozen=True)
@@ -125,6 +128,7 @@ class StepMResult:
     critical_values : numpy.ndarray of float, shape (n_steps,)
         Critical value ``c_j`` of each step, in the units of ``statistics``; non-increasing.
         The last step is the one that rejected nothing new (or rejected the last strategy).
+        Infinite if more than ``alpha`` of the resamples are constant (a few observations).
     adjusted_pvalues : numpy.ndarray of float, shape (n_strategies,)
         Romano & Wolf (2016) step-down adjusted p-values: the smallest familywise error rate
         at which StepM, on the same resamples, rejects ``H_k``; ``rejected`` equals
@@ -137,6 +141,8 @@ class StepMResult:
         Mean block length of the stationary bootstrap.
     n_bootstrap : int
         Number of bootstrap resamples.
+    restudentize : bool
+        Whether the standard deviations were recomputed on each resample.
 
     """
 
@@ -148,6 +154,7 @@ class StepMResult:
     studentize: bool
     mean_block_length: float
     n_bootstrap: int
+    restudentize: bool
 
 
 def _differentials(
@@ -215,29 +222,43 @@ def _bootstrap_means(d: FloatArray, p: float, n_boot: int, rng: np.random.Genera
     return means
 
 
-def _stationary_bootstrap_variance(d: FloatArray, p: float) -> FloatArray:
-    """Exact stationary-bootstrap variance ``Var*(sqrt(T) * mean(d*_k))`` of each column.
+def _variance_weights(n_obs: int, p: float) -> FloatArray:
+    """Weights ``w`` with ``Var*(sqrt(T) * mean(x*)) = |rfft(x)[1:]|^2 @ w``.
 
-    ``omega_k^2 = R(0) + 2 sum_{i=1}^{T-1} (1 - i/T) (1 - p)^i R(i)`` with ``R(i)`` the
-    circular autocovariance of column ``k`` (Politis & Romano 1994, written with circular
-    autocovariances as in METHODS §15; equal to Hansen's (2005) ``omega_hat^2`` with weights
-    ``kappa(T, i) = (1 - i/T)(1 - p)^i + (i/T)(1 - p)^(T - i)`` on the ordinary ones).
-    Circular autocovariances for all lags come from one FFT per column.
+    The stationary-bootstrap variance of a series ``x`` is
+    ``R(0) + 2 sum_{i=1}^{T-1} (1 - i/T) (1 - p)^i R(i)`` with ``R(i)`` its circular
+    autocovariances (Politis & Romano 1994, written with circular autocovariances as in
+    METHODS §15). As ``R(i) = R(T - i)``, this is ``sum_i kappa(i) R(i)`` with the symmetric
+    weights ``kappa(0) = 1``, ``kappa(i) = (1 - i/T)(1 - p)^i + (i/T)(1 - p)^(T - i)`` of
+    Hansen (2005). By Parseval's theorem it equals ``sum_f K(f) |X(f)|^2 / T^2``, where ``K``
+    and ``X`` are the discrete Fourier transforms of ``kappa`` and ``x``; the frequency 0
+    is left out because ``R`` is centered.
     """
-    n_obs = d.shape[0]
-    centered = d - d.mean(axis=0)
-    spectrum = np.fft.rfft(centered, axis=0)
+    lags = np.arange(n_obs)
     with np.errstate(under="ignore"):
-        autocov = np.fft.irfft(np.abs(spectrum) ** 2, n=n_obs, axis=0) / n_obs
-        lags = np.arange(1, n_obs)
-        weights = (1.0 - lags / n_obs) * (1.0 - p) ** lags
-    variance: FloatArray = autocov[0] + 2.0 * (weights @ autocov[1:])
+        decay = (1.0 - lags / n_obs) * (1.0 - p) ** lags
+    kappa = decay.copy()
+    kappa[1:] += decay[:0:-1]
+    weights: FloatArray = np.fft.rfft(kappa).real / n_obs**2
+    # rfft keeps the frequencies 0..T/2; the others are mirror images of 1..(T-1)/2.
+    weights[1 : (n_obs + 1) // 2] *= 2.0
+    return weights[1:]
+
+
+def _stationary_bootstrap_variance(x: FloatArray, weights: FloatArray) -> FloatArray:
+    """Bootstrap variance ``omega^2`` of each row of ``x`` (:func:`_variance_weights`).
+
+    ``x`` has shape ``(..., T)`` and should be roughly centered, for precision only.
+    """
+    spectrum = np.fft.rfft(x, axis=-1)[..., 1:]
+    variance: FloatArray = (spectrum.real**2 + spectrum.imag**2) @ weights
     return variance
 
 
 def _bootstrap_std(d: FloatArray, length: float) -> FloatArray:
     """``omega_k``: square root of :func:`_stationary_bootstrap_variance`, checked positive."""
-    variance = _stationary_bootstrap_variance(d, 1.0 / length)
+    weights = _variance_weights(d.shape[0], 1.0 / length)
+    variance = _stationary_bootstrap_variance((d - d.mean(axis=0)).T, weights)
     # omega^2 is a variance of a non-constant resampled mean, positive in exact arithmetic;
     # it only vanishes when p is so small that every resample is a rotation of the sample.
     if not np.all(variance > _ZERO_VOLATILITY_RTOL * np.mean(d * d, axis=0)):
@@ -247,6 +268,40 @@ def _bootstrap_std(d: FloatArray, length: float) -> FloatArray:
         )
     omega: FloatArray = np.sqrt(variance)
     return omega
+
+
+def _bootstrap_tstats(
+    d: FloatArray, p: float, n_boot: int, rng: np.random.Generator, mu: FloatArray
+) -> FloatArray:
+    """Re-studentized bootstrap statistics on the same resamples as :func:`_bootstrap_means`.
+
+    Returns ``sqrt(T) (mean(d*_b,k) - mean(d_k) + mu_j,k) / omega*_b,k``, of shape
+    ``(J, n_boot, N)`` for recentering terms ``mu`` of shape ``(J, N)``, where
+    ``omega*_b,k`` is the estimator ``omega_k`` recomputed on resample ``b``. In very short
+    samples a resample can be constant (``omega* = 0``): its statistic is then infinite, with
+    the sign of the numerator, which counts it against a rejection.
+    """
+    n_obs, n_cols = d.shape
+    # One contiguous row per strategy; deviations from the sample mean, so that the mean of
+    # a resample is directly mean(d*) - mean(d).
+    deviations = (d - d.mean(axis=0)).T.copy()
+    floor = _ZERO_VOLATILITY_RTOL * np.mean(d * d, axis=0)
+    weights = _variance_weights(n_obs, p)
+    out = np.empty((mu.shape[0], n_boot, n_cols))
+    # Same chunks of indices as _bootstrap_means: same resamples for the same seed.
+    chunk = max(1, _CHUNK_ENTRIES // n_obs)
+    for first in range(0, n_boot, chunk):
+        rows = slice(first, min(first + chunk, n_boot))
+        idx = _stationary_indices(n_obs, rows.stop - rows.start, p, rng)
+        for k in range(n_cols):
+            sample = deviations[k][idx]
+            variance = _stationary_bootstrap_variance(sample, weights)
+            omega = np.sqrt(np.where(variance > floor[k], variance, 0.0))
+            numerator = math.sqrt(n_obs) * (sample.mean(axis=1) + mu[:, k, None])
+            with np.errstate(divide="ignore", invalid="ignore"):
+                stat = numerator / omega
+            out[:, rows, k] = np.where(np.isnan(stat), 0.0, stat)
+    return out
 
 
 def reality_check(
@@ -345,6 +400,7 @@ def superior_predictive_ability(
     mean_block_length: float | None = None,
     n_bootstrap: int = 1000,
     seed: SeedLike = None,
+    restudentize: bool = True,
 ) -> SPAResult:
     """Hansen's (2005) test for Superior Predictive Ability of the best of N strategies.
 
@@ -362,6 +418,14 @@ def superior_predictive_ability(
          ``sqrt(T) d̄_k / omega_k < -sqrt(2 log log T)``, else ``0``;
        - lower bound (``pvalue_lower``): ``mu_k = min(d̄_k, 0)``;
        - upper bound (``pvalue_upper``): ``mu_k = 0`` (least favourable configuration).
+
+    By default the bootstrap statistics are divided by ``omega*_b,k``, the same estimator
+    recomputed on each resample, instead of ``omega_k``. Hansen's fixed ``omega_k`` (use
+    ``restudentize=False``) ignores the sampling error of the variance estimate and rejects
+    too often in short samples: with 20 independent strategies without edge and a nominal
+    5 %, 13.0 % at ``T = 100`` and 7.3 % at ``T = 500``, against 5.8 % and 5.5 %
+    re-studentized (``experiments/results/snooping_power.md``). Romano & Wolf
+    (2005, section 4) recommend the recomputation.
 
     Each p-value is the share of ``T*_b > T_SPA``, and 1 when ``T_SPA = 0`` (no strategy
     beats the benchmark in the sample, so the null cannot be rejected). Clearly poor
@@ -384,6 +448,11 @@ def superior_predictive_ability(
         Number of bootstrap resamples (``>= 1``).
     seed : int, numpy.random.Generator or None
         Source of randomness (same resamples as :func:`reality_check` for the same seed).
+    restudentize : bool, default True
+        Studentize each resample by its own ``omega*`` (recommended) instead of the
+        ``omega`` of the original sample. ``False`` is the
+        original test of Hansen (2005); it is faster (no ``(T, N)`` transform per resample)
+        and close to the default when ``T`` is large compared with the block length.
 
     Returns
     -------
@@ -404,6 +473,8 @@ def superior_predictive_ability(
     Hansen, P. R. (2005). A Test for Superior Predictive Ability. Journal of Business &
     Economic Statistics 23(4), 365-380 (studentized statistic, recentering ``mu^l``,
     ``mu^c``, ``mu^u`` and stationary-bootstrap implementation).
+    Romano, J. P. & Wolf, M. (2005). Stepwise Multiple Testing as Formalized Data
+    Snooping. Econometrica 73(4), 1237-1282 (standard errors recomputed on each resample).
     White, H. (2000). A Reality Check for Data Snooping. Econometrica 68(5), 1097-1126.
     Politis, D. N. & Romano, J. P. (1994). The Stationary Bootstrap. Journal of the
     American Statistical Association 89(428), 1303-1313 (bootstrap variance of the mean).
@@ -426,6 +497,7 @@ def superior_predictive_ability(
     length = _block_length(mean_block_length, n_obs)
     n_boot = check_int(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
+    recompute = check_bool(restudentize, "restudentize")
     p = 1.0 / length
 
     mean = d.mean(axis=0)
@@ -436,28 +508,36 @@ def superior_predictive_ability(
     statistic = max(float(tstats[best]), 0.0)
 
     threshold = -math.sqrt(2.0 * math.log(math.log(n_obs)))
-    recentering = {
-        "lower": np.minimum(mean, 0.0),
-        "consistent": np.where(tstats < threshold, mean, 0.0),
-        "upper": np.zeros_like(mean),
-    }
-    boot = _bootstrap_means(d, p, n_boot, rng) - mean
-    pvalues = {}
-    for name, mu in recentering.items():
-        boot_stat = np.maximum(np.max(root_t * (boot + mu) / omega, axis=1), 0.0)
-        # Both T_SPA and T* have a point mass at 0. With no strategy above the benchmark in
-        # the sample (T_SPA = 0) the null cannot be rejected: P*(T* >= 0) = 1. The strict
-        # share of T* > 0 would reject whenever the recentering pushes every bootstrap
-        # maximum below 0, i.e. precisely when all strategies are clearly worse.
-        pvalues[name] = 1.0 if statistic == 0.0 else float(np.mean(boot_stat > statistic))
+    recentering = np.array(
+        [
+            np.minimum(mean, 0.0),  # lower
+            np.where(tstats < threshold, mean, 0.0),  # consistent
+            np.zeros_like(mean),  # upper
+        ]
+    )
+    if recompute:
+        boot = _bootstrap_tstats(d, p, n_boot, rng, recentering)
+    else:
+        boot = (
+            root_t * (_bootstrap_means(d, p, n_boot, rng) - mean + recentering[:, None, :]) / omega
+        )
+    boot_stat = np.maximum(np.max(boot, axis=2), 0.0)
+    # Both T_SPA and T* have a point mass at 0. With no strategy above the benchmark in
+    # the sample (T_SPA = 0) the null cannot be rejected: P*(T* >= 0) = 1. The strict
+    # share of T* > 0 would reject whenever the recentering pushes every bootstrap
+    # maximum below 0, i.e. precisely when all strategies are clearly worse.
+    lower, consistent, upper = (
+        1.0 if statistic == 0.0 else float(np.mean(row > statistic)) for row in boot_stat
+    )
     return SPAResult(
         statistic=statistic,
-        pvalue=pvalues["consistent"],
-        pvalue_lower=pvalues["lower"],
-        pvalue_upper=pvalues["upper"],
+        pvalue=consistent,
+        pvalue_lower=lower,
+        pvalue_upper=upper,
         best_index=best,
         mean_block_length=length,
         n_bootstrap=n_boot,
+        restudentize=recompute,
     )
 
 
@@ -510,6 +590,7 @@ def stepm(
     mean_block_length: float | None = None,
     n_bootstrap: int = 1000,
     seed: SeedLike = None,
+    restudentize: bool = True,
 ) -> StepMResult:
     """Romano & Wolf (2005) StepM: identify which of N strategies beat the benchmark.
 
@@ -521,7 +602,8 @@ def stepm(
 
     1. Statistics ``s_k = sqrt(T) d̄_k / omega_k`` (``omega_k`` the stationary-bootstrap
        standard deviation of :func:`superior_predictive_ability`), or ``sqrt(T) d̄_k``
-       without studentization; bootstrap ``s*_b,k = sqrt(T) (d̄*_b,k - d̄_k) / omega_k``.
+       without studentization; bootstrap ``s*_b,k = sqrt(T) (d̄*_b,k - d̄_k) / omega*_b,k``,
+       with ``omega*_b,k`` recomputed on resample ``b`` (see ``restudentize``).
     2. Step ``j``: with ``A_j`` the strategies not yet rejected (all at step 1), the critical
        value ``c_j`` is the ``1 - alpha`` quantile of ``max_{k in A_j} s*_b,k`` over the
        resamples; reject every ``k in A_j`` with ``s_k >= c_j`` and ``s_k > 0``.
@@ -535,8 +617,8 @@ def stepm(
     strategies a single-step test rejects. Step 1 is the single-step test: it rejects the
     best strategy exactly when the :func:`reality_check` p-value (``studentize=False``) or
     the ``pvalue_upper`` of :func:`superior_predictive_ability` (``studentize=True``, the
-    default) is at most ``alpha``, with the same
-    seed. Only strategies with a positive sample mean differential can be rejected.
+    default) is at most ``alpha``, with the same seed and the same ``restudentize``. Only
+    strategies with a positive sample mean differential can be rejected.
 
     Parameters
     ----------
@@ -557,6 +639,12 @@ def stepm(
         Number of bootstrap resamples (``>= 1``).
     seed : int, numpy.random.Generator or None
         Source of randomness (same resamples as :func:`reality_check` for the same seed).
+    restudentize : bool, default True
+        Studentize each resample by its own ``omega*`` (recommended) instead of the
+        ``omega`` of the original sample. ``True`` is
+        the studentized StepM of Romano & Wolf (2005); ``False`` is faster but exceeds the
+        level ``alpha`` in short samples (see :func:`superior_predictive_ability`).
+        Ignored if ``studentize`` is ``False``.
 
     Returns
     -------
@@ -581,7 +669,7 @@ def stepm(
     (adjusted p-values).
     White, H. (2000). A Reality Check for Data Snooping. Econometrica 68(5), 1097-1126.
     Hansen, P. R. (2005). A Test for Superior Predictive Ability. Journal of Business &
-    Economic Statistics 23(4), 365-380 (studentization by ``omega_k``).
+    Economic Statistics 23(4), 365-380 (the variance estimator ``omega_k^2``).
 
     Examples
     --------
@@ -606,12 +694,17 @@ def stepm(
     length = _block_length(mean_block_length, n_obs)
     n_boot = check_int(n_bootstrap, "n_bootstrap", 1)
     rng = check_seed(seed)
+    recompute = check_bool(restudentize, "restudentize") and studentized
 
     mean = d.mean(axis=0)
     scale = _bootstrap_std(d, length) if studentized else np.ones(n_cols)
     root_t = math.sqrt(n_obs)
     statistics = root_t * mean / scale
-    boot = root_t * (_bootstrap_means(d, 1.0 / length, n_boot, rng) - mean) / scale
+    p = 1.0 / length
+    if recompute:
+        boot = _bootstrap_tstats(d, p, n_boot, rng, np.zeros((1, n_cols)))[0]
+    else:
+        boot = root_t * (_bootstrap_means(d, p, n_boot, rng) - mean) / scale
 
     rejected = np.zeros(n_cols, dtype=bool)
     critical_values = []
@@ -641,4 +734,5 @@ def stepm(
         studentize=studentized,
         mean_block_length=length,
         n_bootstrap=n_boot,
+        restudentize=recompute,
     )

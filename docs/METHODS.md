@@ -548,25 +548,35 @@ whole rows of `d` (§15, mean block length `L`, `p = 1/L`, default `L = T^{1/3}`
   autocovariances, §15), the exact bootstrap variance of `√T d̄*_k`; equal to Hansen's
   `γ̂(0) + 2 Σ κ(T, i) γ̂(i)`, `κ(T, i) = (1 − i/T)(1 − p)^i + (i/T)(1 − p)^{T−i}`, on
   ordinary autocovariances. `t_k = √T d̄_k / ω̂_k`, `T_SPA = max(0, max_k t_k)`.
-  `T*_b = max(0, max_k √T (d̄*_{b,k} − d̄_k + μ̂_k) / ω̂_k)` with
+  `T*_b = max(0, max_k √T (d̄*_{b,k} − d̄_k + μ̂_k) / ω̂*_{b,k})` with
   `μ̂^l_k = min(d̄_k, 0)`, `μ̂^c_k = d̄_k · 1{t_k < −√(2 log log T)}`, `μ̂^u_k = 0`
   (Hansen's `Z* = d* − g(d̄)`, `g_l(x) = max(x, 0)`, `g_c(x) = x · 1{x ≥ −ω̂ √(2 log log T / T)}`,
   `g_u(x) = x`). `p_i = #{T*_b > T_SPA} / B`, `p_l ≤ p_c ≤ p_u`; reported `pvalue = p_c`.
   `T_SPA = 0` → all p-values 1. `T ≥ 3` (`log log T > 0`).
+- **Re-studentization** (`restudentize=True`, default): `ω̂*_{b,k}` is the estimator `ω̂_k`
+  recomputed on resample `b`, as Romano & Wolf (2005, §4.1, eq. 11 of the working paper)
+  prescribe for the studentized StepM: the bootstrap then reproduces the sampling error of
+  the variance estimate, and its downward bias under autocorrelation. Hansen (2005) keeps
+  `ω̂*_{b,k} = ω̂_k` (`restudentize=False`): first-order valid, but too many rejections in short
+  samples (13.0 % instead of 5 % at `T = 100`, `N = 20`, against 5.8 % re-studentized; table in
+  `experiments/results/snooping_power.md`). `ω̂*_{b,k} = 0` (constant resample, a few
+  observations) ⇒ statistic `±∞` with the sign of the numerator, 0 for `0/0`.
 - Same seed ⇒ same resamples for both tests. A constant differential (a strategy equal to
   the benchmark) raises `ValueError`; so does a vanishing `ω̂²` (`L` so long that every
   resample is a rotation of the sample).
-Checks: direct-loop reference from Hansen's `g` form (exact p-values); `ω̂²` vs Monte Carlo
+Checks: direct-loop reference from Hansen's `g` form, with and without re-studentization
+(exact p-values); size at `T = 100` with both; `ω̂²` vs Monte Carlo
 bootstrap variance and vs the `κ` form; `N = 1` IID bootstrap vs `1 − Φ(t)`; size at the
 least favourable null; power; poor strategies inflate the RC p-value but not `p_c`.
 - **StepM (Romano & Wolf 2005, Econometrica 73(4)):** which `H_k: E[d_k] ≤ 0` to reject,
   familywise error rate `α`. `s_k = √T d̄_k / σ_k` with `σ_k = ω̂_k` (studentized, default)
-  or `σ_k = 1` (basic); `s*_{b,k} = √T (d̄*_{b,k} − d̄_k) / σ_k`. Step `j`, active set `A_j`
+  or `σ_k = 1` (basic); `s*_{b,k} = √T (d̄*_{b,k} − d̄_k) / σ*_{b,k}`, `σ*_{b,k} = ω̂*_{b,k}`
+  (re-studentized, default), `ω̂_k` (`restudentize=False`) or 1 (basic). Step `j`, active set `A_j`
   (not yet rejected, `A_1` = all): `c_j` = the (1 − α) quantile ("inverted cdf": smallest
   bootstrap value `c` with `#{M*_b > c} ≤ αB`) of `M*_b = max_{k∈A_j} s*_{b,k}`; reject
   `k ∈ A_j` with `s_k ≥ c_j` and `s_k > 0`; stop when a step rejects nothing new (or all are
   rejected). `s ≥ c_j` ⇔ `#{M* > s}/B ≤ α`, so step 1 rejects iff the RC p-value (basic) or
-  `p_u` (studentized) is `≤ α` with the same seed. `c_j` non-increasing. `T ≥ 2`.
+  `p_u` (studentized, same `restudentize`) is `≤ α` with the same seed. `c_j` non-increasing. `T ≥ 2`.
   Checks: direct-loop reference with numpy's `inverted_cdf` quantile; step-1 equivalence
   with RC / SPA_u; FWER under a partial null; exact tie case; large-`α` case.
   The level is applied to the share `#{M* > c}/B ≤ α`, not to the count against `αB`
@@ -588,7 +598,9 @@ Power study (`experiments/snooping_power.py`): `N = 20` equicorrelated Gaussian 
 when `DSR > 1 − α`. The three bootstrap tests share one seed per sample (`B = 500`, default
 block length). Reported per cell: FWER (≥ 1 false claim), mean false discovery proportion
 (0 without claims), share of samples with ≥ 1 true edge claimed, mean share of true edges
-claimed; 95 % Wilson intervals for the rates.
+claimed; 95 % Wilson intervals for the rates. Second table: size of the RC and of the SPA with
+and without re-studentization, independent AR(1) strategies, `T ∈ {100, 250, 500}`,
+`ρ ∈ {0, 0.2}`.
 
 ## 19. Synthetic nulls: GARCH(1,1) returns and equicorrelated strategies
 

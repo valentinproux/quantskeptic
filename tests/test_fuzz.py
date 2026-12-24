@@ -249,7 +249,14 @@ def test_stepm(
         assert res.rejected.shape == res.statistics.shape == (n_cols,)
         assert res.rejected.dtype == bool
         _finite_array(res.statistics)
-        _finite_array(res.critical_values)
+        # Constant resamples (very short samples) make the first critical value infinite;
+        # nothing is then rejected and there is no second step.
+        if np.isposinf(res.critical_values[0]):
+            assert res.restudentize
+            assert res.critical_values.shape == (1,)
+            assert not res.rejected.any()
+        else:
+            _finite_array(res.critical_values)
         assert 1 <= res.critical_values.shape[0] <= n_cols + 1
         assert np.all(np.diff(res.critical_values) <= 0)
         assert np.all(res.statistics[res.rejected] > 0)

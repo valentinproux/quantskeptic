@@ -26,8 +26,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   `experiments/results/snooping_power.md`): size and power of Bonferroni, Holm, Šidák, BHY,
   Reality Check, SPA, StepM and the DSR among 20 equicorrelated strategies. The corrections
   of individual p-values become conservative as the correlation grows (size 5.8 % → 0.8 % at
-  correlation 0.9) while the Reality Check stays near 5 %; the studentized SPA and StepM are
-  slightly liberal at low correlation (7–9 %); StepM finds the most true edges;
+  correlation 0.9) while the Reality Check, the SPA and StepM stay at 4–7 %; StepM finds the
+  most true edges;
   the DSR rarely makes a false claim but finds one true edge (t ≈ 2.7) in only 8–40 % of
   the samples.
 - Experiment `experiments/effective_trials.py` (results in
@@ -49,6 +49,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
   against the standard bootstrap.
 
 ### Changed
+- **`stepm` and `superior_predictive_ability` give different (larger) p-values.** The
+  bootstrap statistics are now divided by standard deviations recomputed on each resample, as
+  Romano & Wolf (2005) prescribe for the studentized StepM, instead of those of the original
+  sample. The old version rejected too often on short samples: for 20 strategies without edge
+  and a nominal 5 %, 13.0 % at T = 100 and 7.3 % at T = 500, now 5.8 % and 5.5 %.
+  `restudentize=False` restores it (for the SPA it is Hansen's original test); the results
+  have a new `restudentize` field. The new default is about five times slower.
 - Technical report (`docs/report/report.md`): covers the HAC standard error, the HAC MinTRL,
   stationary-bootstrap intervals and the automatic block length, the effective number of
   trials, Šidák, the data-snooping tests and the synthetic GARCH and equicorrelated nulls,

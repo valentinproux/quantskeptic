@@ -134,12 +134,28 @@ def test_bonferroni_size_is_nominal_on_independent_strategies(sp: ModuleType) ->
 
 def test_summarize_table(sp: ModuleType) -> None:
     config = _config(sp, correlations=(0.5,))
-    text = sp.summarize(sp.run(config), config, elapsed=3.0)
+    size_rows = [sp.SizeRow(100, 0.2, 200, 0.05, 0.06, 0.17)]
+    text = sp.summarize(sp.run(config), size_rows, config, elapsed=3.0)
     table = [line.split("|") for line in text.splitlines() if line.startswith("| 0.5 |")]
     assert [row[3].strip() for row in table] == list(sp.METHODS) * 2
     assert [row[6].strip() for row in table[: len(sp.METHODS)]] == ["—"] * len(sp.METHODS)
     assert "Runtime: 3 s." in text
-    assert "Reading the table:" in text
+    assert "## Reading the tables" in text
+    size_line = next(line for line in text.splitlines() if line.startswith("| 100 | 0.2 |"))
+    assert [cell.split()[0] for cell in size_line.split("|")[3:6]] == ["5.0%", "6.0%", "17.0%"]
+
+
+def test_run_size_structure_and_reproducibility(sp: ModuleType) -> None:
+    # Restudentizing lowers the size on short samples; 60 samples only bound it loosely, but
+    # both tests see the same resamples, so the ordering is stable (0.07 against 0.23 here).
+    config = _config(
+        sp, n_strategies=10, n_reps=60, n_bootstrap=99, size_n_obs=(60,), size_rhos=(0.0, 0.2)
+    )
+    rows = sp.run_size(config)
+    assert [(r.n_obs, r.rho, r.n_reps) for r in rows] == [(60, 0.0, 60), (60, 0.2, 60)]
+    assert all(0.0 <= r.reality_check <= 1.0 for r in rows)
+    assert sum(r.spa for r in rows) < sum(r.spa_fixed for r in rows)
+    assert sp.run_size(config) == rows
 
 
 def test_wilson_interval_published_value(sp: ModuleType) -> None:
@@ -153,7 +169,13 @@ def test_main_output_directories(
 ) -> None:
     # --quick writes to --out-dir, or to a new temporary directory, never to RESULTS_DIR.
     tiny = functools.partial(
-        sp.SnoopingConfig, n_obs=60, n_strategies=4, correlations=(0.0,), n_edges_values=(1,)
+        sp.SnoopingConfig,
+        n_obs=60,
+        n_strategies=4,
+        correlations=(0.0,),
+        n_edges_values=(1,),
+        size_n_obs=(60,),
+        size_rhos=(0.0,),
     )
     monkeypatch.setattr(sp, "SnoopingConfig", tiny)
     sp.main(["--quick", "--out-dir", str(tmp_path / "out")])

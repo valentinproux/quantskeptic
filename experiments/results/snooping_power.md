@@ -11,81 +11,95 @@ N = 20 equicorrelated Gaussian strategies, T = 500 periods, per-period vol 1%. T
 | 0 | 0 | Sidak | 5.8% [4.5%, 7.4%] | 5.8% | — | — |
 | 0 | 0 | BHY | 1.9% [1.2%, 2.9%] | 1.9% | — | — |
 | 0 | 0 | Reality Check | 6.2% [4.9%, 7.9%] | 6.2% | — | — |
-| 0 | 0 | SPA | 8.8% [7.2%, 10.7%] | 8.8% | — | — |
-| 0 | 0 | StepM | 8.7% [7.1%, 10.6%] | 8.7% | — | — |
+| 0 | 0 | SPA | 6.6% [5.2%, 8.3%] | 6.6% | — | — |
+| 0 | 0 | StepM | 6.6% [5.2%, 8.3%] | 6.6% | — | — |
 | 0 | 0 | DSR | 0.0% [0.0%, 0.4%] | 0.0% | — | — |
 | 0 | 1 | Bonferroni | 5.5% [4.2%, 7.1%] | 4.3% | 46.2% [43.1%, 49.3%] | 46.2% |
 | 0 | 1 | Holm | 5.5% [4.2%, 7.1%] | 4.3% | 46.2% [43.1%, 49.3%] | 46.2% |
 | 0 | 1 | Sidak | 5.5% [4.2%, 7.1%] | 4.3% | 46.4% [43.3%, 49.5%] | 46.4% |
 | 0 | 1 | BHY | 2.2% [1.5%, 3.3%] | 1.7% | 31.4% [28.6%, 34.3%] | 31.4% |
 | 0 | 1 | Reality Check | 4.2% [3.1%, 5.6%] | 4.2% | 46.4% [43.3%, 49.5%] | 46.4% |
-| 0 | 1 | SPA | 5.4% [4.2%, 7.0%] | 5.4% | 49.8% [46.7%, 52.9%] | 49.8% |
-| 0 | 1 | StepM | 8.5% [6.9%, 10.4%] | 6.5% | 50.4% [47.3%, 53.5%] | 50.4% |
+| 0 | 1 | SPA | 4.3% [3.2%, 5.7%] | 4.3% | 45.1% [42.0%, 48.2%] | 45.1% |
+| 0 | 1 | StepM | 6.5% [5.1%, 8.2%] | 5.0% | 45.4% [42.3%, 48.5%] | 45.4% |
 | 0 | 1 | DSR | 0.0% [0.0%, 0.4%] | 0.0% | 8.3% [6.7%, 10.2%] | 8.3% |
 | 0 | 5 | Bonferroni | 3.0% [2.1%, 4.3%] | 1.1% | 95.9% [94.5%, 97.0%] | 45.1% |
 | 0 | 5 | Holm | 3.7% [2.7%, 5.1%] | 1.2% | 95.9% [94.5%, 97.0%] | 46.5% |
 | 0 | 5 | Sidak | 3.1% [2.2%, 4.4%] | 1.1% | 96.0% [94.6%, 97.0%] | 45.6% |
 | 0 | 5 | BHY | 3.2% [2.3%, 4.5%] | 1.0% | 86.5% [84.2%, 88.5%] | 40.4% |
 | 0 | 5 | Reality Check | 0.4% [0.2%, 1.0%] | 0.4% | 95.5% [94.0%, 96.6%] | 19.1% |
-| 0 | 5 | SPA | 0.5% [0.2%, 1.2%] | 0.5% | 96.2% [94.8%, 97.2%] | 19.2% |
-| 0 | 5 | StepM | 5.1% [3.9%, 6.6%] | 1.6% | 96.5% [95.2%, 97.5%] | 48.8% |
+| 0 | 5 | SPA | 0.3% [0.1%, 0.9%] | 0.3% | 93.4% [91.7%, 94.8%] | 18.7% |
+| 0 | 5 | StepM | 3.8% [2.8%, 5.2%] | 1.1% | 93.7% [92.0%, 95.0%] | 44.3% |
 | 0 | 5 | DSR | 0.0% [0.0%, 0.4%] | 0.0% | 8.4% [6.8%, 10.3%] | 1.7% |
 | 0.5 | 0 | Bonferroni | 3.4% [2.4%, 4.7%] | 3.4% | — | — |
 | 0.5 | 0 | Holm | 3.4% [2.4%, 4.7%] | 3.4% | — | — |
 | 0.5 | 0 | Sidak | 3.4% [2.4%, 4.7%] | 3.4% | — | — |
 | 0.5 | 0 | BHY | 1.5% [0.9%, 2.5%] | 1.5% | — | — |
 | 0.5 | 0 | Reality Check | 6.6% [5.2%, 8.3%] | 6.6% | — | — |
-| 0.5 | 0 | SPA | 7.2% [5.8%, 9.0%] | 7.2% | — | — |
-| 0.5 | 0 | StepM | 7.2% [5.8%, 9.0%] | 7.2% | — | — |
+| 0.5 | 0 | SPA | 5.5% [4.2%, 7.1%] | 5.5% | — | — |
+| 0.5 | 0 | StepM | 5.5% [4.2%, 7.1%] | 5.5% | — | — |
 | 0.5 | 0 | DSR | 2.1% [1.4%, 3.2%] | 2.1% | — | — |
 | 0.5 | 1 | Bonferroni | 3.8% [2.8%, 5.2%] | 2.1% | 46.5% [43.4%, 49.6%] | 46.5% |
 | 0.5 | 1 | Holm | 3.8% [2.8%, 5.2%] | 2.2% | 46.5% [43.4%, 49.6%] | 46.5% |
 | 0.5 | 1 | Sidak | 3.8% [2.8%, 5.2%] | 2.1% | 46.5% [43.4%, 49.6%] | 46.5% |
 | 0.5 | 1 | BHY | 1.9% [1.2%, 2.9%] | 1.1% | 31.7% [28.9%, 34.6%] | 31.7% |
 | 0.5 | 1 | Reality Check | 0.6% [0.3%, 1.3%] | 0.6% | 53.7% [50.6%, 56.8%] | 53.7% |
-| 0.5 | 1 | SPA | 0.8% [0.4%, 1.6%] | 0.8% | 55.4% [52.3%, 58.5%] | 55.4% |
-| 0.5 | 1 | StepM | 7.8% [6.3%, 9.6%] | 4.8% | 55.6% [52.5%, 58.7%] | 55.6% |
+| 0.5 | 1 | SPA | 0.7% [0.3%, 1.4%] | 0.7% | 52.1% [49.0%, 55.2%] | 52.1% |
+| 0.5 | 1 | StepM | 6.2% [4.9%, 7.9%] | 3.7% | 52.3% [49.2%, 55.4%] | 52.3% |
 | 0.5 | 1 | DSR | 0.0% [0.0%, 0.4%] | 0.0% | 21.4% [19.0%, 24.0%] | 21.4% |
 | 0.5 | 5 | Bonferroni | 2.8% [1.9%, 4.0%] | 0.6% | 79.6% [77.0%, 82.0%] | 44.3% |
 | 0.5 | 5 | Holm | 4.0% [3.0%, 5.4%] | 1.0% | 79.6% [77.0%, 82.0%] | 45.4% |
 | 0.5 | 5 | Sidak | 3.1% [2.2%, 4.4%] | 0.7% | 79.9% [77.3%, 82.3%] | 44.5% |
 | 0.5 | 5 | BHY | 4.3% [3.2%, 5.7%] | 1.2% | 65.1% [62.1%, 68.0%] | 39.9% |
 | 0.5 | 5 | Reality Check | 0.0% [0.0%, 0.4%] | 0.0% | 85.0% [82.7%, 87.1%] | 17.0% |
-| 0.5 | 5 | SPA | 0.0% [0.0%, 0.4%] | 0.0% | 86.4% [84.1%, 88.4%] | 17.3% |
-| 0.5 | 5 | StepM | 7.4% [5.9%, 9.2%] | 1.9% | 86.0% [83.7%, 88.0%] | 53.5% |
+| 0.5 | 5 | SPA | 0.0% [0.0%, 0.4%] | 0.0% | 83.2% [80.8%, 85.4%] | 16.6% |
+| 0.5 | 5 | StepM | 5.7% [4.4%, 7.3%] | 1.5% | 82.7% [80.2%, 84.9%] | 49.2% |
 | 0.5 | 5 | DSR | 0.0% [0.0%, 0.4%] | 0.0% | 16.6% [14.4%, 19.0%] | 3.3% |
 | 0.9 | 0 | Bonferroni | 0.8% [0.4%, 1.6%] | 0.8% | — | — |
 | 0.9 | 0 | Holm | 0.8% [0.4%, 1.6%] | 0.8% | — | — |
 | 0.9 | 0 | Sidak | 0.8% [0.4%, 1.6%] | 0.8% | — | — |
 | 0.9 | 0 | BHY | 0.6% [0.3%, 1.3%] | 0.6% | — | — |
 | 0.9 | 0 | Reality Check | 4.7% [3.6%, 6.2%] | 4.7% | — | — |
-| 0.9 | 0 | SPA | 4.8% [3.6%, 6.3%] | 4.8% | — | — |
-| 0.9 | 0 | StepM | 4.8% [3.6%, 6.3%] | 4.8% | — | — |
+| 0.9 | 0 | SPA | 4.2% [3.1%, 5.6%] | 4.2% | — | — |
+| 0.9 | 0 | StepM | 4.2% [3.1%, 5.6%] | 4.2% | — | — |
 | 0.9 | 0 | DSR | 3.4% [2.4%, 4.7%] | 3.4% | — | — |
 | 0.9 | 1 | Bonferroni | 1.3% [0.8%, 2.2%] | 0.7% | 45.8% [42.7%, 48.9%] | 45.8% |
 | 0.9 | 1 | Holm | 1.3% [0.8%, 2.2%] | 0.8% | 45.8% [42.7%, 48.9%] | 45.8% |
 | 0.9 | 1 | Sidak | 1.3% [0.8%, 2.2%] | 0.7% | 46.1% [43.0%, 49.2%] | 46.1% |
 | 0.9 | 1 | BHY | 0.8% [0.4%, 1.6%] | 0.6% | 31.9% [29.1%, 34.9%] | 31.9% |
 | 0.9 | 1 | Reality Check | 0.0% [0.0%, 0.4%] | 0.0% | 70.1% [67.2%, 72.9%] | 70.1% |
-| 0.9 | 1 | SPA | 0.0% [0.0%, 0.4%] | 0.0% | 69.8% [66.9%, 72.6%] | 69.8% |
-| 0.9 | 1 | StepM | 8.4% [6.8%, 10.3%] | 6.3% | 69.8% [66.9%, 72.6%] | 69.8% |
+| 0.9 | 1 | SPA | 0.0% [0.0%, 0.4%] | 0.0% | 66.9% [63.9%, 69.7%] | 66.9% |
+| 0.9 | 1 | StepM | 7.9% [6.4%, 9.7%] | 5.9% | 66.8% [63.8%, 69.6%] | 66.8% |
 | 0.9 | 1 | DSR | 0.0% [0.0%, 0.4%] | 0.0% | 40.1% [37.1%, 43.2%] | 40.1% |
 | 0.9 | 5 | Bonferroni | 1.3% [0.8%, 2.2%] | 0.5% | 60.8% [57.7%, 63.8%] | 45.9% |
 | 0.9 | 5 | Holm | 1.5% [0.9%, 2.5%] | 0.7% | 60.8% [57.7%, 63.8%] | 47.4% |
 | 0.9 | 5 | Sidak | 1.3% [0.8%, 2.2%] | 0.5% | 61.2% [58.1%, 64.2%] | 46.3% |
 | 0.9 | 5 | BHY | 1.7% [1.1%, 2.7%] | 0.9% | 48.2% [45.1%, 51.3%] | 43.2% |
 | 0.9 | 5 | Reality Check | 0.0% [0.0%, 0.4%] | 0.0% | 82.0% [79.5%, 84.3%] | 16.4% |
-| 0.9 | 5 | SPA | 0.0% [0.0%, 0.4%] | 0.0% | 83.3% [80.9%, 85.5%] | 16.7% |
-| 0.9 | 5 | StepM | 7.5% [6.0%, 9.3%] | 3.5% | 83.3% [80.9%, 85.5%] | 71.5% |
+| 0.9 | 5 | SPA | 0.0% [0.0%, 0.4%] | 0.0% | 81.7% [79.2%, 84.0%] | 16.3% |
+| 0.9 | 5 | StepM | 7.5% [6.0%, 9.3%] | 3.3% | 81.7% [79.2%, 84.0%] | 69.6% |
 | 0.9 | 5 | DSR | 0.0% [0.0%, 0.4%] | 0.0% | 17.9% [15.6%, 20.4%] | 3.6% |
 
-Reading the table:
+## Size on short and autocorrelated samples
+
+N = 20 independent AR(1) Gaussian strategies without edge, nominal size 5%, 1000 replications per cell; the tests see the same samples and resamples. SPA: standard deviations recomputed on each resample (default). SPA, fixed: `restudentize=False`, the standard deviations of the original sample (Hansen 2005).
+
+| T | AR(1) rho | Reality Check | SPA | SPA, fixed |
+|---:|---:|---:|---:|---:|
+| 100 | 0 | 6.1% [4.8%, 7.8%] | 5.8% [4.5%, 7.4%] | 13.0% [11.1%, 15.2%] |
+| 250 | 0 | 5.0% [3.8%, 6.5%] | 6.0% [4.7%, 7.6%] | 9.6% [7.9%, 11.6%] |
+| 500 | 0 | 5.0% [3.8%, 6.5%] | 5.5% [4.2%, 7.1%] | 7.3% [5.8%, 9.1%] |
+| 100 | 0.2 | 8.6% [7.0%, 10.5%] | 7.2% [5.8%, 9.0%] | 18.3% [16.0%, 20.8%] |
+| 250 | 0.2 | 7.2% [5.8%, 9.0%] | 6.1% [4.8%, 7.8%] | 11.4% [9.6%, 13.5%] |
+| 500 | 0.2 | 6.1% [4.8%, 7.8%] | 5.8% [4.5%, 7.4%] | 8.6% [7.0%, 10.5%] |
+
+## Reading the tables
 
 - With no true edge (the size), Bonferroni, Holm and Sidak are at their nominal level for independent strategies (5.8 %) and become conservative as the correlation grows (3.4 % at 0.5, 0.8 % at 0.9): they ignore the dependence, so correlated strategies count as many independent chances. BHY controls the false discovery rate and is conservative here (2 % or less).
-- The Reality Check keeps a size close to 5 % at every correlation: its bootstrap reproduces the joint distribution of the strategies. The studentized tests (SPA, StepM) are slightly liberal at low correlation in this run (7-9 %), a finite-sample effect of dividing by an estimated long-run variance with T = 500 and the default block length; they are at 5 % when the strategies are strongly correlated.
-- With true edges, the Reality Check and the SPA almost never claim a strategy without edge, because they only claim the best one, which is then usually a true edge. They answer "does anything beat the benchmark?", not "which strategies do?": with 5 true edges they find at most one (share 16-19 %). StepM finds about half of them or more (49-72 %) at a FWER of 5-8 %, like Holm in the independent case.
-- The advantage of the bootstrap tests grows with the correlation: with one true edge the chance of finding it stays at 46 % for Bonferroni, Holm and Sidak, and rises from 46-50 % to 70 % for the bootstrap tests at correlation 0.9. With 5 correlated true edges the correction methods find at least one in 96 %, 80 % and 61 % of the samples at correlation 0, 0.5 and 0.9: the edges succeed or fail together.
+- The Reality Check keeps a size close to 5 % at every correlation: its bootstrap reproduces the joint distribution of the strategies. So do the studentized tests (SPA, StepM: 4.2-6.6 %).
+- Second table: this requires recomputing the standard deviations on each resample. With those of the original sample the SPA test rejects 13 % of the time at T = 100 and still 7.3 % at T = 500, because the bootstrap then ignores that the standard deviations are estimated; autocorrelation makes it worse (18 % at T = 100). Recomputed, the size is 5.5-7.2 % in every cell.
+- With true edges, the Reality Check and the SPA almost never claim a strategy without edge, because they only claim the best one, which is then usually a true edge. They answer "does anything beat the benchmark?", not "which strategies do?": with 5 true edges they find at most one (share 16-19 %). StepM finds about half of them or more (44-70 %) at a FWER of 4-8 %; Holm finds 45-47 % at every correlation.
+- The advantage of the bootstrap tests grows with the correlation: with one true edge the chance of finding it stays at 46 % for Bonferroni, Holm and Sidak, and rises from 45-46 % to 67-70 % for the bootstrap tests at correlation 0.9. With 5 correlated true edges the correction methods find at least one in 96 %, 80 % and 61 % of the samples at correlation 0, 0.5 and 0.9: the edges succeed or fail together.
 - The DSR almost never claims a strategy without edge (3.4 % at most), but it has little power here: 8 % for one independent true edge with a t-statistic of 2.7. It is a test of the selected strategy against the expected maximum of N no-skill trials, and true edges widen the spread of the Sharpe ratios across trials, which raises that benchmark: with 5 edges its power is no higher than with one. Correlation lowers the benchmark (the spread of the Sharpe ratios shrinks), so its power rises with it (8 %, 21 %, 40 % with one edge).
 - Brackets are 95 % intervals for each row separately; the methods share the samples, so their differences within a cell are more precise than the brackets suggest.
 
-Runtime: 229 s.
+Runtime: 852 s.

@@ -200,7 +200,10 @@ bootstrap distribution of $\max_k \sqrt T(\bar d^*_k - \bar d_k)$.
 differentials $t_k = \sqrt T \bar d_k/\hat\omega_k$, where $\hat\omega_k^2$ is the exact
 bootstrap variance of $\sqrt T \bar d^*_k$, and with clearly poor strategies recentred so
 that they do not inflate the p-value; the consistent p-value $p_c$ is reported, with the
-lower and upper bounds $p_l \le p_c \le p_u$.
+lower and upper bounds $p_l \le p_c \le p_u$. Hansen divides the bootstrap statistics by
+the same $\hat\omega_k$; by default we recompute it on each resample, as Romano & Wolf
+(2005) do for StepM, because the original version rejects too often on short samples
+(section 3.5).
 
 **StepM** (Romano & Wolf 2005). Which strategies beat the benchmark, at a familywise error
 rate $\alpha$: the $(1-\alpha)$ bootstrap quantile of the maximum statistic over the
@@ -440,18 +443,18 @@ samples in which a strategy without edge is claimed.
 
 | correlation | Bonferroni | Holm | Šidák | BHY | Reality Check | SPA | StepM | DSR |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 5.8 % | 5.8 % | 5.8 % | 1.9 % | 6.2 % | 8.8 % | 8.7 % | 0.0 % |
-| 0.5 | 3.4 % | 3.4 % | 3.4 % | 1.5 % | 6.6 % | 7.2 % | 7.2 % | 2.1 % |
-| 0.9 | 0.8 % | 0.8 % | 0.8 % | 0.6 % | 4.7 % | 4.8 % | 4.8 % | 3.4 % |
+| 0 | 5.8 % | 5.8 % | 5.8 % | 1.9 % | 6.2 % | 6.6 % | 6.6 % | 0.0 % |
+| 0.5 | 3.4 % | 3.4 % | 3.4 % | 1.5 % | 6.6 % | 5.5 % | 5.5 % | 2.1 % |
+| 0.9 | 0.8 % | 0.8 % | 0.8 % | 0.6 % | 4.7 % | 4.2 % | 4.2 % | 3.4 % |
 
 Size (FWER with no true edge); Wilson half-widths 0.4–1.8 points.
 
 | correlation, true edges | Bonferroni | Holm | BHY | Reality Check | SPA | StepM | DSR |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 0, one | 46.2 % | 46.2 % | 31.4 % | 46.4 % | 49.8 % | 50.4 % | 8.3 % |
-| 0.9, one | 45.8 % | 45.8 % | 31.9 % | 70.1 % | 69.8 % | 69.8 % | 40.1 % |
-| 0, five (share found) | 45.1 % | 46.5 % | 40.4 % | 19.1 % | 19.2 % | 48.8 % | 1.7 % |
-| 0.9, five (share found) | 45.9 % | 47.4 % | 43.2 % | 16.4 % | 16.7 % | 71.5 % | 3.6 % |
+| 0, one | 46.2 % | 46.2 % | 31.4 % | 46.4 % | 45.1 % | 45.4 % | 8.3 % |
+| 0.9, one | 45.8 % | 45.8 % | 31.9 % | 70.1 % | 66.9 % | 66.8 % | 40.1 % |
+| 0, five (share found) | 45.1 % | 46.5 % | 40.4 % | 19.1 % | 18.7 % | 44.3 % | 1.7 % |
+| 0.9, five (share found) | 45.9 % | 47.4 % | 43.2 % | 16.4 % | 16.3 % | 69.6 % | 3.6 % |
 
 Power: share of samples in which the true edge is claimed (one edge), or mean share of the
 five true edges claimed (five edges).
@@ -461,13 +464,30 @@ strategies and become conservative as the correlation grows (FWER 5.8 % → 0.8 
 correlated strategies are not independent chances; their power to find one true edge
 stays at 46 %. The bootstrap tests use the joint distribution: the Reality Check keeps a
 size of 4.7–6.6 % at every correlation and its power to find one edge rises to 70 % at
-$c = 0.9$. The studentized tests (SPA, StepM) are slightly liberal at low correlation in
-this design (7–9 %). The Reality Check and the SPA only tell whether *something* beats the
-benchmark: with five edges they claim one (16–19 % of the edges), while StepM finds 49–72 %
-of them at a FWER of 5–8 %. The DSR rarely claims a strategy without edge (3.4 % at most)
+$c = 0.9$. The studentized tests (SPA, StepM) have the same size (4.2–6.6 %) and nearly the
+same power. The Reality Check and the SPA only tell whether *something* beats the
+benchmark: with five edges they claim one (16–19 % of the edges), while StepM finds 44–70 %
+of them at a FWER of 4–8 %. The DSR rarely claims a strategy without edge (3.4 % at most)
 but has little power here: it claims a true edge in 8 % of the samples with one
 independent edge of $t \approx 2.7$, and in no more (8.4 %) with five, because true edges widen the spread of the Sharpe ratios across trials
 and so raise its benchmark $SR_0$.
+
+**Short and autocorrelated samples.** Size of the tests of the best strategy for $N = 20$
+independent AR(1) strategies without edge, with $\hat\omega_k$ recomputed on each resample
+(SPA) or fixed at its value in the original sample (Hansen's version):
+
+| $T$ | $\rho$ | Reality Check | SPA | SPA, fixed $\hat\omega_k$ |
+|---:|---:|---:|---:|---:|
+| 100 | 0 | 6.1 % | 5.8 % | 13.0 % |
+| 250 | 0 | 5.0 % | 6.0 % | 9.6 % |
+| 500 | 0 | 5.0 % | 5.5 % | 7.3 % |
+| 100 | 0.2 | 8.6 % | 7.2 % | 18.3 % |
+| 250 | 0.2 | 7.2 % | 6.1 % | 11.4 % |
+| 500 | 0.2 | 6.1 % | 5.8 % | 8.6 % |
+
+With fixed standard deviations the bootstrap ignores that they are estimated, and that a
+stationary bootstrap underestimates them under positive autocorrelation. Recomputing them
+reproduces both errors in the bootstrap world and restores the size.
 
 ### 3.6 Effective number of trials
 
@@ -562,9 +582,10 @@ and real features leak by different amounts, but the direction of the bias is th
 
 **Data-snooping tests.** The Reality Check and the SPA answer whether any strategy beats
 the benchmark, not which ones: with five true edges among 20 they claim only the best
-(section 3.5). StepM answers the second question. The studentized tests (SPA, StepM) were
-slightly liberal at low correlation with $T = 500$ and the default block length (7–9 % for
-a nominal 5 %). All three need the full return matrix of the strategies tried, like CSCV.
+(section 3.5). StepM answers the second question. With standard deviations recomputed on each
+resample, the size of the SPA stays within 5.5–7.2 % down to $T = 100$ (section 3.5), at the
+price of one Fourier transform per strategy and resample; the Reality Check, which is not
+studentized, reaches 8.6 % at $T = 100$ under autocorrelation. All three need the full return matrix of the strategies tried, like CSCV.
 
 **Scope of the experiments.** All studies use simulated data, by design: the truth is
 known, and the project does not depend on data vendors or network access. The nulls range

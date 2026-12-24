@@ -20,9 +20,14 @@ The three bootstrap tests use the same resamples in each replication. For each
 edge claimed), the mean false discovery proportion, the probability of claiming at least one
 true edge and the mean share of true edges claimed.
 
+A second table gives the size of the Reality Check and of the SPA test on shorter and
+autocorrelated samples, with the standard deviations recomputed on each bootstrap resample
+(``restudentize=True``, the default) or kept at their value in the original sample
+(``restudentize=False``, Hansen 2005).
+
 Run from the repository root::
 
-    python experiments/snooping_power.py           # full study, a few minutes
+    python experiments/snooping_power.py           # full study, about 15 minutes
     python experiments/snooping_power.py --quick   # smoke run, to a temporary directory
 
 It writes ``experiments/results/snooping_power.md``. Conventions are those of
@@ -45,6 +50,7 @@ import numpy.typing as npt
 
 from quantskeptic import (
     adjust_pvalues,
+    ar1_returns,
     correlated_strategies,
     deflated_sharpe_ratio_from_trials,
     reality_check,
@@ -88,6 +94,8 @@ class SnoopingConfig:
     n_reps: int = 1000
     n_bootstrap: int = 500
     seed: int = 20261218
+    size_n_obs: tuple[int, ...] = (100, 250, 500)
+    size_rhos: tuple[float, ...] = (0.0, 0.2)
 
 
 @dataclass(frozen=True)
@@ -102,6 +110,18 @@ class SnoopingRow:
     mean_fdp: float  # mean of (false claims / max(claims, 1))
     any_true: float | None  # share with at least one true edge claimed; None without edges
     mean_share_true: float | None  # mean share of the true edges claimed
+
+
+@dataclass(frozen=True)
+class SizeRow:
+    """Rejection rates without any true edge, for one (T, rho) cell."""
+
+    n_obs: int
+    rho: float
+    n_reps: int
+    reality_check: float
+    spa: float
+    spa_fixed: float  # restudentize=False
 
 
 def simulate(
@@ -183,6 +203,37 @@ def run(config: SnoopingConfig) -> list[SnoopingRow]:
     return rows
 
 
+def run_size(config: SnoopingConfig) -> list[SizeRow]:
+    """Size of the bootstrap tests for independent AR(1) strategies without edge."""
+    cells = [(n_obs, rho) for rho in config.size_rhos for n_obs in config.size_n_obs]
+    rows: list[SizeRow] = []
+    # Seeds independent of those of run(): another entropy, one child per cell.
+    children = np.random.SeedSequence([config.seed, 1]).spawn(len(cells))
+    for (n_obs, rho), child in zip(cells, children, strict=True):
+        rng = np.random.default_rng(child)
+        rejections = np.zeros(3)
+        for _ in range(config.n_reps):
+            x = np.column_stack(
+                [
+                    ar1_returns(n_obs, rho=rho, vol=config.vol, seed=rng)
+                    for _ in range(config.n_strategies)
+                ]
+            )
+            seed = int(rng.integers(2**63))  # the three tests see the same resamples
+            n_boot = config.n_bootstrap
+            pvalues = [
+                reality_check(x, n_bootstrap=n_boot, seed=seed).pvalue,
+                superior_predictive_ability(x, n_bootstrap=n_boot, seed=seed).pvalue,
+                superior_predictive_ability(
+                    x, n_bootstrap=n_boot, seed=seed, restudentize=False
+                ).pvalue,
+            ]
+            rejections += np.array(pvalues) <= config.alpha
+        rc, spa, fixed = (rejections / config.n_reps).tolist()
+        rows.append(SizeRow(n_obs, rho, config.n_reps, rc, spa, fixed))
+    return rows
+
+
 def wilson_interval(p: float, n: int, z: float = 1.959964) -> tuple[float, float]:
     """95 % Wilson score interval of a binomial proportion ``p`` observed on ``n`` trials."""
     denom = 1.0 + z**2 / n
@@ -198,7 +249,10 @@ def _rate(p: float, n: int) -> str:
 
 
 def summarize(
-    rows: Sequence[SnoopingRow], config: SnoopingConfig, elapsed: float | None = None
+    rows: Sequence[SnoopingRow],
+    size_rows: Sequence[SizeRow],
+    config: SnoopingConfig,
+    elapsed: float | None = None,
 ) -> str:
     """Markdown report of the study."""
     annual = config.edge * math.sqrt(252)
@@ -229,7 +283,25 @@ def summarize(
             f"| {row.correlation:g} | {row.n_edges} | {row.method} "
             f"| {_rate(row.fwer, row.n_reps)} | {row.mean_fdp:.1%} | {any_true} | {share} |"
         )
-    lines += ["", "Reading the table:", "", *READING]
+    lines += [
+        "",
+        "## Size on short and autocorrelated samples",
+        "",
+        f"N = {config.n_strategies} independent AR(1) Gaussian strategies without edge, "
+        f"nominal size {config.alpha:.0%}, {config.n_reps} replications per cell; the tests see "
+        "the same samples and resamples. SPA: standard deviations recomputed on each resample "
+        "(default). SPA, fixed: `restudentize=False`, the standard deviations of the original "
+        "sample (Hansen 2005).",
+        "",
+        "| T | AR(1) rho | Reality Check | SPA | SPA, fixed |",
+        "|---:|---:|---:|---:|---:|",
+    ]
+    lines += [
+        f"| {r.n_obs} | {r.rho:g} | {_rate(r.reality_check, r.n_reps)} "
+        f"| {_rate(r.spa, r.n_reps)} | {_rate(r.spa_fixed, r.n_reps)} |"
+        for r in size_rows
+    ]
+    lines += ["", "## Reading the tables", "", *READING]
     if elapsed is not None:
         lines += ["", f"Runtime: {elapsed:.0f} s."]
     return "\n".join(lines) + "\n"
@@ -243,18 +315,21 @@ READING = (
     "as many independent chances. BHY controls the false discovery rate and is conservative "
     "here (2 % or less).",
     "- The Reality Check keeps a size close to 5 % at every correlation: its bootstrap "
-    "reproduces the joint distribution of the strategies. The studentized tests (SPA, StepM) "
-    "are slightly liberal at low correlation in this run (7-9 %), a finite-sample effect of "
-    "dividing by an estimated long-run variance with T = 500 and the default block length; "
-    "they are at 5 % when the strategies are strongly correlated.",
+    "reproduces the joint distribution of the strategies. So do the studentized tests (SPA, "
+    "StepM: 4.2-6.6 %).",
+    "- Second table: this requires recomputing the standard deviations on each resample. With "
+    "those of the original sample the SPA test rejects 13 % of the time at T = 100 and still "
+    "7.3 % at T = 500, because the bootstrap then ignores that the standard deviations are "
+    "estimated; autocorrelation makes it worse (18 % at T = 100). Recomputed, the size is "
+    "5.5-7.2 % in every cell.",
     "- With true edges, the Reality Check and the SPA almost never claim a strategy without "
     "edge, because they only claim the best one, which is then usually a true edge. They "
     'answer "does anything beat the benchmark?", not "which strategies do?": with 5 '
     "true edges they find at most one (share 16-19 %). StepM finds about half of them or "
-    "more (49-72 %) at a FWER of 5-8 %, like Holm in the independent case.",
+    "more (44-70 %) at a FWER of 4-8 %; Holm finds 45-47 % at every correlation.",
     "- The advantage of the bootstrap tests grows with the correlation: with one true edge "
     "the chance of finding it stays at 46 % for Bonferroni, Holm and Sidak, and rises from "
-    "46-50 % to 70 % for the bootstrap tests at correlation 0.9. With 5 correlated true edges "
+    "45-46 % to 67-70 % for the bootstrap tests at correlation 0.9. With 5 correlated true edges "
     "the correction methods find at least one in 96 %, 80 % and 61 % of the samples at "
     "correlation 0, 0.5 and 0.9: the edges succeed or fail together.",
     "- The DSR almost never claims a strategy without edge (3.4 % at most), but it has little "
@@ -294,9 +369,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     start = time.perf_counter()
     rows = run(config)
+    size_rows = run_size(config)
     elapsed = time.perf_counter() - start
     report = out_dir / "snooping_power.md"
-    report.write_text(summarize(rows, config, elapsed), encoding="utf-8")
+    report.write_text(summarize(rows, size_rows, config, elapsed), encoding="utf-8")
     print(f"wrote {report}")
 
 

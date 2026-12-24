@@ -39,11 +39,14 @@ def _hansen_variance(d: np.ndarray, p: float) -> np.ndarray:
     return out
 
 
-def _reference_tests(d: np.ndarray, idx: np.ndarray, p: float) -> tuple[float, float, list[float]]:
+def _reference_tests(
+    d: np.ndarray, idx: np.ndarray, p: float, restudentize: bool
+) -> tuple[float, float, list[float]]:
     """RC and SPA by a direct loop over the resamples ``d[idx[b]]``.
 
     Written from White (2000) and Hansen (2005) section 2 with Hansen's ``g`` functions
     (``Z*_k = d*_k - g(d̄_k)``), not from the module's recentering terms ``mu``.
+    With ``restudentize`` the bootstrap statistics use Hansen's variance of each resample.
     Returns ``(rc_statistic, rc_pvalue, [spa_l, spa_c, spa_u])``.
     """
     n = d.shape[0]
@@ -58,8 +61,9 @@ def _reference_tests(d: np.ndarray, idx: np.ndarray, p: float) -> tuple[float, f
     for row in idx:
         boot_mean = d[row].mean(axis=0)
         v_star.append(math.sqrt(n) * float((boot_mean - mean).max()))
+        omega_b = np.sqrt(_hansen_variance(d[row], p)) if restudentize else omega
         for k, g in enumerate(g_functions):
-            t_star[k].append(max(0.0, float((math.sqrt(n) * (boot_mean - g) / omega).max())))
+            t_star[k].append(max(0.0, float((math.sqrt(n) * (boot_mean - g) / omega_b).max())))
     rc_p = float(np.mean(np.array(v_star) > v))
     if t_spa == 0.0:
         return v, rc_p, [1.0, 1.0, 1.0]
@@ -76,8 +80,9 @@ def _ar1(rng: np.random.Generator, n: int, k: int, phi: float) -> np.ndarray:
 # ---------------------------------------------------------------- known values
 
 
+@pytest.mark.parametrize("restudentize", [True, False])
 @pytest.mark.parametrize("mean_block_length", [1.0, 3.0, 7.5])
-def test_matches_direct_loop_reference(mean_block_length: float) -> None:
+def test_matches_direct_loop_reference(mean_block_length: float, restudentize: bool) -> None:
     # Same seed, one chunk: the module draws the same indices as stationary_bootstrap.
     rng = np.random.default_rng(5)
     r = _ar1(rng, 80, 6, 0.3) * 0.01
@@ -86,10 +91,11 @@ def test_matches_direct_loop_reference(mean_block_length: float) -> None:
     b = rng.normal(0.0, 0.005, 80)
     d = r - b[:, None]
     idx = stationary_bootstrap(80, mean_block_length, 400, seed=11)
-    v, rc_p, spa = _reference_tests(d, idx, 1.0 / mean_block_length)
+    v, rc_p, spa = _reference_tests(d, idx, 1.0 / mean_block_length, restudentize)
 
     rc = reality_check(r, b, mean_block_length, 400, seed=11)
-    sp = superior_predictive_ability(r, b, mean_block_length, 400, seed=11)
+    sp = superior_predictive_ability(r, b, mean_block_length, 400, 11, restudentize)
+    assert sp.restudentize == restudentize
     assert rc.statistic == pytest.approx(v, rel=1e-12)
     assert rc.pvalue == rc_p
     assert [sp.pvalue_lower, sp.pvalue, sp.pvalue_upper] == spa
@@ -115,7 +121,7 @@ def test_bootstrap_variance_equals_hansen_kappa_form(p: float) -> None:
         [rng.normal(size=50), np.cumsum(rng.normal(size=50)), rng.exponential(size=50)]
     )
     np.testing.assert_allclose(
-        ds_module._stationary_bootstrap_variance(d, p), _hansen_variance(d, p), rtol=1e-11
+        ds_module._bootstrap_std(d, 1.0 / p) ** 2, _hansen_variance(d, p), rtol=1e-11
     )
 
 
@@ -129,7 +135,7 @@ def test_bootstrap_variance_matches_monte_carlo() -> None:
     idx = stationary_bootstrap(60, 4.0, 200_000, seed=1)
     boot = np.stack([d[idx, k].mean(axis=1) for k in range(3)], axis=1)
     np.testing.assert_allclose(
-        60 * boot.var(axis=0), ds_module._stationary_bootstrap_variance(d, 0.25), rtol=0.02
+        60 * boot.var(axis=0), ds_module._bootstrap_std(d, 4.0) ** 2, rtol=0.02
     )
 
 
@@ -157,11 +163,10 @@ def test_single_strategy_iid_bootstrap_matches_normal_tail() -> None:
 def test_size_at_the_least_favourable_null() -> None:
     # 800 markets of 5 IID N(0, 1) strategies with mean 0 (least favourable configuration),
     # T = 500, B = 199, default block length. Binomial SE of a 5 % rate over 800 markets:
-    # 0.0077. Measured over three seeds: RC 0.046-0.061, SPA_c and SPA_u 0.054-0.070 (the
-    # studentized tests are slightly oversized at T = 500 because omega_k is estimated;
-    # 0.054 at T = 1000, 0.042 at T = 2000). Accept [0.03, 0.09]: 2 SE below, 3 SE plus the
-    # measured finite-sample excess above. SPA_l is liberal by construction (it treats the
-    # sample means as if they were the true ones) and rejects at least as often as SPA_c.
+    # 0.0077. Measured over three seeds: RC 0.046-0.061, SPA_c and SPA_u 0.046-0.063.
+    # Accept [0.03, 0.075]: about 3 SE on either side. SPA_l is liberal by construction (it
+    # treats the sample means as if they were the true ones) and rejects at least as often
+    # as SPA_c.
     rng = np.random.default_rng(1)
     rejections = np.zeros(4)
     for _ in range(800):
@@ -171,8 +176,57 @@ def test_size_at_the_least_favourable_null() -> None:
         rejections += np.array([rc.pvalue, sp.pvalue, sp.pvalue_upper, sp.pvalue_lower]) <= 0.05
     rc_rate, c_rate, u_rate, l_rate = rejections / 800
     for rate in (rc_rate, c_rate, u_rate):
-        assert 0.03 <= rate <= 0.09
+        assert 0.03 <= rate <= 0.075
     assert l_rate >= c_rate
+
+
+def test_restudentizing_repairs_the_size_in_short_samples() -> None:
+    # 10 IID N(0, 1) strategies with mean 0, T = 100, B = 199, 600 markets; both versions see
+    # the same resamples. Dividing every resample by the omega of the original sample ignores
+    # the error of that estimate and over-rejects. Measured over three seeds:
+    # 0.058-0.073 recomputed, 0.103-0.118 with the original omega.
+    # Binomial SE at 5 %: 0.009.
+    rng = np.random.default_rng(3)
+    fixed = repaired = 0
+    for seed in range(600):
+        r = rng.normal(size=(100, 10))
+        repaired += superior_predictive_ability(r, n_bootstrap=199, seed=seed).pvalue <= 0.05
+        fixed += (
+            superior_predictive_ability(r, n_bootstrap=199, seed=seed, restudentize=False).pvalue
+            <= 0.05
+        )
+    assert 0.02 <= repaired / 600 <= 0.085
+    assert (fixed - repaired) / 600 >= 0.02
+
+
+def test_constant_resamples_count_against_rejection() -> None:
+    # T = 3 IID resamples are constant with probability 3 / 27: their omega* is 0 and their
+    # statistic infinite with the sign of the numerator, or 0 for a zero numerator. Row 0
+    # and 1 repeated have means below the sample mean, row 2 above it (probability 1 / 27).
+    r = np.array([[0.01], [0.02], [0.06]])
+    idx = stationary_bootstrap(3, 1.0, 2000, seed=0)
+    draws = np.sort(r[idx, 0], axis=1)
+    above = np.all(draws == 0.06, axis=1)
+    assert 0.02 < above.mean() < 0.06
+    # Second recentering: the numerator of the resamples above the mean is exactly 0.
+    mu = np.array([[0.0], [-(r - r.mean(axis=0))[2, 0]]])
+    boot = ds_module._bootstrap_tstats(r, 1.0, 2000, np.random.default_rng(0), mu)
+    np.testing.assert_array_equal(np.isposinf(boot[0, :, 0]), above)
+    below = np.all(draws == 0.01, axis=1) | np.all(draws == 0.02, axis=1)
+    np.testing.assert_array_equal(np.isneginf(boot[0, :, 0]), below)
+    assert np.all(boot[1, above, 0] == 0.0)
+    # Below that probability the critical value is infinite and nothing can be rejected.
+    res = qs.stepm(r, alpha=0.01, mean_block_length=1.0, n_bootstrap=2000, seed=0)
+    assert np.isposinf(res.critical_values).tolist() == [True]
+    assert not res.rejected.any()
+
+
+def test_restudentize_must_be_a_bool() -> None:
+    r = np.random.default_rng(16).normal(size=(50, 3))
+    for flag in ("yes", 1, None):
+        for test in (superior_predictive_ability, qs.stepm):
+            with pytest.raises(ValueError, match="restudentize"):
+                test(r, restudentize=flag)
 
 
 def test_power_when_one_strategy_beats_the_benchmark() -> None:
@@ -362,19 +416,28 @@ def test_minimal_valid_sizes() -> None:
 
 
 def _reference_stepm(
-    d: np.ndarray, idx: np.ndarray, p: float, alpha: float, studentize: bool
+    d: np.ndarray, idx: np.ndarray, p: float, alpha: float, studentize: bool, restud: bool
 ) -> tuple[np.ndarray, list[float]]:
     """Romano & Wolf (2005) StepM by a direct loop over the resamples ``d[idx[b]]``.
 
     Critical values are numpy's ``inverted_cdf`` (1 - alpha) quantile of the bootstrap
     maxima over the hypotheses not yet rejected; reject ``H_k`` if ``s_k >= c_j > ...`` and
-    ``s_k > 0``, until a step rejects nothing new.
+    ``s_k > 0``, until a step rejects nothing new. With ``restud`` each resample is divided
+    by its own standard deviations (Romano & Wolf 2005, section 4).
     """
     n = d.shape[0]
     mean = d.mean(axis=0)
     scale = np.sqrt(_hansen_variance(d, p)) if studentize else np.ones(d.shape[1])
     s = math.sqrt(n) * mean / scale
-    boot = np.array([math.sqrt(n) * (d[row].mean(axis=0) - mean) / scale for row in idx])
+    scales = [
+        np.sqrt(_hansen_variance(d[row], p)) if studentize and restud else scale for row in idx
+    ]
+    boot = np.array(
+        [
+            math.sqrt(n) * (d[row].mean(axis=0) - mean) / sc
+            for row, sc in zip(idx, scales, strict=True)
+        ]
+    )
     rejected = np.zeros(d.shape[1], dtype=bool)
     crit = []
     while not rejected.all():
@@ -396,13 +459,16 @@ def _stepping_market() -> np.ndarray:
     return r
 
 
-@pytest.mark.parametrize("studentize", [True, False])
+@pytest.mark.parametrize(("studentize", "restud"), [(True, True), (True, False), (False, True)])
 @pytest.mark.parametrize("mean_block_length", [1.0, 6.0])
-def test_stepm_matches_direct_loop_reference(studentize: bool, mean_block_length: float) -> None:
+def test_stepm_matches_direct_loop_reference(
+    studentize: bool, restud: bool, mean_block_length: float
+) -> None:
     r = _stepping_market()
     idx = stationary_bootstrap(300, mean_block_length, 400, seed=17)
-    rejected, crit = _reference_stepm(r, idx, 1.0 / mean_block_length, 0.05, studentize)
-    res = qs.stepm(r, None, 0.05, studentize, mean_block_length, 400, seed=17)
+    rejected, crit = _reference_stepm(r, idx, 1.0 / mean_block_length, 0.05, studentize, restud)
+    res = qs.stepm(r, None, 0.05, studentize, mean_block_length, 400, 17, restud)
+    assert res.restudentize == (studentize and restud)
     np.testing.assert_array_equal(res.rejected, rejected)
     np.testing.assert_allclose(res.critical_values, crit, rtol=1e-12)
     assert len(crit) >= 2  # at least one step after the first
@@ -558,7 +624,7 @@ def _reference_adjusted_pvalues(
     n_boot = idx.shape[0]
     adjusted = np.ones(d.shape[1])
     for m in range(n_boot - 1, -1, -1):
-        rejected, _ = _reference_stepm(d, idx, p, (m + 0.5) / n_boot, studentize)
+        rejected, _ = _reference_stepm(d, idx, p, (m + 0.5) / n_boot, studentize, False)
         adjusted[rejected] = m / n_boot
     return adjusted
 
@@ -568,7 +634,16 @@ def test_stepm_adjusted_pvalues_match_the_smallest_rejecting_level(studentize: b
     r = _stepping_market()
     idx = stationary_bootstrap(300, 4.0, 100, seed=21)
     expected = _reference_adjusted_pvalues(r, idx, 0.25, studentize)
-    res = qs.stepm(r, studentize=studentize, mean_block_length=4.0, n_bootstrap=100, seed=21)
+    # The adjusted p-values only see the matrix of bootstrap statistics, checked in
+    # test_stepm_matches_direct_loop_reference; the faster version is enough here.
+    res = qs.stepm(
+        r,
+        studentize=studentize,
+        mean_block_length=4.0,
+        n_bootstrap=100,
+        seed=21,
+        restudentize=False,
+    )
     np.testing.assert_array_equal(res.adjusted_pvalues, expected)
     assert 0 < np.sum(expected < 1) < 6  # some, not all, hypotheses are ever rejected
 
