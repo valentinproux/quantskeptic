@@ -59,7 +59,8 @@ def _stationary_indices(
     positions = np.arange(n_observations)
     block_start = np.maximum.accumulate(np.where(new_block, positions, 0), axis=1)
     first = np.take_along_axis(starts, block_start, axis=1)
-    return ((first + (positions - block_start)) % n_observations).astype(np.intp)
+    indices: IntArray = ((first + (positions - block_start)) % n_observations).astype(np.intp)
+    return indices
 
 
 def stationary_bootstrap(

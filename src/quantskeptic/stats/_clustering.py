@@ -213,12 +213,13 @@ def _kmeans_plus_plus(sq_distances: FloatArray, k: int, rng: np.random.Generator
     picks = np.empty(k, dtype=np.intp)
     picks[0] = rng.integers(n)
     closest = sq_distances[picks[0]].copy()
+    points = np.arange(n)
     for g in range(1, k):
         total = float(closest.sum())
         if total <= 0.0:  # every point already coincides with a centre
             candidates = rng.integers(n, size=n_trials)
         else:
-            candidates = rng.choice(n, size=n_trials, p=closest / total)
+            candidates = rng.choice(points, size=n_trials, p=closest / total)
         candidate_closest = np.minimum(closest[None, :], sq_distances[candidates])
         best = int(np.argmin(candidate_closest.sum(axis=1)))
         picks[g] = candidates[best]
