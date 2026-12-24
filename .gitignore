@@ -24,3 +24,6 @@ experiments/results/*
 !experiments/results/*.md
 !experiments/results/*.png
 !experiments/results/.gitkeep
+
+# Documentation site
+site/

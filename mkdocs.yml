@@ -1,0 +1,99 @@
+# Documentation site: `mkdocs serve` to preview, `mkdocs build --strict` as in CI.
+# Needs the `docs` extra: pip install -e ".[docs]"
+site_name: quantskeptic
+site_description: Statistical validation toolkit for systematic trading strategies.
+site_url: https://valentinproux.github.io/quantskeptic/
+repo_url: https://github.com/valentinproux/quantskeptic
+repo_name: valentinproux/quantskeptic
+edit_uri: ""
+
+theme:
+  name: material
+  font: false  # system fonts, no request to a font provider
+  icon:
+    logo: material/chart-bell-curve
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Methods: METHODS.md
+  - Technical report: report/report.md
+  - Studies:
+      - Market timing on real data: experiments/results/market_timing.md
+      - Mining noise: experiments/results/mining_noise.md
+      - DSR calibration: experiments/results/dsr_calibration.md
+      - Sharpe interval coverage: experiments/results/sharpe_interval_coverage.md
+      - Data-snooping power: experiments/results/snooping_power.md
+      - Effective number of trials: experiments/results/effective_trials.md
+      - CV leakage: experiments/results/cv_leakage.md
+  - API reference:
+      - Sharpe ratio: api/sharpe.md
+      - Selection bias and multiple testing: api/multiple_testing.md
+      - Bootstrap and data snooping: api/bootstrap.md
+      - Cross-validation: api/cv.md
+      - Backtest overfitting: api/overfitting.md
+      - Backtest and synthetic data: api/backtest_data.md
+  - Project:
+      - Changelog: changelog.md
+      - Vision: VISION.md
+      - Architecture: ARCHITECTURE.md
+
+exclude_docs: RELEASE.md
+
+# Home page, changelog and study results are taken from the repository files.
+hooks:
+  - scripts/mkdocs_hooks.py
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            docstring_section_style: list
+            heading_level: 2
+            members_order: source
+            merge_init_into_class: true
+            separate_signature: true
+            show_root_heading: true
+            show_root_full_path: false
+            show_signature_annotations: true
+            show_source: true
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
+
+validation:
+  links:
+    not_found: warn
+    anchors: warn

@@ -30,8 +30,9 @@ src/quantskeptic/
     └── synthetic.py     # gaussian / student-t / skewed / AR(1) / GARCH returns, no-skill strategies
 tests/                   # mirrors src/ one-to-one: tests/stats/test_sharpe.py, ...
 examples/                # runnable scripts: python examples/<name>.py
-experiments/             # Monte Carlo studies (outputs go to experiments/results/)
-docs/                    # VISION, ARCHITECTURE, METHODS, report/
+experiments/             # validation studies (outputs go to experiments/results/)
+docs/                    # VISION, ARCHITECTURE, METHODS, RELEASE, report/, api/ (site pages)
+mkdocs.yml               # documentation site; scripts/mkdocs_hooks.py adds README and studies
 ```
 
 ## Dependency policy
@@ -39,6 +40,8 @@ docs/                    # VISION, ARCHITECTURE, METHODS, report/
 - **Runtime:** `numpy`, `scipy`, `pandas`. Nothing else.
 - **Optional extras:** `scikit-learn` (`[sklearn]`, CV splitters integration tests),
   `matplotlib` (`[plot]`, examples and experiments only).
+- **Documentation site:** `mkdocs`, `mkdocs-material`, `mkdocstrings` (`[docs]`, never
+  imported by the library).
 - **Dev:** `pytest`, `pytest-cov`, `hypothesis`, `ruff`, `mypy`.
 - Adding any other dependency requires a decision by the maintainer.
 - Library code must never import matplotlib or scikit-learn at module import time.
