@@ -48,7 +48,7 @@ dev = [
 ]
 
 [project.urls]
-Documentation = "https://github.com/valentinproux/quantskeptic/tree/main/docs"
+Documentation = "https://valentinproux.github.io/quantskeptic/"
 Repository = "https://github.com/valentinproux/quantskeptic"
 Changelog = "https://github.com/valentinproux/quantskeptic/blob/main/CHANGELOG.md"
 

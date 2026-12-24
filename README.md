@@ -47,16 +47,15 @@ See [`docs/METHODS.md`](https://github.com/valentinproux/quantskeptic/blob/main/
 
 ## Documentation
 
-The methods, the studies and the report are readable on GitHub (links below). The
-documentation site adds a searchable API reference: `pip install -e ".[docs]"`, then
-`mkdocs serve`.
+The [documentation site](https://valentinproux.github.io/quantskeptic/) has the API reference, the
+methods, the studies and the technical report.
 
 ## Installation
 
 ```bash
-pip install git+https://github.com/valentinproux/quantskeptic.git
+pip install quantskeptic
 # optional extras: scikit-learn integration and plotting for experiments
-pip install "quantskeptic[sklearn,plot] @ git+https://github.com/valentinproux/quantskeptic.git"
+pip install "quantskeptic[sklearn,plot]"
 ```
 
 ## Quickstart

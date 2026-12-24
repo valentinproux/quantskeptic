@@ -33,5 +33,4 @@ A change to a public signature or to a default result goes under `Changed` in th
   add a pending publisher with project `quantskeptic`, owner `valentinproux`, repository
   `quantskeptic`, workflow `publish.yml`, environment `pypi`.
 - **Documentation site**: Settings → Pages → Source: *GitHub Actions*. The `Docs` workflow
-  builds the site on every push and deploys it once Pages is enabled. Then link
-  <https://valentinproux.github.io/quantskeptic/> from the README and `pyproject.toml`.
+  builds the site on every push and deploys it once Pages is enabled.
