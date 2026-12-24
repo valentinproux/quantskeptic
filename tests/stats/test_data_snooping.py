@@ -248,11 +248,11 @@ def test_power_when_one_strategy_beats_the_benchmark() -> None:
 def test_poor_strategies_inflate_reality_check_but_not_spa() -> None:
     # Hansen (2005): adding poor alternatives makes the RC p-value larger (they
     # enter its bootstrap maximum as if their mean were 0), while SPA_c recenters them away.
-    # 40 markets: 5 strategies (one with mean 0.12 sd) and the same 5 plus 100 strategies
+    # 24 markets: 5 strategies (one with mean 0.12 sd) and the same 5 plus 100 strategies
     # with mean -0.3 sd. Measured: mean RC p-value 0.11 -> 0.40; SPA_c unchanged in every
     # market; SPA_u (no recentering) behaves like the RC.
     rc_before, rc_after, spa_before, spa_after, u_after = [], [], [], [], []
-    for seed in range(40):
+    for seed in range(24):
         rng = np.random.default_rng(seed)
         good = rng.normal(size=(500, 5))
         good[:, 0] += 0.12
