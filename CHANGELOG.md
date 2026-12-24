@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: Se
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+First tagged release.
+
 ### Added
 - Documentation site (MkDocs) with an API reference, built in CI; `docs` extra. The README
   uses absolute links, so that it also works on PyPI.
